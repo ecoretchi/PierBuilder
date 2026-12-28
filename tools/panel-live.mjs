@@ -6,7 +6,7 @@ const state={
   contours:[{name:"Контур 1",on:false},{name:"Контур 2",on:true}],
   style:{
     posts:true,braces:true,tone:-30,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
-    color:1,color2:1,twoBoards:false,variation:true,boardTurn:false,rail:true,railFence:"custom",
+    color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,boardTurn:false,rail:true,railFence:"custom",
     railHeight:1.05,railStep:2.2,openEntry:true,entryWidth:4,seating:1,randomSeats:true,seatSpacing:5,
     skipChance:25,park:false
   }
@@ -25,12 +25,15 @@ window["cs2/api"]={
     const parts=String(command).split(":");
     const style=state.style;
     const num=Number(parts[1]);
-    if(parts[0]==="color"&&Number.isFinite(num)){style.color=num;if(!style.twoBoards)style.color2=num;}
+    if(parts[0]==="color"&&Number.isFinite(num)){style.color=num;if(!style.twoBoards){style.color2=num;style.color3=num;}}
     else if(parts[0]==="color2"&&Number.isFinite(num)){style.color2=num;style.twoBoards=true;}
-    else if(parts[0]==="wood"&&Number.isFinite(num)){style.color=num;style.color2=num;style.twoBoards=false;state.readyWood=num;}
+    else if(parts[0]==="color3"&&Number.isFinite(num)){style.color3=num;style.twoBoards=true;style.threeBoards=true;}
+    else if(parts[0]==="wood"&&Number.isFinite(num)){style.color=num;style.color2=num;style.color3=num;style.twoBoards=false;style.threeBoards=false;state.readyWood=num;}
     else if(parts[0]==="railType"&&parts[1]){style.rail=true;style.railFence=parts[1];}
     else if(parts[0]==="contour"&&Number.isFinite(num))state.contours=state.contours.map((item,i)=>({...item,on:i===num}));
-    else if(command==="twoBoards"){style.twoBoards=!style.twoBoards;if(!style.twoBoards)style.color2=style.color;}
+    else if(command==="addBoard"){if(!style.twoBoards){style.twoBoards=true;style.color2=style.color;style.color3=style.color;}else if(!style.threeBoards){style.threeBoards=true;style.color3=style.color2;}}
+    else if(command==="dropBoard"){if(style.threeBoards){style.threeBoards=false;style.color3=style.color2;}else if(style.twoBoards){style.twoBoards=false;style.color2=style.color;style.color3=style.color;}}
+    else if(command==="twoBoards"){style.twoBoards=!style.twoBoards;if(!style.twoBoards){style.threeBoards=false;style.color2=style.color;style.color3=style.color;}}
     else if(command==="variation")style.variation=!style.variation;
     else if(command==="boardTurn")style.boardTurn=!style.boardTurn;
     else if(command==="rail")style.rail=!style.rail;

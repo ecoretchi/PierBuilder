@@ -78,13 +78,14 @@ namespace PierBuilder
         }
         public void Draw(Plan plan,Func<Vector2,float> ground,Func<int,Vector2,Vector2,bool> native=null,bool proceduralRails=true){
             plan.Ensure();
-            int slots=plan.parts.Count*5+1;
+            const int span=7;
+            int slots=plan.parts.Count*span+1;
             if(palette.Length!=slots){
                 foreach(var old in palette)if(old)UnityEngine.Object.Destroy(old);
                 palette=new Material[slots];
                 faces=new List<int>[slots];
                 for(int i=0;i<slots;i++){
-                    palette[i]=new Material(seeds[Math.Min(i%5==4&&i<slots-1?4:i==slots-1?5:i%5,seeds.Length-1)]);
+                    palette[i]=new Material(seeds[Math.Min(i==slots-1?5:i%span==span-1?4:i%span%4,seeds.Length-1)]);
                     if(i!=slots-1)WoodTexture.Apply(palette[i]);
                     faces[i]=new List<int>();
                 }
@@ -97,13 +98,18 @@ namespace PierBuilder
             for(int partIndex=0;partIndex<plan.parts.Count;partIndex++){
                 var part=plan.parts[partIndex];
                 var style=part.style;style.Ensure(part.points.Count);
-                int tint=partIndex*5;brace=tint+4;
-                var first=style.Wood(style.color);var second=style.Wood(style.color2);
-                bool pair=style.twoBoards&&style.color!=style.color2;
-                for(int i=0;i<5;i++){
+                int tint=partIndex*span;brace=tint+span-1;
+                var first=style.Wood(style.color);
+                int boards=style.Boards();
+                bool mixed=style.MixedBoards();
+                bool pair=mixed&&boards==2;
+                bool trio=mixed&&boards==3;
+                var second=style.Wood(style.color2);
+                for(int i=0;i<span;i++){
                     Color c;
-                    if(i==4)c=first*.58f;
-                    else if(!pair)c=first*(style.variation?.88f+.08f*i:1f);
+                    if(i==span-1)c=first*.58f;
+                    else if(trio)c=style.Wood(style.BoardTone(i/2))*(style.variation&&(i%2)==1?.92f:1f);
+                    else if(!pair)c=first*(style.variation&&i<4?.88f+.08f*i:1f);
                     else c=(i<2?first:second)*(style.variation&&(i%2)==1?.92f:1f);
                     c.a=1;
                     foreach(var key in new[]{"_BaseColor","_Color","_UnlitColor"})if(palette[tint+i].HasProperty(key))palette[tint+i].SetColor(key,c);
@@ -111,13 +117,13 @@ namespace PierBuilder
                 if(style.Error(part.points)==null)
                     Deck.Generate(part.points,(a,b,c,d,row)=>{
                         float y=h-.003f*(row%2);
-                        int board=!pair?(row*13+row/3)%4:(row%2==0?0:2)+(style.variation?(row/2)%2:0);
+                        int board=trio?(row%3)*2+(style.variation?(row/3)%2:0):!pair?(row*13+row/3)%4:(row%2==0?0:2)+(style.variation?(row/2)%2:0);
                         Solid(new[]{At(a,y),At(b,y),At(c,y),At(d,y)},style.thickness,tint+board);
                     },q=>{
                         float depth=h-ground(q)+.6f;
                         if(depth<=style.thickness)return;
                         Piles++;
-                        Cylinder(q,h-style.thickness*.5f,style.diameter*.5f,depth,10,tint+4);
+                        Cylinder(q,h-style.thickness*.5f,style.diameter*.5f,depth,10,tint+span-1);
                     },style,(a,b)=>TimberFrame.Span(a,b,h,style,ground,Beam));
                 void Piece(Vector2 center,Vector2 u,float width,float depth,float bottom,float height,int material){
                     var x=u*(width*.5f);var z=new Vector2(-u.y,u.x)*(depth*.5f);

@@ -71,8 +71,8 @@ namespace PierBuilder
         void MatchCard(){
             ReadyStyles();
             style.Ensure();
-            if(style.twoBoards){
-                woodSlot=WoodStyles.Find(woodStyles,style.color,style.color2);
+            if(style.Boards()>1){
+                woodSlot=WoodStyles.Find(woodStyles,style);
                 readyWood=-1;
             }else{
                 woodSlot=-1;
@@ -93,8 +93,8 @@ namespace PierBuilder
             }
             if(readyWood<0||readyWood>=woodTemplates.Length)return;
             var ready=WoodStyles.Capture(style);
-            ready.style.color=readyWood;ready.style.color2=readyWood;ready.style.twoBoards=false;
-            ready.color=readyWood;ready.color2=readyWood;ready.twoBoards=false;
+            ready.style.color=readyWood;ready.style.color2=readyWood;ready.style.color3=readyWood;ready.style.twoBoards=false;ready.style.threeBoards=false;
+            ready.color=readyWood;ready.color2=readyWood;ready.color3=readyWood;ready.twoBoards=false;ready.threeBoards=false;
             woodTemplates[readyWood]=ready.style;
             makingStyle=false;
             SaveStyles();
@@ -201,7 +201,7 @@ namespace PierBuilder
                 ReadyStyles();
                 if(drop<0||drop>=woodStyles.Count)return;
                 woodStyles.RemoveAt(drop);
-                if(woodSlot==drop){woodSlot=-1;makingStyle=false;readyWood=style.twoBoards?-1:Mathf.Clamp(style.color,0,Style.LastColor);}
+                if(woodSlot==drop){woodSlot=-1;makingStyle=false;readyWood=style.Boards()>1?-1:Mathf.Clamp(style.color,0,Style.LastColor);}
                 else if(woodSlot>drop)woodSlot--;
                 if(namingKind=="style"){
                     if(namingIndex==drop){namingKind=null;namingIndex=-1;}
@@ -271,9 +271,12 @@ namespace PierBuilder
                 case "posts":style.posts=!style.posts;break;
                 case "spacing":style.spacing=Mathf.Clamp(v,2,12);break;
                 case "diameter":style.diameter=Mathf.Clamp(v,.15f,.8f);break;
-                case "color":style.color=Mathf.Clamp((int)v,0,Style.LastColor);if(!style.twoBoards)style.color2=style.color;RememberStyle();break;
+                case "color":style.color=Mathf.Clamp((int)v,0,Style.LastColor);if(!style.twoBoards){style.color2=style.color;style.color3=style.color;}RememberStyle();break;
                 case "color2":style.color2=Mathf.Clamp((int)v,0,Style.LastColor);style.twoBoards=true;RememberStyle();break;
-                case "twoBoards":style.twoBoards=!style.twoBoards;if(!style.twoBoards)style.color2=style.color;RememberStyle();break;
+                case "color3":style.color3=Mathf.Clamp((int)v,0,Style.LastColor);style.twoBoards=true;style.threeBoards=true;RememberStyle();break;
+                case "addBoard":style.AddBoard();RememberStyle();break;
+                case "dropBoard":style.DropBoard();RememberStyle();break;
+                case "twoBoards":style.twoBoards=!style.twoBoards;if(!style.twoBoards){style.threeBoards=false;style.color2=style.color;style.color3=style.color;}RememberStyle();break;
                 case "variation":style.variation=!style.variation;break;
                 case "boardTurn":style.boardTurn=!style.boardTurn;break;
                 case "edge":ChangeSnap(Game.Tools.Snap.ExistingGeometry);break;

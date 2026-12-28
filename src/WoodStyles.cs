@@ -9,8 +9,8 @@ namespace PierBuilder
     [Serializable]
     internal sealed class WoodPair
     {
-        public int color, color2;
-        public bool twoBoards=true;
+        public int color, color2, color3;
+        public bool twoBoards=true, threeBoards;
         public string name;
         public Style style;
     }
@@ -55,7 +55,7 @@ namespace PierBuilder
                 if(loaded==null)return styles;
                 foreach(var item in loaded){
                     if(item==null)continue;
-                    var saved=item.style??new Style{color=item.color,color2=item.color2,twoBoards=item.color!=item.color2};
+                    var saved=item.style??new Style{color=item.color,color2=item.color2,color3=item.color3,twoBoards=item.twoBoards||item.color!=item.color2,threeBoards=item.threeBoards};
                     saved.Ensure();
                     saved.entries=null;
                     var pair=Capture(saved);
@@ -81,7 +81,7 @@ namespace PierBuilder
 
         internal static Style FreshWood(int wood){
             wood=Math.Max(0,Math.Min(Style.Names.Length-1,wood));
-            var style=new Style{color=wood,color2=wood,twoBoards=false};
+            var style=new Style{color=wood,color2=wood,color3=wood,twoBoards=false,threeBoards=false};
             style.Ensure();
             return style;
         }
@@ -99,7 +99,7 @@ namespace PierBuilder
                 if(saved[i]==null)continue;
                 var copy=saved[i].Copy();
                 copy.entries=null;
-                copy.color=i;copy.color2=i;copy.twoBoards=false;
+                copy.color=i;copy.color2=i;copy.color3=i;copy.twoBoards=false;copy.threeBoards=false;
                 copy.Ensure();
                 templates[i]=copy;
             }
@@ -109,8 +109,8 @@ namespace PierBuilder
         internal static Style ApplyWood(Style[] templates,int wood,Style current){
             wood=Math.Max(0,Math.Min(Style.Names.Length-1,wood));
             var saved=templates!=null&&wood<templates.Length&&templates[wood]!=null?templates[wood]:FreshWood(wood);
-            var next=Apply(new WoodPair{color=wood,color2=wood,twoBoards=false,style=saved},current);
-            next.color=wood;next.color2=wood;next.twoBoards=false;
+            var next=Apply(new WoodPair{color=wood,color2=wood,color3=wood,twoBoards=false,threeBoards=false,style=saved},current);
+            next.color=wood;next.color2=wood;next.color3=wood;next.twoBoards=false;next.threeBoards=false;
             next.Ensure();
             return next;
         }
@@ -119,11 +119,11 @@ namespace PierBuilder
             var copy=style.Copy();
             copy.entries=null;
             copy.Ensure();
-            return new WoodPair{color=copy.color,color2=copy.color2,twoBoards=copy.twoBoards,style=copy};
+            return new WoodPair{color=copy.color,color2=copy.color2,color3=copy.color3,twoBoards=copy.twoBoards,threeBoards=copy.threeBoards,style=copy};
         }
 
         internal static Style Apply(WoodPair item,Style current){
-            var next=(item?.style??new Style{color=item?.color??1,color2=item?.color2??1,twoBoards=item!=null&&item.twoBoards}).Copy();
+            var next=(item?.style??new Style{color=item?.color??1,color2=item?.color2??1,color3=item?.color3??1,twoBoards=item!=null&&item.twoBoards,threeBoards=item!=null&&item.threeBoards}).Copy();
             next.entries=current?.entries;
             next.openEntry=current!=null&&current.openEntry;
             next.entryEdge=current?.entryEdge??0;
@@ -150,7 +150,10 @@ namespace PierBuilder
         internal static string FallbackName(WoodPair item){
             int color=Math.Max(0,Math.Min(Style.Names.Length-1,item?.color??1));
             int color2=Math.Max(0,Math.Min(Style.Names.Length-1,item?.color2??color));
-            if(item==null||(!item.twoBoards&&color==color2)||color==color2)return Style.Names[color];
+            int color3=Math.Max(0,Math.Min(Style.Names.Length-1,item?.color3??color2));
+            if(item==null||(!item.twoBoards&&!item.threeBoards))return Style.Names[color];
+            if(item.threeBoards)return Style.Names[color]+" / "+Style.Names[color2]+" / "+Style.Names[color3];
+            if(color==color2)return Style.Names[color];
             return Style.Names[color]+" / "+Style.Names[color2];
         }
 
@@ -180,10 +183,15 @@ namespace PierBuilder
             return false;
         }
 
-        internal static int Find(List<WoodPair> styles,int color,int color2){
-            if(styles==null)return -1;
-            for(int i=0;i<styles.Count;i++)
-                if(styles[i]!=null&&styles[i].color==color&&styles[i].color2==color2)return i;
+        internal static int Find(List<WoodPair> styles,Style style){
+            if(styles==null||style==null)return -1;
+            for(int i=0;i<styles.Count;i++){
+                var item=styles[i];
+                if(item==null||item.color!=style.color||item.twoBoards!=style.twoBoards||item.threeBoards!=style.threeBoards)continue;
+                if(style.twoBoards&&item.color2!=style.color2)continue;
+                if(style.threeBoards&&item.color3!=style.color3)continue;
+                return i;
+            }
             return -1;
         }
     }

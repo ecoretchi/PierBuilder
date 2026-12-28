@@ -39,9 +39,13 @@ namespace PierBuilder
                 toneShift=true;
             }
             tone=Math.Max(-70,Math.Min(50,tone));
-            if(!boardColors){color2=color;boardColors=true;}
+            if(!boardColors){color2=color;color3=color;boardColors=true;}
             color=Math.Max(0,Math.Min(LastColor,color));
             color2=Math.Max(0,Math.Min(LastColor,color2));
+            color3=Math.Max(0,Math.Min(LastColor,color3));
+            if(threeBoards)twoBoards=true;
+            if(!twoBoards){threeBoards=false;color2=color;color3=color;}
+            else if(!threeBoards)color3=color2;
             railHeight=Math.Max(.5f,Math.Min(1.6f,railHeight<=0?1.05f:railHeight));
             if(RailPath.BalusterFence(railFence)){
                 if(railStep<.08f||railStep>.4f)railStep=.16f;
@@ -131,8 +135,26 @@ namespace PierBuilder
             openEntry=entries.Count>0;
             if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
         }
-        public int color=1,color2=1,seating,tone=-30;
-        public bool toneShift=true,boardColors=true,twoBoards;
+        public int color=1,color2=1,color3=1,seating,tone=-30;
+        public bool toneShift=true,boardColors=true,twoBoards,threeBoards;
+        internal int Boards()=>threeBoards?3:twoBoards?2:1;
+        internal int BoardTone(int slot)=>slot<=0?color:slot==1?color2:color3;
+        internal bool MixedBoards(){
+            int count=Boards();
+            if(count<2)return false;
+            for(int i=1;i<count;i++)if(BoardTone(i)!=color)return true;
+            return false;
+        }
+        internal void AddBoard(){
+            Ensure();
+            if(!twoBoards){twoBoards=true;color2=color;color3=color;return;}
+            if(!threeBoards){threeBoards=true;color3=color2;}
+        }
+        internal void DropBoard(){
+            Ensure();
+            if(threeBoards){threeBoards=false;color3=color2;return;}
+            if(twoBoards){twoBoards=false;color2=color;color3=color;}
+        }
         public bool randomSeats;
         public int furnitureSeed;
         public int skipChance=25;

@@ -43,6 +43,7 @@
 .pb-style { position:relative; display:flex; flex-direction:row; width:96rem; height:72rem; margin:0; padding:0; border:0; border-radius:6rem; overflow:hidden; background-color:rgba(255,255,255,.07); }
 .pb-stylepic { width:96rem; height:72rem; }
 .pb-stylehalf { width:48rem; height:72rem; }
+.pb-stylethird { width:32rem; height:72rem; }
 .pb-styleshade { pointer-events:none; position:absolute; left:0; right:0; bottom:0; height:34rem; background-image:linear-gradient(to bottom,rgba(10,16,22,0),rgba(10,16,22,.82)); }
 .pb-stylename { pointer-events:none; position:absolute; left:7rem; right:22rem; bottom:5rem; color:#f0fbff; font-size:12rem; text-align:left; }
 .pb-styleedit { position:absolute; top:4rem; right:4rem; width:20rem; height:20rem; margin:0; padding:0; border:0; border-radius:4rem; background-color:rgba(10,16,22,.55); }
@@ -63,9 +64,10 @@
 .pb-boardpic { width:24rem; height:16rem; }
 .pb-boardon { box-shadow:0 0 0 2rem #50c4ef; }
 .pb-boardadd { color:#d4e5ee; font-size:14rem; line-height:16rem; text-align:center; }
-.pb-colorpick { display:flex; flex-direction:row; align-items:center; flex:1; min-width:0; margin:0 0 0 8rem; }
-.pb-colorpick > div:first-child { white-space:nowrap; margin-right:8rem; }
+.pb-colorpick { display:flex; flex-direction:row; align-items:center; flex:1; min-width:0; margin:0 0 0 4rem; }
+.pb-colorpick > div:first-child { white-space:nowrap; margin-right:6rem; }
 .pb-boardpal { display:flex; flex-direction:row; flex-wrap:nowrap; align-items:center; justify-content:flex-end; margin-left:auto; }
+.pb-boardrow .pb-swatch { margin-right:1rem; }
 .pb-boardok { width:16rem; height:16rem; margin:0; padding:0; }
 .pb-boardok img { margin:0!important; }
 .pb-deck .pb-boardrow { margin:6rem 0 4rem; }

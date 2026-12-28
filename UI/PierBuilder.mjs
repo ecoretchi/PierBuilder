@@ -7,7 +7,7 @@
  */
 const R=window.React, h=R.createElement, api=window["cs2/api"], ui=window["cs2/ui"];
 const binding=api.bindValue("PierBuilder","state","{}");
-const defaults={attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,twoBoards:false,seating:0,randomSeats:false,tone:-30,rail:false,openEntry:true,railHeight:1.05,railStep:2.2,seatSpacing:5,entryWidth:4,posts:true,braceHeight:2.4,braces:true,variation:true,boardTurn:false,railFence:"FenceCityParkHigh01"};
+const defaults={attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,rail:false,openEntry:true,railHeight:1.05,railStep:2.2,seatSpacing:5,entryWidth:4,posts:true,braceHeight:2.4,braces:true,variation:true,boardTurn:false,railFence:"FenceCityParkHigh01"};
 const fallbackRails=[
  {id:"custom",label:"Кастомные перила",icon:"rail"},
  {id:"customBaluster",label:"Кастомные балясины",icon:"customBaluster"},
@@ -292,7 +292,7 @@ function Panel(){
    h("button",{className:"pb-close",onClick:()=>send("toggle")},"×"),
    div("pb-description",
      div("pb-appeal",detail("Туризм",s.park?t.attraction:0)),
-     div("pb-identity",h("img",{src:asset("sample"+s.color)}),div("pb-kind",text(s.park?"ПАРК":"ДЕРЕВЯННЫЙ ПИРС","#aabbc7"),(s.twoBoards&&s.color2!==s.color?names[s.color]+" / "+names[s.color2]:names[s.color])+"   ·   "+t.area.toFixed(1)+" м²")),
+     div("pb-identity",h("img",{src:asset("sample"+s.color)}),div("pb-kind",text(s.park?"ПАРК":"ДЕРЕВЯННЫЙ ПИРС","#aabbc7"),((s.threeBoards?[s.color,s.color2,s.color3]:s.twoBoards?[s.color,s.color2]:[s.color]).map(i=>names[i]).join(" / "))+"   ·   "+t.area.toFixed(1)+" м²")),
      detail("Высота настила",t.height.toFixed(2)+" м"),
      detail("Сваи",t.piles||0),detail("Скамейки / табуреты",(t.benches||0)+" / "+((t.seats||0)-(t.benches||0))),
      detail("Перила",s.rail?(t.railTypes.find(x=>x.id===s.railFence)?.label||"Есть"):"Нет"),
@@ -353,10 +353,17 @@ function Panel(){
  const snapButtons=div("pb-snaps",...[0,2,4,6].filter(i=>i<snapItems.length).map(i=>h("div",{key:i,className:"pb-snaprow"},...snapItems.slice(i,i+2))));
  const styleCard=(title,name,selected,onClick,...pic)=>h("button",{title,className:"pb-style"+(selected?" pb-styleon":""),onClick,
    onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint("")},...pic,div("pb-styleshade"),div("pb-stylename",name));
- const styleName=(a,b)=>a===b?names[a]:names[a]+" / "+names[b];
+ const boardCount=style=>style?.threeBoards?3:style?.twoBoards?2:1;
+ const boardTones=style=>{
+   const count=boardCount(style),tones=[style?.color??1];
+   if(count>1)tones.push(style.color2??tones[0]);
+   if(count>2)tones.push(style.color3??tones[1]);
+   return tones;
+ };
+ const boardLabel=style=>boardTones(style).map(i=>names[i]||"").join(" / ");
  const saved=t.styles.slice();
  const woodLabel=i=>t.woodNames[i]||names[i];
- const savedLabel=item=>item.name||styleName(item.color,item.twoBoards||item.color!==item.color2?item.color2:item.color);
+ const savedLabel=item=>item.name||boardLabel(item);
  const stop=e=>{if(e&&e.stopPropagation)e.stopPropagation()};
  const commitName=(kind,index,label)=>{
    const value=typeof nameDraft==="string"?nameDraft:label;
@@ -382,16 +389,21 @@ function Panel(){
        onKeyDown:e=>{stop(e);if(e.key==="Enter")commitName(kind,index,label);if(e.key==="Escape"){send("nameCancel");setNameDraft(null)}},
        onBlur:()=>commitName(kind,index,label)}));
  };
- const boardCube=(slot,color,on)=>h("button",{title:slot===0?"Доска 1":"Доска 2",className:"pb-boardcube"+(on?" pb-boardon":""),
+ const boards=boardCount(s);
+ const boardTitle=slot=>"Доска "+(slot+1);
+ const boardCube=(slot,color,on)=>h("button",{title:boardTitle(slot),className:"pb-boardcube"+(on?" pb-boardon":""),
    onClick:()=>setBoardPick(boardPick===slot?-1:slot),
-   onMouseEnter:()=>setHint(slot===0?"Доска 1":"Доска 2"),onMouseLeave:()=>setHint("")},
+   onMouseEnter:()=>setHint(boardTitle(slot)),onMouseLeave:()=>setHint("")},
    h("img",{src:asset("sample"+color),className:"pb-boardpic"}));
- const palette=boardPick<0?null:div("pb-colorpick",
+ const picked=boardPick>=0&&boardPick<boards?boardPick:-1;
+ const pickedColor=picked===2?s.color3:picked===1?s.color2:s.color;
+ const pickedKey=picked===2?"color3:":picked===1?"color2:":"color:";
+ const palette=picked<0?null:div("pb-colorpick",
    text("Выбор цвета:","#c4d5dd"),
    div("pb-boardpal",
-    ...names.map((name,i)=>h("button",{key:name,title:(boardPick===0?"Доска 1: ":"Доска 2: ")+name,
-      className:"pb-swatch"+((boardPick===0?s.color:s.color2)===i?" pb-swatchon":""),
-      onClick:()=>send((boardPick===0?"color:":"color2:")+i),
+    ...names.map((name,i)=>h("button",{key:name,title:boardTitle(picked)+": "+name,
+      className:"pb-swatch"+(pickedColor===i?" pb-swatchon":""),
+      onClick:()=>send(pickedKey+i),
       onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint("")},h("img",{src:asset("sample"+i),className:"pb-swatchpic"}))),
     h("button",{title:"Готово",className:"pb5-button pb-boardok",onClick:()=>setBoardPick(-1)},icon("check",12))));
  const contours=(t.contours||[]).length?div("pb-contours",
@@ -400,15 +412,14 @@ function Panel(){
        h("img",{src:asset("contourBlueprint")}),div("pb-styleshade"),div("pb-stylename",item.name))))):null;
  const wood=div("pb-column pb-samples",
    contours&&div("pb-heading","Контуры"),contours,
-   line(div("pb-heading","Пирсы"),text(t.styleSlot>=0&&saved[t.styleSlot]?savedLabel(saved[t.styleSlot]):(s.twoBoards||s.color!==s.color2?styleName(s.color,s.color2):woodLabel(s.color)),"#5ad5fc")),
+   line(div("pb-heading","Пирсы"),text(t.styleSlot>=0&&saved[t.styleSlot]?savedLabel(saved[t.styleSlot]):(boards>1?boardLabel(s):woodLabel(s.color)),"#5ad5fc")),
    div("pb-styles",
      ...names.map((name,i)=>namedCard("wood",i,woodLabel(i),t.styleSlot<0&&t.readyWood===i,()=>{send("wood:"+i);setBoardPick(-1)},
        h("img",{src:asset("sample"+i),className:"pb-stylepic"}))),
      ...saved.map((item,i)=>{
-       const label=savedLabel(item);
+       const label=savedLabel(item),tones=boardTones(item),split=tones.length>2?"pb-stylethird":tones.length>1?"pb-stylehalf":"pb-stylepic";
        return namedCard("style",i,label,t.styleSlot===i,()=>{send("pickStyle:"+i);setBoardPick(-1)},
-         h("img",{src:asset("sample"+item.color),className:item.twoBoards||item.color!==item.color2?"pb-stylehalf":"pb-stylepic"}),
-         (item.twoBoards||item.color!==item.color2)&&h("img",{src:asset("sample"+item.color2),className:"pb-stylehalf"}));
+         ...tones.map((color,slot)=>h("img",{key:slot,src:asset("sample"+color),className:split})));
      }),
      h("div",{className:"pb-stylewrap"},styleCard("Новый стиль","Новый стиль",!!t.makingStyle,()=>{send("newStyle");setBoardPick(-1);setNameDraft(null)},
        div("pb-styleplus","+")))));
@@ -420,8 +431,13 @@ function Panel(){
    number("gap","Зазор между досками",.01,.10,.01,100,"см"),number("thickness","Толщина",.04,.4,.01,100,"см"),
    number("tone","Тон древесины",-70,50,1,1,"%"),
    div("pb-boardrow",
-     boardCube(0,s.color,boardPick===0),
-     s.twoBoards?boardCube(1,s.color2,boardPick===1):h("button",{title:"Вторая доска",className:"pb-boardcube pb-boardadd",onClick:()=>{send("twoBoards");setBoardPick(1)}},"+"),
+     boardCube(0,s.color,picked===0),
+     boards>1&&boardCube(1,s.color2,picked===1),
+     boards>2&&boardCube(2,s.color3,picked===2),
+     boards<3&&h("button",{title:"Добавить цвет",className:"pb-boardcube pb-boardadd",onClick:()=>{send("addBoard");setBoardPick(boards)},
+       onMouseEnter:()=>setHint("Добавить цвет"),onMouseLeave:()=>setHint("")},"+"),
+     boards>1&&h("button",{title:"Убрать цвет",className:"pb-boardcube pb-boardadd",onClick:()=>{send("dropBoard");setBoardPick(-1)},
+       onMouseEnter:()=>setHint("Убрать цвет"),onMouseLeave:()=>setHint("")},"−"),
      palette),
    flag("variation","Оттенки досок"),
    div("pb-heading pb-supports","Опоры и подкосы"),div("pb-frame",flag("posts","Сваи"),mute(!s.posts,flag("braces","Подкосы"))),mute(!s.posts,number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см")),

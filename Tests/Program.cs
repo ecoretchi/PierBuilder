@@ -113,7 +113,14 @@ var legacyTone=new Style{tone=0,toneShift=false};legacyTone.Ensure();
 if(legacyTone.tone!=-20||Math.Abs(legacyTone.ToneValue())>.01f)throw new Exception("Legacy tone");
 var legacyBoards=new Style{color=3,color2=0,boardColors=false};legacyBoards.Ensure();
 if(legacyBoards.color2!=3)throw new Exception("Legacy board colors");
-if(new Style().color2!=1||new Style().twoBoards)throw new Exception("Default board colors");
+if(new Style().color2!=1||new Style().color3!=1||new Style().twoBoards||new Style().threeBoards)throw new Exception("Default board colors");
+var boardSteps=new Style{color=2};boardSteps.Ensure();
+boardSteps.AddBoard();if(!boardSteps.twoBoards||boardSteps.threeBoards||boardSteps.Boards()!=2||boardSteps.color2!=2)throw new Exception("Add second board");
+boardSteps.color2=5;boardSteps.AddBoard();if(!boardSteps.threeBoards||boardSteps.Boards()!=3||boardSteps.color3!=5)throw new Exception("Add third board");
+boardSteps.color3=7;boardSteps.DropBoard();if(boardSteps.threeBoards||boardSteps.Boards()!=2||boardSteps.color2!=5)throw new Exception("Drop third board");
+boardSteps.DropBoard();if(boardSteps.twoBoards||boardSteps.Boards()!=1||boardSteps.color2!=2||boardSteps.color3!=2)throw new Exception("Drop second board");
+var legacyTriple=new Style{color=1,color2=4,twoBoards=true,threeBoards=true,color3=6};legacyTriple.Ensure();
+if(legacyTriple.Boards()!=3||legacyTriple.color3!=6)throw new Exception("Saved third board");
 for(int i=0;i<Style.Colors.Length;i++){
     toneTest.color=i;toneTest.tone=-20;var neutral=toneTest.Wood();
     toneTest.tone=-70;var dark=toneTest.Wood();toneTest.tone=50;var light=toneTest.Wood();
