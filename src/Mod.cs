@@ -66,6 +66,7 @@ namespace PierBuilder
         Game.Rendering.CameraUpdateSystem cameraSystem;
         Material[] mats;
         Structure preview;
+        PathTrail pathTrail;
         readonly PierStore store=new PierStore();
         internal System.Collections.Generic.IEnumerable<Pier> Decks=>store.Items;
         internal bool TryDeck(Vector2 xz,out float height){
@@ -109,6 +110,7 @@ namespace PierBuilder
         void ResetDraft(){
             confirming=false;removeNow=false;bulldozer=null;placing=false;candidate=-1;
             if(preview!=null){preview.Dispose();preview=null;}
+            if(pathTrail!=null){pathTrail.Dispose();pathTrail=null;}
             ClearPreviewRails();
             if(draft.points.Count!=0||shapes.Count!=0||pathAxis.Count!=0)draft=new Plan(); ClearShapes(); DrawingEnabled=true; EditNodes=false; shown=false;  closing=false; requestFinish=false; offset=.35f;liftCm=0;
             last=null;
@@ -160,8 +162,20 @@ namespace PierBuilder
                 if(plan.parts.Count>0&&shapes.Count<plan.parts.Count)plan.parts[plan.parts.Count-1].points=new List<Vector2>(p);
                 else if(shapes.Count==0){plan.parts[0].points=new List<Vector2>(p);plan.parts[0].style=style;}
             }
+            if(pathMode&&shapes.Count<plan.parts.Count){
+                var open=plan.parts[plan.parts.Count-1];
+                if(open.axis!=null&&open.axis.Count>=2)plan.parts.RemoveAt(plan.parts.Count-1);
+            }
             bool native=ShowPreviewRails(plan);
             Draw(preview,plan,null,!native);
+            ShowPathTrail();
+        }
+        void ShowPathTrail(){
+            if(!pathMode){if(pathTrail!=null)pathTrail.Hide();return;}
+            var axis=PathAxisNow();
+            if(axis.Count<2){if(pathTrail!=null)pathTrail.Hide();return;}
+            if(pathTrail==null)pathTrail=new PathTrail(mats[5]);
+            pathTrail.Show(axis,pathWidth,draft.height);
         }
         bool Build(Plan plan){
             ClearPreviewRails();

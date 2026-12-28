@@ -11,6 +11,19 @@ namespace PierBuilder
         internal int dragRing=-1;
         internal bool pathMode;
         internal float pathWidth=2.4f;
+        internal List<Vector2> PathPoints=>pathAxis;
+        internal List<Vector2> PathAxisNow(){
+            var axis=new List<Vector2>(pathAxis);
+            if(shown&&axis.Count>0&&segment>=.3f){
+                var q=new Vector2(top.x,top.z);
+                if((q-axis[axis.Count-1]).sqrMagnitude>.01f)axis.Add(q);
+            }
+            return axis;
+        }
+        internal List<Vector2> PathOutline(){
+            var axis=PathAxisNow();
+            return axis.Count>=2?WalkPath.Outline(axis,pathWidth):null;
+        }
         readonly List<Vector2> pathAxis=new List<Vector2>();
         internal int ShapeCount=>shapes.Count;
         internal float draftHeight=>draft.height;

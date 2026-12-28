@@ -341,6 +341,8 @@ foreach(var run in openFence)for(int i=0;i<run.Count-1;i++){
 var strip=WalkPath.Outline(new List<Vector2>{new(0,0),new(10,0),new(10,6)},2.4f);
 if(strip==null||strip.Count<6||Deck.Check(strip)!=null)throw new Exception("Path outline");
 if(Math.Abs((strip[1]-strip[0]).normalized.y)>.05)throw new Exception("Path first edge");
+if(!WalkPath.Sides(new List<Vector2>{new(0,0),new(10,0)},2.4f,out var pathLeft,out var pathRight)||pathLeft.Count!=2||pathRight.Count!=2)throw new Exception("Path sides");
+if(Math.Abs((pathLeft[0]-pathRight[0]).magnitude-2.4f)>.02f)throw new Exception("Path width");
 Console.WriteLine("PASS shared passage, overlap rejection and path outline");
 var deckPlan=new Plan{height=4,points=new List<Vector2>{new(0,0),new(10,0),new(10,6),new(0,6)}};
 deckPlan.parts[0].style=new Style();

@@ -116,6 +116,21 @@ namespace PierBuilder
                 }
                 if(!open||nodes.Count+(cursor?1:0)>=3)Line(prev,first,Blue,width);
             }
+            if(t.pathMode){
+                var axis=t.PathPoints;
+                if(axis.Count>0){
+                    float width=Width(new Vector3(axis[0].x,t.draftHeight,axis[0].y));
+                    var prev=new Vector3(axis[0].x,t.draftHeight,axis[0].y)+Vector3.up*.055f;
+                    Point(prev,Blue,width*6);
+                    for(int i=1;i<axis.Count;i++){
+                        var p=new Vector3(axis[i].x,t.draftHeight,axis[i].y)+Vector3.up*.055f;
+                        Line(prev,p,Blue,width);Point(p,Blue,width*5);prev=p;
+                    }
+                    if(t.shown&&t.segment>=.3f)Line(prev,t.top+Vector3.up*.055f,Blue,width);
+                }
+                var strip=t.PathOutline();
+                if(strip!=null)Border(strip,t.draftHeight,Blue,2);
+            }
             if(t.EditNodes&&t.InsertionMark.HasValue)
                 Point(t.InsertionMark.Value+Vector3.up*.06f,Color.cyan,Width(t.InsertionMark.Value)*7);
             if(t.Editing&&t.drag>=0&&t.dragRing>=0&&(t.diagA>=0||t.diagB>=0)){

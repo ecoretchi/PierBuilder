@@ -16,7 +16,7 @@
 
 - `src/Mod.cs` — загрузка мода и инструмент.
 - `src/Style.cs`, `src/Pier.cs`, `src/PierStore.cs` — стиль, контур, реестр пирсов.
-- `src/Drawing.cs`, `src/Snap.cs`, `src/SnapControls.cs`, `src/SiteSnap.cs` — рисование и привязки. Отдельная кнопка «Направляющие 45°» цепляет точку к диагоналям от соседних углов.
+- `src/Drawing.cs`, `src/Snap.cs`, `src/SnapControls.cs`, `src/SiteSnap.cs` — рисование и привязки. Отдельная кнопка «Направляющие 45°» цепляет точку к диагоналям от соседних углов. Пока рисуется дорожка, синий полупрозрачный след показывает полосу будущего пирса вместе с отрезком до курсора.
 - `src/Editing.cs`, `src/Entrance.cs`, `src/Picking.cs`, `src/EdgePick.cs` — выбор, правка контура, входы.
 - `src/Deck.cs`, `src/TimberFrame.cs`, `src/Structure.cs`, `src/Furnish.cs` — доски, сваи, сетка, мебель и перила. Кнопка у «Настил» включает `style.boardTurn` и разворачивает доски на 90°.
 - `src/NativeBenches.cs` — игровые скамейки `GardenBench01/03/04` как `StaticObjectPrefab`.

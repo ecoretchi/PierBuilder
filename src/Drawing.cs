@@ -95,6 +95,7 @@ namespace PierBuilder
                 }
                 EditInput(mouse,pos,blocked);return deps;
             }
+            if(!pathMode&&pathTrail!=null)pathTrail.Hide();
             if(pathMode){PathInput(mouse,pos,blocked);return deps;}
             if(blocked||!DrawingEnabled){
                 shown=false;
@@ -204,7 +205,7 @@ namespace PierBuilder
             }
             if(preview==null)preview=new Structure(mats);
             DrawPreview(null,draft.height);
-            var outline=WalkPath.Outline(pathAxis.Count>0?pathAxis:null,pathWidth);
+            var outline=PathOutline();
             Status=outline!=null?ContourError(outline,style)??"":"";
         }
     }
