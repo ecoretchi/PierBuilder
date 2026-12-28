@@ -36,6 +36,7 @@ namespace PierBuilder
         readonly Vector3 camera;
         static readonly Color White=new Color(1,1,1,.83f);
         static readonly Color Blue=new Color(.69f,.86f,1,.95f);
+        static readonly Color Green=new Color(.28f,.92f,.38f,.95f);
         static readonly Color Red=new Color(1,.28f,.19f,.95f);
         internal PierLines(OverlayRenderSystem.Buffer buffer,Camera cam){
             this.buffer=buffer;camera=cam.transform.position;
@@ -94,9 +95,9 @@ namespace PierBuilder
             if(hovered!=null&&hovered!=selected)
                 foreach(var border in hovered.Borders)Border(border,hovered.Plan.height,t.Removing?Red:selected==null?White:Blue,3);
             if(!t.Active||selected!=null)return;
-            if(t.zonePreview!=null&&Time.unscaledTime<t.zonePreviewUntil)
+            if(t.zonePreview!=null)
                 foreach(var ring in t.zonePreview.boundaries)
-                    Border(ring,t.draftHeight+.05f,new Color(.35f,.93f,1,.95f),1.4f);
+                    Border(ring,t.draftHeight+.05f,Green,1.4f);
             if(t.Placing){t.DrawEntrance(this);return;}
             int rings=t.ShapeCount+(t.Count>0?1:0);
             for(int ring=0;ring<rings;ring++){
@@ -104,12 +105,15 @@ namespace PierBuilder
                 if(nodes.Count==0)continue;
                 float width=Width(new Vector3(nodes[0].x,t.draftHeight,nodes[0].y));
                 bool open=ring==t.ShapeCount;
+                bool focus=!open&&ring==(t.removingContour>=0?t.removingContour:t.activeContour);
+                var stroke=focus?(t.removingContour>=0?Red:new Color(.12f,.92f,1,1)):Blue;
+                float strokeWidth=focus?width*2.4f:width;
                 bool cursor=open&&(!t.Editing||t.EditNodes)&&t.shown&&!t.closing&&nodes.Count<EdgePick.Limit&&t.segment>=.3f;
                 var first=new Vector3(nodes[0].x,t.draftHeight,nodes[0].y)+Vector3.up*.055f;
                 var prev=first;
                 for(int i=0;i<nodes.Count;i++){
                     var p=new Vector3(nodes[i].x,t.draftHeight,nodes[i].y)+Vector3.up*.055f;
-                    if(i>0)Line(prev,p,Blue,width);
+                    if(i>0)Line(prev,p,stroke,strokeWidth);
                     if(t.Editing?t.EditNodes:i==0||t.EditNodes){
                         bool ready=t.branchHover&&ring==t.branchRing&&i==t.branchIndex;
                         Point(p,ready?Color.green:Blue,width*(ready||i==0?6:5));
@@ -120,7 +124,7 @@ namespace PierBuilder
                     var p=t.top+Vector3.up*.055f;
                     Line(prev,p,Blue,width);prev=p;
                 }
-                if(!open||nodes.Count+(cursor?1:0)>=3)Line(prev,first,Blue,width);
+                if(!open||nodes.Count+(cursor?1:0)>=3)Line(prev,first,stroke,strokeWidth);
             }
             if(t.pathMode){
                 var axis=t.PathPoints;

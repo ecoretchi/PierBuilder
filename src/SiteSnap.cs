@@ -88,22 +88,26 @@ namespace PierBuilder
             }
             return distance<144;
         }
-        float2 cursor,chosen;
+        float2 cursor,chosen,aim;
         float best;
         internal string Label;
+        internal Vector2 Axis;
         void Offer(float2 point,string name){
             float d=math.distancesq(point,cursor);
             if(d>=best||!math.isfinite(d))return;
-            best=d;chosen=point;Label=name;
+            best=d;chosen=point;Label=name;Axis=new Vector2(aim.x,aim.y);
         }
         void Edge(float3 a,float3 b,string name){
             var delta=b.xz-a.xz;
             float t=math.saturate(math.dot(cursor-a.xz,delta)/math.max(.0001f,math.lengthsq(delta)));
+            aim=math.normalizesafe(delta);
             Offer(a.xz+t*delta,name);
         }
         void Road(Bezier4x3 c){
-            if(MathUtils.Distance(c.xz,cursor,out float pos)<1.5f)
+            if(MathUtils.Distance(c.xz,cursor,out float pos)<1.5f){
+                aim=math.normalizesafe(MathUtils.Tangent(c,pos).xz);
                 Offer(MathUtils.Position(c,pos).xz,"Край дороги");
+            }
         }
         void Junction(EdgeNodeGeometry g){
             Road(g.m_Left.m_Left);Road(g.m_Right.m_Right);
@@ -111,7 +115,7 @@ namespace PierBuilder
         }
         bool Usable(Entity e)=>em.Exists(e)&&!em.HasComponent<Deleted>(e)&&!em.HasComponent<Game.Tools.Temp>(e);
         internal Vector2 Find(Vector2 position,Mask mask,IEnumerable<Pier> piers,Pier exclude){
-            cursor=chosen=new float2(position.x,position.y);best=1.44f;Label=null;
+            cursor=chosen=new float2(position.x,position.y);best=1.44f;Label=null;Axis=default;aim=default;
             var nearby=new Nearby{region=new Bounds2(cursor-2,cursor+2),ids=hits};
             hits.Clear();
             if((mask&Mask.NetSide)!=0){
@@ -180,8 +184,12 @@ namespace PierBuilder
                     float2 d=cursor-center;
                     float x=math.dot(d,u),y=math.dot(d,v);
                     float dx=(x<0?-4:4)-x,dy=(y<0?-4:4)-y;
-                    if(math.max(math.abs(dx),math.abs(dy))<1.1f)Offer(cursor+u*dx+v*dy,"Угол клетки");
-                    else if(math.abs(x)<=5&&math.abs(y)<=5)Offer(cursor+(math.abs(dx)<math.abs(dy)?u*dx:v*dy),"Сетка зонирования");
+                    if(math.max(math.abs(dx),math.abs(dy))<1.1f){aim=default;Offer(cursor+u*dx+v*dy,"Угол клетки");}
+                    else if(math.abs(x)<=5&&math.abs(y)<=5){
+                        bool along=math.abs(dx)<math.abs(dy);
+                        aim=along?v:u;
+                        Offer(cursor+(along?u*dx:v*dy),"Сетка зонирования");
+                    }
                 }
             }
             return new Vector2(chosen.x,chosen.y);

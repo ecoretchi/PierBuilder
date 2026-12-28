@@ -139,7 +139,11 @@ namespace PierBuilder
             var tool=PierTool.Instance;
             if(tool==null||!tool.TryDeck(new Vector2(position.x,position.z),out var deck))return false;
             float ground=tool.Ground(position);
-            float extra=position.y-ground;
+            float clearance=deck-ground;
+            float extra=elevation;
+            if(clearance>.05f&&position.y>=deck-.05f&&elevation>=clearance-.05f)extra=elevation-clearance;
+            else if(position.y<deck-.05f)extra=Mathf.Max(elevation,position.y-ground);
+            if(extra<0f)extra=0f;
             float height=deck+extra;
             if(Mathf.Abs(position.y-height)<.02f&&Mathf.Abs(elevation-(height-ground))<.02f)return false;
             elevation=height-ground;

@@ -43,6 +43,7 @@ namespace PierBuilder
             public string status,surface;
             public Style style;
             public RailChoice[] railTypes;
+            public int deleteContour;
             public ContourMark[] contours;
             public bool pathMode;
             public float pathWidth;
@@ -120,7 +121,7 @@ namespace PierBuilder
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
                 area=selected?.Area??quote.area,height=selected?.Plan.height??draft.height,
                 status=Status,surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
-                contours=marks,pathMode=pathMode,pathWidth=pathWidth
+                deleteContour=removingContour+1,contours=marks,pathMode=pathMode,pathWidth=pathWidth
             });
         }
         internal void Command(string command){
@@ -210,7 +211,8 @@ namespace PierBuilder
                 }
                 SaveStyles();dirty=true;return;
             }
-            if(parts[0]=="contour"&&parts.Length>1&&int.TryParse(parts[1],out int contour)){SelectContour(contour);return;}
+            if(parts[0]=="removeContour"&&parts.Length==2&&int.TryParse(parts[1],out int removeIndex)){AskContourRemoval(removeIndex);return;}
+            if(parts[0]=="contour"&&parts.Length>1&&int.TryParse(parts[1],out int contour)){ChooseContour(contour);return;}
             if(command=="path"){
                 pathMode=!pathMode;
                 if(pathMode){DrawingEnabled=true;draft.points.Clear();}
@@ -267,9 +269,9 @@ namespace PierBuilder
                 case "width":style.width=Style.Centimeters(v,20,150);break;
                 case "gap":style.gap=Style.Centimeters(v,1,10);break;
                 case "tone":style.tone=Mathf.RoundToInt(Mathf.Clamp(v,-70,50));break;
-                case "shade":style.shade=Mathf.RoundToInt(Mathf.Clamp(v,-70,50));break;
-                case "shade2":style.shade2=Mathf.RoundToInt(Mathf.Clamp(v,-70,50));break;
-                case "shade3":style.shade3=Mathf.RoundToInt(Mathf.Clamp(v,-70,50));break;
+                case "shade":style.shade=Mathf.RoundToInt(Mathf.Clamp(v,0,200));style.shadePercent=true;break;
+                case "shade2":style.shade2=Mathf.RoundToInt(Mathf.Clamp(v,0,200));style.shadePercent=true;break;
+                case "shade3":style.shade3=Mathf.RoundToInt(Mathf.Clamp(v,0,200));style.shadePercent=true;break;
                 case "rim":style.rim=Mathf.Clamp(v,0,1.5f);break;
                 case "thickness":style.thickness=Mathf.Clamp(v,.04f,.4f);break;
                 case "braceHeight":style.braceHeight=Mathf.Clamp(v,.5f,4.5f);break;
@@ -303,12 +305,11 @@ namespace PierBuilder
             dirty=true;
         }
         internal ZoneLayout zonePreview;
-        internal float zonePreviewUntil;
         void PreviewZones(){
             zonePreview=null;
             var plan=LivePlan(true);
             if(plan.parts.Count==0||plan.parts.Exists(p=>p.points.Count<3||p.style.Error(p.points)!=null))return;
-            try{zonePreview=ZoneLayout.Create(plan,style.park);zonePreviewUntil=UnityEngine.Time.unscaledTime+2f;}
+            try{zonePreview=ZoneLayout.Create(plan,style.park);}
             catch(System.Exception e){PierLog.Error(e);}
         }
         void SetParkStat(string id,float v){

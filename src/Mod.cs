@@ -109,12 +109,12 @@ namespace PierBuilder
         }
         void ResetDraft(){
             zonePreview=null;
-            confirming=false;removeNow=false;bulldozer=null;placing=false;candidate=-1;
+            removingContour=-1;confirming=false;removeNow=false;bulldozer=null;placing=false;candidate=-1;
             if(preview!=null){preview.Dispose();preview=null;}
             if(pathTrail!=null){pathTrail.Dispose();pathTrail=null;}
             ClearPreviewRails();
             if(draft.points.Count!=0||shapes.Count!=0||pathAxis.Count!=0)draft=new Plan(); ClearShapes(); DrawingEnabled=true; EditNodes=false; shown=false;  closing=false; requestFinish=false; offset=.35f;liftCm=0;
-            last=null;
+            last=null;ClearStartAxis();
         }
         internal void Toggle(){m_ToolSystem.activeTool=Active?(ToolBaseSystem)m_DefaultToolSystem:this;}
         protected override void OnGameLoadingComplete(Colossal.Serialization.Entities.Purpose purpose,GameMode mode){
@@ -170,6 +170,7 @@ namespace PierBuilder
             bool native=ShowPreviewRails(plan);
             Draw(preview,plan,null,!native);
             ShowPathTrail();
+            PreviewZones();
         }
         void ShowPathTrail(){
             if(!pathMode){if(pathTrail!=null)pathTrail.Hide();return;}

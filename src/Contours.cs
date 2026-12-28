@@ -55,6 +55,47 @@ namespace PierBuilder
             MatchCard();
             dirty=true;
         }
+        internal bool PickContour(Vector2 mouse){
+            if(!Cam||shapes.Count==0||Count!=0||pathAxis.Count!=0)return false;
+            var ray=Cam.ScreenPointToRay(mouse);
+            if(!new Plane(Vector3.up,-draft.height).Raycast(ray,out float d))return false;
+            var p=ray.GetPoint(d);
+            for(int i=0;i<shapes.Count;i++){
+                if(!Picking.Contains(shapes[i].points,new Vector2(p.x,p.z)))continue;
+                ChooseContour(i);
+                return true;
+            }
+            return false;
+        }
+        void ChooseContour(int index){
+            if(index<0||index>=shapes.Count)return;
+            ClearBranch();drag=dragRing=-1;InsertionMark=null;candidate=hoverEntry=-1;
+            if(Count==0&&pathAxis.Count==0){DrawingEnabled=false;shown=false;pathMode=false;if(pathTrail!=null)pathTrail.Hide();}
+            SelectContour(index);
+        }
+        void DropContour(int index){
+            if(index<0||index>=shapes.Count)return;
+            RememberActive();
+            bool drawing=Count>0||pathAxis.Count>0;
+            shapes.RemoveAt(index);
+            ClearBranch();drag=dragRing=-1;InsertionMark=null;
+            candidate=hoverEntry=-1;placing=false;dirty=true;last=null;shown=false;
+            nextGateCheck=0;zonePreview=null;
+            ClearPreviewRails();
+            if(drawing){activeContour=shapes.Count;ClearStartAxis();return;}
+            if(shapes.Count==0){
+                if(!Editing){ResetDraft();StartNew();return;}
+                // Keep the original pier intact until Apply, or restore it on Cancel.
+                if(preview!=null){preview.Dispose();preview=null;}
+                if(pathTrail!=null)pathTrail.Hide();
+                activeContour=0;pathMode=false;EditNodes=true;DrawingEnabled=true;
+                ResetEntrance();ClearStartAxis();Status="Нарисуйте новый контур или нажмите Отмена";
+                return;
+            }
+            int next=activeContour>index?activeContour-1:activeContour;
+            activeContour=-1;
+            ChooseContour(Mathf.Clamp(next,0,shapes.Count-1));
+        }
         void SyncPark(Style source){
             foreach(var part in shapes){
                 part.style.park=source.park;
@@ -108,13 +149,17 @@ namespace PierBuilder
         }
         bool CommitOpen(){
             RememberActive();
-            if(pathMode){
+            if(pathAxis.Count>=2&&draft.points.Count<3){
                 var outline=WalkPath.Outline(pathAxis,pathWidth);
                 if(outline==null){Status="Для дорожки нужны две точки";return false;}
+                SeatOnContours(outline);
+                style.FitRim(outline);
                 var error=ContourError(outline,style);
                 if(error!=null){Status=error;return false;}
                 shapes.Add(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth});
                 pathAxis.Clear();
+                pathMode=false;
+                if(pathTrail!=null)pathTrail.Hide();
             }else{
                 var outline=new List<Vector2>(draft.points);
                 SeatOnContours(outline);
@@ -123,6 +168,7 @@ namespace PierBuilder
                 shapes.Add(new Part{points=outline,style=style.Copy()});
                 draft.points.Clear();
             }
+            ClearStartAxis();
             DrawingEnabled=false;
             if(Editing)EditNodes=false;
             last=null;dirty=true;closing=false;shown=false;

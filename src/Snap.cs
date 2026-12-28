@@ -114,7 +114,19 @@ namespace PierBuilder
             if(hitB){fromB=next;return Along(p[next],dirB,cursor);}
             return cursor;
         }
-        internal static Vector2 Resolve(List<Vector2> p,Vector2 cursor,bool right,bool grid,bool magnet,out bool close,int step=8,bool diagonal=false)
+        static bool Square(Vector2 previous,Vector2 delta,ref Vector2 dir,ref float length){
+            if(previous.sqrMagnitude<.0001f)return false;
+            previous=previous.normalized;
+            if(Math.Abs(Vector2.Dot(previous,dir))>.985f){dir=previous*(Vector2.Dot(previous,dir)<0?-1:1);return true;}
+            if(Math.Abs(Vector2.Dot(previous,dir))<.174f){
+                var normal=new Vector2(-previous.y,previous.x);
+                dir=Vector2.Dot(normal,dir)<0?-normal:normal;
+                length=Vector2.Dot(delta,dir);
+                return true;
+            }
+            return false;
+        }
+        internal static Vector2 Resolve(List<Vector2> p,Vector2 cursor,bool right,bool grid,bool magnet,out bool close,int step=8,bool diagonal=false,Vector2 basis=default,Vector2 basis2=default)
         {
             int n=p.Count;
             close=false;
@@ -126,13 +138,14 @@ namespace PierBuilder
             float length=delta.magnitude;
             if(length<.001f)return start;
             var dir=delta/length;
-            if(right && n>=2){
-                var previous=(start-p[n-2]).normalized;
-                if(Math.Abs(Vector2.Dot(previous,dir))>.985f)dir=previous*(Vector2.Dot(previous,dir)<0?-1:1);
-                else if(Math.Abs(Vector2.Dot(previous,dir))<.174f){
-                    var normal=new Vector2(-previous.y,previous.x);
-                    dir=Vector2.Dot(normal,dir)<0?-normal:normal;
-                    length=Vector2.Dot(delta,dir);
+            if(right && n>=2)Square(start-p[n-2],delta,ref dir,ref length);
+            else if(right && n==1){
+                var straight=dir;var span=length;bool hit=Square(basis,delta,ref dir,ref length);
+                if(basis2.sqrMagnitude>.0001f){
+                    var other=straight;var otherLength=span;
+                    if(Square(basis2,delta,ref other,ref otherLength)&&(!hit||(start+other*otherLength-cursor).sqrMagnitude<(start+dir*length-cursor).sqrMagnitude)){
+                        dir=other;length=otherLength;
+                    }
                 }
             }
             if(diagonal && n>=2 && Diagonal(start-p[n-2],delta,out var slant)){

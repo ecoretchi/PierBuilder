@@ -11,6 +11,7 @@ namespace PierBuilder
         internal int branchRing=-1,branchIndex=-1;
         internal bool branchHover;
         int bornRing=-1,bornIndex=-1;
+        Vector2 branchAxis,branchAxis2;
         readonly Vector3[] projected=new Vector3[PointLimit];
         Vector2 press;
         internal Vector3? InsertionMark;
@@ -90,30 +91,36 @@ namespace PierBuilder
                         var nodes=shapes[ring].points;
                         if(nodes.Count<=3){notice="Нужно минимум 3 точки";dirty=true;}
                         else{
+                            SelectContour(ring);
                             shapes[ring].style.DropPoint(nodes,handle);
                             nodes.RemoveAt(handle);
-                            shapes[ring].style.Ensure(nodes.Count);
+                            shapes[ring].style.Ensure(nodes.Count);style=shapes[ring].style.Copy();
                             shapes[ring].axis.Clear();
                             DropBranch(ring,handle);
                             InsertionMark=null;dirty=true;
                         }
                     }else if(mouse.leftButton.wasPressedThisFrame){
+                        if(ring>=0&&ring!=activeContour)SelectContour(ring);
                         press=pos;drag=handle;dragRing=ring;
                         if(slot>=0&&ring>=0){
                             var nodes=shapes[ring].points;
                             var a=nodes[slot-1];
                             shapes[ring].style.SplitEdge(slot,(point-a).magnitude/(nodes[slot%nodes.Count]-a).magnitude);
+                            style=shapes[ring].style.Copy();
                             nodes.Insert(slot,point);
                             shapes[ring].axis.Clear();
                             if(branchRing==ring&&branchIndex>=slot)branchIndex++;
                             bornRing=ring;bornIndex=slot;
+                            int around=nodes.Count;
+                            branchAxis=nodes[(slot+1)%around]-nodes[(slot+around-1)%around];
+                            branchAxis2=default;
                             drag=slot;dirty=true;InsertionMark=null;
                         }else if(handle>=0&&branchRing==ring&&branchIndex==handle){
                             branchHover=true;
                         }else if(handle<0&&ring>=0&&shapes[ring].points.Count>=PointLimit)Status="Максимум "+PointLimit+" точек";
                         else if(handle<0&&slot<0){
                             if(branchRing>=0)CommitBranch(pos);
-                            else StartContour(pos);
+                            else if(!PickContour(pos))StartContour(pos);
                         }
                     }
                 }
@@ -143,7 +150,7 @@ namespace PierBuilder
             Status=notice??EditHint;
             dirty=false;
         }
-        void ClearBranch(){branchRing=-1;branchIndex=-1;branchHover=false;bornRing=-1;bornIndex=-1;}
+        void ClearBranch(){branchRing=-1;branchIndex=-1;branchHover=false;bornRing=-1;bornIndex=-1;branchAxis=branchAxis2=default;}
         void DropBranch(int ring,int handle){
             if(bornRing==ring){
                 if(handle==bornIndex){bornRing=-1;bornIndex=-1;}
@@ -163,7 +170,9 @@ namespace PierBuilder
             if(!TryBranch(out var from))return;
             var ray=Cam.ScreenPointToRay(pos);
             if(!new Plane(Vector3.up,-draft.height).Raycast(ray,out float distance))return;
-            var q=SnapContour(Match(ray.GetPoint(distance).xz()));
+            var axis=branchAxis;var axis2=branchAxis2;
+            if(axis.sqrMagnitude<.0001f)TakeContourAxis(from,out axis,out axis2);
+            var q=AimFrom(from,ray.GetPoint(distance).xz(),axis,axis2);
             segment=(q-from).magnitude;
             top=new Vector3(q.x,draft.height,q.y);
             foot=top;
@@ -173,7 +182,9 @@ namespace PierBuilder
             if(!TryBranch(out var from)){StartContour(pos);return;}
             var ray=Cam.ScreenPointToRay(pos);
             if(!new Plane(Vector3.up,-draft.height).Raycast(ray,out float distance))return;
-            var q=SnapContour(Match(ray.GetPoint(distance).xz()));
+            var axis=branchAxis;var axis2=branchAxis2;
+            if(axis.sqrMagnitude<.0001f)TakeContourAxis(from,out axis,out axis2);
+            var q=AimFrom(from,ray.GetPoint(distance).xz(),axis,axis2);
             if((q-from).magnitude<.3f){Status="Слишком близко к последней точке";return;}
             BeginNextContour();
             draft.points.Add(from);
@@ -187,8 +198,11 @@ namespace PierBuilder
             var ray=cam.ScreenPointToRay(pos);
             if(!new Plane(Vector3.up,-draft.height).Raycast(ray,out float distance))return;
             BeginNextContour();
-            var q=SnapContour(Match(ray.GetPoint(distance).xz()));
+            var raw=ray.GetPoint(distance).xz();
+            var matched=Match(raw);
+            var q=SnapContour(matched);
             draft.points.Add(q);
+            RememberStart(q);
             top=new Vector3(q.x,draft.height,q.y);
             shown=true;segment=0;dirty=true;Status=EditHint;
         }

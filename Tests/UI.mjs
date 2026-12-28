@@ -65,6 +65,17 @@ state.contours=[{name:"Контур 1",on:true}];
 assert.ok(JSON.stringify(slots.Game()).includes("Контуры"));
 assert.ok(buttons(slots.Game()).some(b=>b.props.title==="1"));
 assert.ok(!JSON.stringify(slots.Game()).includes("Контур 1"));
+state.contours=[{name:"1",on:false},{name:"2",on:true}];
+const partsButtons=buttons(slots.Game());
+const trashButtons=partsButtons.filter(b=>b.props.className==="pb-contourtrash");
+assert.equal(trashButtons.length,2);
+partsButtons.find(b=>b.props.className==="pb-contour pb-contouron").props.onClick();
+trashButtons[0].props.onClick();
+assert.deepEqual(events.slice(-2),["contour:1","removeContour:0"]);
+state.confirming=true;state.deleteContour=1;
+assert.match(JSON.stringify(slots.Game()),/Удалить контур № 1/);
+click("Отмена");assert.equal(events.at(-1),"cancelRemove");
+state.confirming=false;state.deleteContour=0;
 state.contours=[];
 assert.ok(!JSON.stringify(slots.Game()).includes("\"Древесина\""));
 assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Доска 1"));
@@ -206,6 +217,9 @@ assert.ok(!buttons(slots.Game()).some(b=>b.children.includes("Добавить �
 state.selected=0;
 assert.ok(buttons(slots.Game()).some(b=>b.children.includes("Дорожка")));
 click("Дорожка");assert.equal(events.at(-1),"path");
+state.pathMode=true;state.pathWidth=3.9;
+assert.match(JSON.stringify(slots.Game()),/Ширина/);
+assert.ok(JSON.stringify(slots.Game()).includes("pb-pathwidth"));
 console.log("PASS attach existing surface once, path tool");
 
 state={ready:true,active:true,count:4,price:7120,upkeep:450,attraction:2,attractionSuggested:1,attractionMin:1,attractionMax:2,leisure:3,leisureSuggested:1,leisureMin:1,leisureMax:4,wellbeing:8,wellbeingSuggested:8,wellbeingMin:8,wellbeingMax:10,coverage:950,coverageSuggested:950,coverageMin:700,coverageMax:1200,capacity:300,capacitySuggested:300,capacityMin:200,capacityMax:400,due:1320,style:{walking:true,park:true,attraction:2,leisure:3}};
@@ -323,6 +337,8 @@ const zoneControl=(node,k)=>node?.props?.field===k?node:node?.children?.map(n=>z
 state={ready:true,active:true,count:4,style:{park:true}};
 assert.equal(zoneControl(slots.Game(),"walkWidth").props.value,5);
 assert.equal(zoneControl(slots.Game(),"tileSize").props.value,50);
+assert.ok(JSON.stringify(slots.Game()).includes("Парковая зона"));
+assert.ok(!JSON.stringify(slots.Game()).includes("Сторона плитки"));
 state.style.park=false;
 assert.ok(!zoneControl(slots.Game(),"tileSize"));
 assert.ok(zoneControl(slots.Game(),"walkWidth"));

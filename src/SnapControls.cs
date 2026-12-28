@@ -19,7 +19,50 @@ namespace PierBuilder
         internal bool angle45=true;
         internal int diagA=-1,diagB=-1;
         internal string SnapLabel=>grid&&Count>0?"Шаг "+lengthStep+" м":site?.Label;
+        Vector2 startAxis,startAxis2;
         Vector2 Match(Vector2 q)=>site.Find(q,selectedSnap&Supported,store.Items,editing);
+        void ClearStartAxis(){startAxis=startAxis2=default;}
+        void RememberStart(Vector2 point){
+            ClearStartAxis();
+            if(TakeContourAxis(point,out startAxis,out startAxis2))return;
+            if(site!=null&&site.Label!=null&&site.Axis.sqrMagnitude>.0001f)startAxis=site.Axis;
+        }
+        bool TakeContourAxis(Vector2 point,out Vector2 axis,out Vector2 axis2){
+            axis=axis2=default;
+            float corner=Join.Touch*Join.Touch;
+            foreach(var part in shapes){
+                var nodes=part.points;
+                for(int i=0;i<nodes.Count;i++){
+                    if((nodes[i]-point).sqrMagnitude>corner)continue;
+                    int n=nodes.Count;
+                    axis=nodes[i]-nodes[(i+n-1)%n];
+                    axis2=nodes[(i+1)%n]-nodes[i];
+                    return axis.sqrMagnitude>.0001f||axis2.sqrMagnitude>.0001f;
+                }
+            }
+            float best=Join.Touch*Join.Touch;
+            foreach(var part in shapes){
+                var nodes=part.points;
+                for(int i=0;i<nodes.Count;i++){
+                    var a=nodes[i];var span=nodes[(i+1)%nodes.Count]-a;
+                    float length=span.sqrMagnitude;
+                    if(length<.0001f)continue;
+                    float t=Mathf.Clamp01(Vector2.Dot(point-a,span)/length);
+                    float d=(point-(a+span*t)).sqrMagnitude;
+                    if(d>best)continue;
+                    best=d;axis=span;axis2=default;
+                }
+            }
+            return axis.sqrMagnitude>.0001f;
+        }
+        Vector2 AimFrom(Vector2 from,Vector2 raw,Vector2 axis,Vector2 axis2=default){
+            var q=Snap.Resolve(new List<Vector2>{from},raw,right,grid,false,out _,lengthStep,false,axis,axis2);
+            if(!grid){
+                var candidate=Match(raw);
+                if(site.Label!=null)q=candidate;
+            }
+            return SnapContour(q);
+        }
         Vector2 MoveNode(int index,Vector2 raw,List<Vector2> ring=null){
             var nodes=ring??draft.points;
             diagA=diagB=-1;

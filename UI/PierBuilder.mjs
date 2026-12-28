@@ -2,12 +2,12 @@
  * Cities: Skylines II UI Module
  * Id: PierBuilder
  * Author: PierBuilder
- * Version: 0.9.3
+ * Version: 0.9.4
  * Dependencies:
  */
 const R=window.React, h=R.createElement, api=window["cs2/api"], ui=window["cs2/ui"];
 const binding=api.bindValue("PierBuilder","state","{}");
-const defaults={walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:-20,shade2:-20,shade3:-20,rail:false,openEntry:true,railHeight:1.05,railStep:2.2,seatSpacing:5,entryWidth:4,posts:true,braceHeight:2.4,braces:true,variation:true,boardTurn:false,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
+const defaults={walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,openEntry:true,railHeight:1.05,railStep:2.2,seatSpacing:5,entryWidth:4,posts:true,braceHeight:2.4,braces:true,variation:true,boardTurn:false,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
 const toneValue=shade=>{
   shade=shade??-20;
   if(shade<=-20)return -50+50*(shade+70)/50;
@@ -16,10 +16,10 @@ const toneValue=shade=>{
 const boardToneValue=(style,slot)=>{
   const look=style?.style||style||{};
   const shade=slot===2?look.shade3:slot===1?look.shade2:look.shade;
-  return Math.max(-50,Math.min(50,toneValue(look.tone??-30)+toneValue(shade??-20)));
+  return toneValue(look.tone??-30)+(shade??100)-100;
 };
 const toned=(src,value,pic)=>{
-  const amount=Math.abs(value)/100;
+  const amount=Math.min(1,Math.abs(value)/100);
   return h("span",{className:"pb-tonepic "+pic},
     h("img",{src,className:"pb-toneimg"}),
     h("span",{className:"pb-tonewash",style:{background:value<0?"#000":"#fff",opacity:amount}}));
@@ -195,7 +195,7 @@ function PierSlider({field,value,min,max,step,scale,unit,locked,mark}){
    move(e);
  }
  return h("div",{style:row},
-   h("div",{className:"pb5-slider",onMouseDown:start,onDoubleClick:()=>{if(!locked)send(field+":"+(field==="tone"||field==="shade"||field==="shade2"||field==="shade3"?-20:0))}},
+   h("div",{className:"pb5-slider",onMouseDown:start,onDoubleClick:()=>{if(!locked)send(field+":"+(field==="tone"?-20:field==="shade"||field==="shade2"||field==="shade3"?100:field==="pathWidth"?2.4:0))}},
      h("div",{className:"pb5-track"},
        h("div",{className:"pb5-fill",style:{width:pos}}),
        markPos&&h("div",{className:"pb5-mark",style:{left:markPos}}),
@@ -317,8 +317,8 @@ function Panel(){
  const monthly=s.park?t.upkeep:0;
  const pointsOn=edit?t.editNodes:t.drawing!==false;
  if(t.confirming)return h("div",{className:"pb-window pb-confirm",...hover},
-   div("pb-title",closed||edit?"Удалить пирс"+(closed?" № "+t.selected:"")+"?":"Очистить контур?"),
-   div("pb-description",closed||edit?"Настил, опоры, пешеходная зона и вход будут удалены.":"Все точки нового пирса будут удалены."),
+   div("pb-title",t.deleteContour?"Удалить контур № "+t.deleteContour+"?":closed||edit?"Удалить пирс"+(closed?" № "+t.selected:"")+"?":"Очистить контур?"),
+   div("pb-description",t.deleteContour?(edit&&t.contours?.length===1?"Это последний контур. Нарисуйте новый или отмените редактирование.":edit?"Изменение вступит в силу после нажатия «Применить».":"Будет удалён только выбранный контур."):closed||edit?"Настил, опоры, пешеходная зона и вход будут удалены.":"Все точки нового пирса будут удалены."),
    div("pb-footer",btn("Отмена","cancelRemove",true,"back"),btn("Удалить","confirm",false,"trash")));
  const meters=cm=>String(cm/100).replace(".",",")+" м";
  const liftStep=t.liftStep||50;
@@ -329,7 +329,7 @@ function Panel(){
         onMouseEnter:()=>setHint("Шаг подъёма · нажмите для смены"),onMouseLeave:()=>setHint("")},
         ...[5,10,25,50,100,200].map((v,i)=>h("div",{key:v,style:{width:"3rem",height:(4+i*3)+"rem",marginRight:"1rem",backgroundColor:v<=liftStep?"#4dc9fa":"#516371"}})),
         div("pb-increment",meters(liftStep)))),
-    div("pb-strip pb-hint",hint||(!pointsOn&&!edit&&!t.placing?"Контур закреплён. Включите точки для продолжения.":t.status||"Замкните контур или нажмите Enter")) ,
+    div("pb-strip pb-hint",hint||t.status||(!pointsOn&&!edit&&!t.placing?"Контур закреплён. Включите точки для продолжения.":"Замкните контур или нажмите Enter")) ,
     div("pb-strip",btn("Сброс стиля","reset",false,"reset"),btn("×","toggle")));
  if(closed)return h("div",{className:"pb-window",style:{left:locationRem.x+"rem",top:locationRem.y+"rem"},
     onMouseEnter:hover.onMouseEnter,onMouseLeave:()=>{if(!dragging)send("out")}},
@@ -379,7 +379,7 @@ function Panel(){
      s.park&&h("div",{className:"pb-rec",onMouseEnter:()=>setTip("hint"),onMouseLeave:()=>setTip("")},
        tip==="hint"&&h("div",{className:"pb-tip"},h("strong",null,"Рекомендуется"),h("div",null,"Рекомендуется по ванильным паркам. Потяните, чтобы изменить.")),
        h("div",{className:"pb-recmark"}),text("Рекомендуется"))),
-   s.park&&div("pb-note pb-parkhint","Плитка "+s.tileSize+" м · Проход "+s.walkWidth+" м · Шаг "+(s.tileSize+s.walkWidth)+" м"),
+   s.park&&div("pb-note pb-parkhint","Парковая зона "+s.tileSize+" м · Проход "+s.walkWidth+" м · Шаг "+(s.tileSize+s.walkWidth)+" м"),
    mute(!s.park,
      stat("tourism","Туризм",t.attraction||1,String(t.attraction||1),"attraction",tourism[0],tourism[1],1,t.attractionSuggested||t.attraction||1,false),
      stat("leisure","Отдых",t.leisure||0,String(t.leisure||0),"leisure",leisure[0],leisure[1],1,t.leisureSuggested||t.leisure||0,pathOnly),
@@ -454,7 +454,10 @@ function Panel(){
  const contours=(t.contours||[]).length?div("pb-contours",
    ...(t.contours||[]).map((item,i)=>h("div",{key:i,className:"pb-contourwrap"},
      h("button",{className:"pb-contour"+(item.on?" pb-contouron":""),title:String(i+1),onClick:()=>send("contour:"+i)},
-       h("img",{src:asset("contourBlueprint")}),div("pb-styleshade"),div("pb-stylename",String(i+1)))))):null;
+       h("img",{src:asset("contourBlueprint")}),div("pb-styleshade"),div("pb-stylename",String(i+1))),
+     h("button",{className:"pb-contourtrash",title:"Удалить контур № "+(i+1),
+       onMouseEnter:()=>setHint("Удалить контур № "+(i+1)),onMouseLeave:()=>setHint(""),
+       onClick:()=>{setHint("");send("removeContour:"+i)}},icon("trash",14))))):null;
  const styleCards=[
    ...names.map((name,i)=>namedCard("wood",i,woodLabel(i),t.styleSlot<0&&t.readyWood===i,()=>{send("wood:"+i);setBoardPick(-1)},
      toned(asset("sample"+i),t.styleSlot<0&&t.readyWood===i?boardToneValue(s,0):toneValue(-30),"pb-stylepic"))),
@@ -530,7 +533,7 @@ function Panel(){
        onMouseEnter:()=>setHint("Убрать цвет"),onMouseLeave:()=>setHint("")},"−"),
      palette),
    picked<0?null:setting(caption("tone","Тон доски "+(picked+1)),
-     h(PierSlider,{key:picked===2?"shade3":picked===1?"shade2":"shade",field:picked===2?"shade3":picked===1?"shade2":"shade",value:picked===2?s.shade3:picked===1?s.shade2:s.shade,min:-70,max:50,step:1,scale:1,unit:"%"})),
+     h(PierSlider,{key:picked===2?"shade3":picked===1?"shade2":"shade",field:picked===2?"shade3":picked===1?"shade2":"shade",value:picked===2?s.shade3:picked===1?s.shade2:s.shade,min:0,max:200,step:1,scale:1,unit:"%"})),
    flag("variation","Оттенки досок"),
    div("pb-heading pb-supports","Опоры и подкосы"),div("pb-frame",flag("posts","Сваи"),mute(!s.posts,flag("braces","Подкосы"))),mute(!s.posts,number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см")),
    mute(!s.posts||!s.braces,number("braceHeight","Высота подкосов",.5,4.5,.1)));
@@ -562,7 +565,7 @@ function Panel(){
     line(div("pb-heading",t.area.toFixed(1)+" м²"),h("button",{className:"pb5-button pb-trash",title:edit?"Удалить пирс":"Очистить контур",onClick:()=>send("remove")},icon("trash",17))),
     btn("Точки","nodes",pointsOn&&!t.placing&&!t.pathMode,"nodes"),
     btn("Дорожка","path",!!t.pathMode&&!t.placing,"walkway"),
-    t.pathMode&&h(PierSlider,{field:"pathWidth",value:t.pathWidth||2.4,min:1,max:8,step:.1,scale:1,unit:"м"}),
+    t.pathMode&&div("pb-pathwidth",text("Ширина"),h(PierSlider,{field:"pathWidth",value:t.pathWidth||2.4,min:1,max:8,step:.1,scale:1,unit:"м"})),
     div("pb-step"+(t.grid?"":" pb-step-off"),
        h("button",{className:"pb5-button pb-step-toggle"+(t.grid?" pb5-active":""),title:"Привязка к шагу длины",
           onClick:()=>send("grid"),onMouseEnter:()=>setHint("Нажмите, чтобы "+(t.grid?"отключить":"включить")+" привязку к шагу длины"),onMouseLeave:()=>setHint("")},
@@ -570,9 +573,9 @@ function Panel(){
        h(PierSlider,{field:"lengthStep",value:t.lengthStep||1,min:1,max:8,step:1,scale:1,unit:"м"})),
     div("pb-gap"),
     btn("Входы","entrance",t.placing,"openEntry",(s.entries?.length|| (s.openEntry?1:0))&&t.count>=3?(s.entries?.length||1):0),
-    h("div",{className:"pb-zones",onMouseEnter:()=>{send("zonePreview");setHint("Плитки парка разделены проходами. По краю проход остаётся всегда.")},onMouseLeave:()=>setHint("")},
+    h("div",{className:"pb-zones",onMouseEnter:()=>setHint("Зелёная линия показывает проход и парковую зону. По краю проход остаётся всегда."),onMouseLeave:()=>setHint("")},
       text("Ширина прохода"),h(PierSlider,{field:"walkWidth",value:s.walkWidth,min:1,max:10,step:.5,scale:1,unit:"м"}),
-      s.park&&text("Сторона плитки"),s.park&&h(PierSlider,{field:"tileSize",value:s.tileSize,min:10,max:100,step:1,scale:1,unit:"м"})),
+      s.park&&text("Парковая зона"),s.park&&h(PierSlider,{field:"tileSize",value:s.tileSize,min:10,max:100,step:1,scale:1,unit:"м"})),
     t.placing&&div("pb-note","ЛКМ по краю — добавить вход. Повторный клик по входу — убрать его."),
     div("pb-note",s.park?"Для пирса нужна тропинка в 12 м от каждого входа.":"Соедините вход с тротуаром."));
  return wrap(heading,div("pb-body",snapButtons,controls,

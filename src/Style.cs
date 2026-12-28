@@ -46,9 +46,10 @@ namespace PierBuilder
             if(threeBoards)twoBoards=true;
             if(!twoBoards){threeBoards=false;color2=color;color3=color;}
             else if(!threeBoards)color3=color2;
-            shade=Math.Max(-70,Math.Min(50,shade));
-            shade2=Math.Max(-70,Math.Min(50,shade2));
-            shade3=Math.Max(-70,Math.Min(50,shade3));
+            if(!shadePercent){shade=100;shade2=100;shade3=100;shadePercent=true;}
+            shade=Math.Max(0,Math.Min(200,shade));
+            shade2=Math.Max(0,Math.Min(200,shade2));
+            shade3=Math.Max(0,Math.Min(200,shade3));
             if(!twoBoards){shade2=shade;shade3=shade;}
             else if(!threeBoards)shade3=shade2;
             railColor=Math.Max(0,Math.Min(LastColor,railColor));
@@ -142,8 +143,8 @@ namespace PierBuilder
             if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
         }
         public int color=1,color2=1,color3=1,seating,tone=-30,tone2=-30,tone3=-30;
-        public int shade=-20,shade2=-20,shade3=-20;
-        public bool toneShift=true,boardColors=true,twoBoards,threeBoards;
+        public int shade=100,shade2=100,shade3=100;
+        public bool toneShift=true,boardColors=true,shadePercent,twoBoards,threeBoards;
         internal int Boards()=>threeBoards?3:twoBoards?2:1;
         internal int BoardTone(int slot)=>slot<=0?color:slot==1?color2:color3;
         internal int BoardShade(int slot)=>slot<=0?shade:slot==1?shade2:shade3;
@@ -181,12 +182,12 @@ namespace PierBuilder
         }
         internal Color Wood()=>Wood(color);
         internal Color Wood(int id)=>Wood(id,tone);
-        internal float BoardToneValue(int slot)=>Math.Max(-50f,Math.Min(50f,ToneValue(tone)+ToneValue(BoardShade(slot))));
+        internal float BoardToneValue(int slot)=>ToneValue(tone)+BoardShade(slot)-100f;
         internal Color BoardWood(int slot)=>Paint(BoardTone(slot),BoardToneValue(slot));
         internal Color Wood(int id,int shade)=>Paint(id,ToneValue(shade));
         internal Color Paint(int id,float value){
             Color c=Tint(Math.Max(0,Math.Min(LastColor,id)));
-            float amount=Math.Abs(value)/100f;
+            float amount=Math.Min(1f,Math.Abs(value)/100f);
             float target=value<0?0:1;
             return new Color(c.r+(target-c.r)*amount,c.g+(target-c.g)*amount,c.b+(target-c.b)*amount,1);
         }
@@ -235,6 +236,10 @@ namespace PierBuilder
                 if(Vector2.Dot(p[j]-p[i],e[j]-e[i])<=0)return "Уменьшите вынос борта";
             }
             return Deck.Check(e)==null?null:"Уменьшите вынос борта";
+        }
+        internal void FitRim(List<Vector2> p){
+            if(p==null||Deck.Check(p)!=null)return;
+            while(rim>0f&&Error(p)!=null)rim=Mathf.Max(0f,rim-.05f);
         }
     }
 }

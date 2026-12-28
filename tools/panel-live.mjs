@@ -15,7 +15,7 @@ const state={
     {name:"Новый стиль 5",color:6,color2:1,color3:2,twoBoards:true,threeBoards:true}
   ],
   style:{
-    posts:true,braces:true,tone:-30,shade:-20,shade2:-20,shade3:-20,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
+    posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
     color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,boardTurn:false,rail:true,railFence:"custom",
     railHeight:1.05,railStep:2.2,openEntry:true,entryWidth:4,seating:1,randomSeats:true,seatSpacing:5,
     skipChance:25,park:false
@@ -41,6 +41,13 @@ window["cs2/api"]={
     else if(parts[0]==="wood"&&Number.isFinite(num)){style.color=num;style.color2=num;style.color3=num;style.twoBoards=false;style.threeBoards=false;state.readyWood=num;}
     else if(parts[0]==="railType"&&parts[1]){style.rail=true;style.railFence=parts[1];}
     else if(parts[0]==="railColor"&&Number.isFinite(num)){if(num<0)style.railColorSet=false;else{style.railColor=num;style.railColorSet=true;}}
+    else if(parts[0]==="removeContour"){state.confirming=true;state.deleteContour=num+1;}
+    else if(command==="cancelRemove"){state.confirming=false;state.deleteContour=0;}
+    else if(command==="confirm"&&state.deleteContour){
+      state.contours.splice(state.deleteContour-1,1);
+      if(state.contours.length&&!state.contours.some(c=>c.on))state.contours[0].on=true;
+      state.confirming=false;state.deleteContour=0;
+    }
     else if(parts[0]==="contour"&&Number.isFinite(num))state.contours=state.contours.map((item,i)=>({...item,on:i===num}));
     else if(command==="addBoard"){if(!style.twoBoards){style.twoBoards=true;style.color2=style.color;style.color3=style.color;}else if(!style.threeBoards){style.threeBoards=true;style.color3=style.color2;}}
     else if(command==="dropBoard"){if(style.threeBoards){style.threeBoards=false;style.color3=style.color2;}else if(style.twoBoards){style.twoBoards=false;style.color2=style.color;style.color3=style.color;}}

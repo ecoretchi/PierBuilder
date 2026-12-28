@@ -27,6 +27,10 @@ q=Snap.Resolve(nodes,new(.8f,.2f),true,true,true,out close);
 if(!close||q.x!=0||q.y!=0||Deck.Check(nodes)!=null||nodes.Count!=4)throw new Exception("Close");
 q=Snap.Resolve(nodes,new(.8f,.2f),false,false,false,out close);
 if(close||q.x!=.8f)throw new Exception("Free");
+var fromEdge=Snap.Resolve(new List<Vector2>{new(4,0)},new(4.3f,6),true,false,false,out close,8,false,new Vector2(1,0));
+if(close||Math.Abs(fromEdge.x-4)>.02f||Math.Abs(fromEdge.y-6)>.02f)throw new Exception("Right angle from start edge");
+var alongEdge=Snap.Resolve(new List<Vector2>{new(4,0)},new(10,.25f),true,false,false,out close,8,false,new Vector2(1,0));
+if(close||Math.Abs(alongEdge.y)>.02f||Math.Abs(alongEdge.x-10)>.02f)throw new Exception("Straight from start edge");
 Console.WriteLine("PASS angle, grid, closure, free positioning");
 var slant=Snap.Resolve(new List<Vector2>{new(0,0),new(16,0)},new(20.2f,4.1f),false,false,false,out close,8,true);
 if(close||Math.Abs(slant.x-16-(slant.y))>.02f||slant.y<3.5f)throw new Exception("Diagonal");
@@ -111,7 +115,7 @@ toneTest.tone=50;if(Math.Abs(toneTest.ToneValue()-50f)>.01f)throw new Exception(
 toneTest.tone=-70;if(Math.Abs(toneTest.ToneValue()+50f)>.01f)throw new Exception("Tone min");
 var legacyTone=new Style{tone=0,toneShift=false};legacyTone.Ensure();
 if(legacyTone.tone!=-20||Math.Abs(legacyTone.ToneValue())>.01f)throw new Exception("Legacy tone");
-if(legacyTone.shade!=-20||legacyTone.shade2!=-20||legacyTone.shade3!=-20)throw new Exception("Legacy board shade");
+if(legacyTone.shade!=100||legacyTone.shade2!=100||legacyTone.shade3!=100)throw new Exception("Legacy board shade");
 var legacyBoards=new Style{color=3,color2=0,boardColors=false};legacyBoards.Ensure();
 if(legacyBoards.color2!=3)throw new Exception("Legacy board colors");
 if(new Style().color2!=1||new Style().color3!=1||new Style().twoBoards||new Style().threeBoards)throw new Exception("Default board colors");
@@ -123,13 +127,19 @@ boardSteps.DropBoard();if(boardSteps.twoBoards||boardSteps.Boards()!=1||boardSte
 var legacyTriple=new Style{color=1,color2=4,twoBoards=true,threeBoards=true,color3=6};legacyTriple.Ensure();
 if(legacyTriple.Boards()!=3||legacyTriple.color3!=6)throw new Exception("Saved third board");
 var legacyShade=new Style{tone=-40,twoBoards=true,threeBoards=true,color=1,color2=4,color3=6};legacyShade.Ensure();
-if(legacyShade.tone!=-40||legacyShade.shade!=-20||legacyShade.shade2!=-20)throw new Exception("Legacy board tone");
-var splitShade=new Style{color=1,color2=1,twoBoards=true,tone=-40,shade=-20,shade2=20};splitShade.Ensure();
+if(legacyShade.tone!=-40||legacyShade.shade!=100||legacyShade.shade2!=100)throw new Exception("Legacy board tone");
+var splitShade=new Style{color=1,color2=1,twoBoards=true,tone=-40,shade=100,shade2=200,shadePercent=true};splitShade.Ensure();
 if(!splitShade.MixedBoards()||splitShade.tone!=-40)throw new Exception("Separate board tone");
-var darkBoard=splitShade.BoardWood(0);var lightBoard=splitShade.BoardWood(1);
-if(!(darkBoard.r<lightBoard.r))throw new Exception("Board tone differs");
+if(Math.Abs(splitShade.BoardToneValue(0)+20f)>.01f||Math.Abs(splitShade.BoardToneValue(1)-80f)>.01f)throw new Exception("Board tone offset");
+splitShade.shade=0;
+if(Math.Abs(splitShade.BoardToneValue(0)+120f)>.01f)throw new Exception("Board tone dark end");
+splitShade.shade=100;
+var plainBoard=splitShade.BoardWood(0);var lightBoard=splitShade.BoardWood(1);
+if(!(plainBoard.r<lightBoard.r))throw new Exception("Board tone differs");
+var darkEnds=new Style{color=1,tone=-40,shade=0,shadePercent=true};darkEnds.Ensure();
+if(!(darkEnds.BoardWood(0).r<plainBoard.r))throw new Exception("Board tone darkens");
 splitShade.tone=10;
-if(splitShade.shade!=-20||splitShade.shade2!=20)throw new Exception("Shared tone stays separate");
+if(splitShade.shade!=100||splitShade.shade2!=200)throw new Exception("Shared tone stays separate");
 var railTint=new Style{railColor=99};railTint.Ensure();
 if(railTint.railColorSet||railTint.railColor!=Style.LastColor)throw new Exception("Default rail color");
 for(int i=0;i<Style.Colors.Length;i++){
@@ -409,3 +419,22 @@ Console.WriteLine("PASS deck ray hits the pier plane");
     if(InZone(cells.parks,25,25)||InZone(cells.walks,25,25))throw new Exception("Outside pier");
     Console.WriteLine("PASS 50m tiles, adjustable gaps, perimeter, park cells, joined and concave decks");
 }
+foreach(float pathWide in new[]{1f,2.4f,3.9f,8f}){
+    var pathAxisCheck=new List<Vector2>{new(0,0),new(12,0),new(12,8)};
+    var pathRing=WalkPath.Outline(pathAxisCheck,pathWide);
+    var pathLook=new Style();
+    if(Deck.Check(pathRing)!=null)throw new Exception("Path outline "+pathWide);
+    pathLook.FitRim(pathRing);
+    if(pathLook.Error(pathRing)!=null)throw new Exception("Path rim "+pathWide+" "+pathLook.Error(pathRing));
+    var pathPlan=new Plan{height=2,parts=new List<Part>{new Part{points=pathRing,style=pathLook,axis=pathAxisCheck,pathWidth=pathWide}}};
+    if(ZoneLayout.Create(pathPlan,false)==null)throw new Exception("Path zone "+pathWide);
+}
+var quayRing=new List<Vector2>{new(0,0),new(16,0),new(16,10),new(0,10)};
+var outwardPath=WalkPath.Outline(new List<Vector2>{new(8,0),new(8,-9)},2.4f);
+if(Join.InteriorsOverlap(quayRing,outwardPath)||new Style().Error(outwardPath)!=null)throw new Exception("Path join");
+var shortPath=WalkPath.Outline(new List<Vector2>{new(0,0),new(1.2f,0)},2.4f);
+var shortLook=new Style();
+if(shortLook.Error(shortPath)==null)throw new Exception("Short path rim");
+shortLook.FitRim(shortPath);
+if(shortLook.Error(shortPath)!=null||ZoneLayout.Create(new Plan{parts=new List<Part>{new Part{points=shortPath,style=shortLook}}},false)==null)throw new Exception("Short path fit");
+Console.WriteLine("PASS path width, rim fit and contour join");
