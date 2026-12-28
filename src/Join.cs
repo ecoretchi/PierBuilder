@@ -93,8 +93,8 @@ namespace PierBuilder
             }
             return cuts;
         }
-        internal static bool NearEdge(List<Vector2> ring,Vector2 cursor,out Vector2 point){
-            point=cursor;float best=Touch*Touch;bool hit=false;
+        internal static bool NearEdge(List<Vector2> ring,Vector2 cursor,out Vector2 point,float reach=Touch){
+            point=cursor;float best=reach*reach;bool hit=false;
             if(ring==null)return false;
             for(int i=0;i<ring.Count;i++){
                 var a=ring[i];var span=ring[(i+1)%ring.Count]-a;

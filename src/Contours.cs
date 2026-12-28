@@ -78,6 +78,19 @@ namespace PierBuilder
             foreach(var part in shapes)if(Join.InteriorsOverlap(points,part.points))return "Контуры пересекаются";
             return null;
         }
+        void SeatOnContours(List<Vector2> points){
+            if(points==null||shapes.Count==0)return;
+            for(int i=0;i<points.Count;i++)points[i]=SnapContour(points[i]);
+        }
+        void BeginNextContour(){
+            if(draft.points.Count>0||pathAxis.Count>0||shapes.Count==0)return;
+            RememberActive();
+            style=style.Copy();
+            style.entries=new List<Opening>();
+            style.openEntry=false;
+            style.through=false;
+            activeContour=shapes.Count;
+        }
         bool CommitOpen(){
             RememberActive();
             if(pathMode){
@@ -88,30 +101,32 @@ namespace PierBuilder
                 shapes.Add(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth});
                 pathAxis.Clear();
             }else{
-                var error=ContourError(draft.points,style);
+                var outline=new List<Vector2>(draft.points);
+                SeatOnContours(outline);
+                var error=ContourError(outline,style);
                 if(error!=null){Status=error;return false;}
-                shapes.Add(new Part{points=new List<Vector2>(draft.points),style=style.Copy()});
+                shapes.Add(new Part{points=outline,style=style.Copy()});
                 draft.points.Clear();
             }
-            activeContour=shapes.Count;
-            style=style.Copy();
-            style.entries=new List<Opening>();
-            style.openEntry=false;
-            last=null;dirty=true;closing=false;
-            Status=Editing?"Контур замкнут. Рисуйте следующий или нажмите Применить":"Контур замкнут. Рисуйте следующий или нажмите Построить";
+            DrawingEnabled=false;
+            if(Editing)EditNodes=false;
+            last=null;dirty=true;closing=false;shown=false;
+            SelectContour(shapes.Count-1);
+            Status="Контур выбран. Можно менять цвет или включить Точки для следующего";
             return true;
         }
         void ClearShapes(){
             shapes.Clear();activeContour=0;dragRing=-1;pathAxis.Clear();
         }
+        internal const float ContourSnap=.45f;
         Vector2 SnapContour(Vector2 raw){
-            float best=.35f*.35f;var found=raw;bool hit=false;
+            float best=ContourSnap*ContourSnap;var found=raw;bool hit=false;
             foreach(var part in shapes){
                 foreach(var q in part.points){
                     float d=(q-raw).sqrMagnitude;
                     if(d<best){best=d;found=q;hit=true;}
                 }
-                if(Join.NearEdge(part.points,raw,out var edge)){
+                if(Join.NearEdge(part.points,raw,out var edge,ContourSnap)){
                     float d=(edge-raw).sqrMagnitude;
                     if(d<best){best=d;found=edge;hit=true;}
                 }

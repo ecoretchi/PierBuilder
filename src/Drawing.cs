@@ -47,7 +47,7 @@ namespace PierBuilder
                 style=lastPart.style.Copy();
                 if(lastPart.axis!=null&&lastPart.axis.Count>0){pathMode=true;pathAxis.Clear();pathAxis.AddRange(lastPart.axis);pathWidth=lastPart.pathWidth>0?lastPart.pathWidth:pathWidth;}
                 else{pathMode=false;draft.points.Clear();draft.points.AddRange(lastPart.points);}
-                activeContour=shapes.Count;last=null;dirty=true;Status="";return;
+                activeContour=shapes.Count;DrawingEnabled=true;last=null;dirty=true;Status="";return;
             }
             draft.points.RemoveAt(Count-1);style.Ensure(Count);if(!style.openEntry&&shapes.Count==0)ResetEntrance();last=null;dirty=true;
             if(Count==0&&shapes.Count==0)ResetDraft();
@@ -117,6 +117,7 @@ namespace PierBuilder
             if(Count==0){
                 if(!GetRaycastResult(out ControlPoint cp))return;
                 var hit=cp.m_Position;
+                BeginNextContour();
                 q=SnapContour(Match(new Vector2(hit.x,hit.z)));
                 if(shapes.Count==0)draft.height=hit.y+offset;
             }else{
@@ -143,6 +144,8 @@ namespace PierBuilder
                     q=Snap.Resolve(p,raw,false,grid,magnet,out closing,lengthStep,true);
                     diagA=Count-1;along=across=-1;
                 }
+                if(!closing)q=SnapContour(q);
+                if(Count>=3&&((raw-p[0]).sqrMagnitude<=ContourSnap*ContourSnap||(q-p[0]).sqrMagnitude<.09f)){closing=true;q=p[0];}
                 if((q-p[0]).sqrMagnitude>65536){Status="Предел от начала — 256 м";return;}
             }
             if(Count>=3 && (q-p[0]).sqrMagnitude<.09f){closing=true;q=p[0];}
@@ -164,7 +167,8 @@ namespace PierBuilder
             if(!closing && Count<PointLimit && segment>=.3f)outline.Add(q);
             if(preview==null)preview=new Structure(mats);
             DrawPreview(outline,draft.height);
-            Status=outline.Count>=3?ContourError(outline,style)??"":"";
+            if(outline.Count>=3){var check=new List<Vector2>(outline);SeatOnContours(check);Status=ContourError(check,style)??"";}
+            else Status="";
         }
         void PathInput(Mouse mouse,Vector2 pos,bool blocked){
             if(blocked||!DrawingEnabled){
@@ -184,6 +188,7 @@ namespace PierBuilder
                 var cam=Cam;if(!cam)return;
                 var ray=cam.ScreenPointToRay(pos);
                 if(!new Plane(Vector3.up,-draft.height).Raycast(ray,out float t))return;
+                if(pathAxis.Count==0)BeginNextContour();
                 q=SnapContour(Match(ray.GetPoint(t).xz()));
             }
             if(pathAxis.Count>0)segment=(q-pathAxis[pathAxis.Count-1]).magnitude;

@@ -125,6 +125,7 @@ namespace PierBuilder
             var cam=Cam;if(!cam)return;
             var ray=cam.ScreenPointToRay(pos);
             if(!new Plane(Vector3.up,-draft.height).Raycast(ray,out float distance))return;
+            BeginNextContour();
             var q=SnapContour(Match(ray.GetPoint(distance).xz()));
             draft.points.Add(q);
             top=new Vector3(q.x,draft.height,q.y);

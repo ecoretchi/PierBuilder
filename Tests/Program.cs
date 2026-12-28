@@ -325,6 +325,8 @@ var right=new List<Vector2>{new(8,0),new(16,0),new(16,6),new(8,6)};
 var shared=Join.Shared(left,1,new List<List<Vector2>>{right});
 if(shared.Count!=1||Math.Abs(shared[0].x)>0.01||Math.Abs(shared[0].y-6)>0.01)throw new Exception("Shared edge");
 if(Join.InteriorsOverlap(left,right))throw new Exception("Touching contours");
+if(!Join.NearEdge(left,new Vector2(8.3f,3f),out var seated,.45f)||Math.Abs(seated.x-8f)>.001f||Math.Abs(seated.y-3f)>.001f)throw new Exception("Edge snap");
+if(Join.NearEdge(left,new Vector2(8.3f,3f),out _))throw new Exception("Tight edge snap");
 var overlap=new List<Vector2>{new(4,1),new(12,1),new(12,5),new(4,5)};
 if(!Join.InteriorsOverlap(left,overlap))throw new Exception("Overlapping contours");
 var cuts=new List<Vector2>[4];
