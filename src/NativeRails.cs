@@ -6,6 +6,7 @@ using Game;
 using Game.Common;
 using Game.Net;
 using Game.Prefabs;
+using Game.Rendering;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -25,6 +26,7 @@ namespace PierBuilder
     [Serializable] internal sealed class RailChoice
     {
         public string id,label,icon;
+        public bool channels;
     }
 
     // Clone fence prefabs in PrefabUpdate before PrefabInitializeSystem.
@@ -154,12 +156,49 @@ namespace PierBuilder
                     string name=catalog.GetPrefabName(entity);
                     if(name.StartsWith("PierBuilder_",StringComparison.Ordinal)||!RailPath.NetworkFence(name)||found.ContainsKey(name))continue;
                     if(!EntityManager.HasComponent<NetData>(entity))continue;
-                    found[name]=new RailChoice{id=name,label=RailPath.Label(name),icon=RailPath.Icon(name)};
+                    found[name]=new RailChoice{id=name,label=RailPath.Label(name),icon=RailPath.Icon(name),channels=FenceHasChannel(catalog,entity)};
                 }
             }finally{list.Dispose();}
         }
+        bool FenceHasChannel(PrefabSystem catalog,Entity prefab){
+            if(catalog==null||prefab==Entity.Null||!EntityManager.Exists(prefab))return false;
+            if(EntityManager.HasComponent<NetCustomColorData>(prefab))return true;
+            if(MeshHasChannel(catalog,prefab,new HashSet<Entity>(),0))return true;
+            string name=catalog.GetPrefabName(prefab);
+            if(string.IsNullOrEmpty(name)||!name.StartsWith("PierBuilder_",StringComparison.Ordinal))return false;
+            return TryFence(catalog,name.Substring("PierBuilder_".Length),out var source)&&source!=prefab&&FenceHasChannel(catalog,source);
+        }
+        bool MeshHasChannel(PrefabSystem catalog,Entity entity,HashSet<Entity> seen,int depth){
+            if(entity==Entity.Null||depth>6||!seen.Add(entity)||!EntityManager.Exists(entity))return false;
+            if(catalog.TryGetPrefab<PrefabBase>(entity,out var asset)&&asset!=null&&asset.TryGet(out ColorProperties colors)&&colors!=null){
+                for(sbyte channel=0;channel<3;channel++)if(colors.CanBeModifiedByExternal(channel))return true;
+            }
+            if(catalog.TryGetPrefab<NetLaneGeometryPrefab>(entity,out var lane)&&lane!=null&&lane.m_Meshes!=null){
+                foreach(var mesh in lane.m_Meshes){
+                    if(mesh?.m_Mesh==null||!mesh.m_Mesh.TryGet(out ColorProperties meshColors)||meshColors==null)continue;
+                    for(sbyte channel=0;channel<3;channel++)if(meshColors.CanBeModifiedByExternal(channel))return true;
+                }
+            }
+            if(EntityManager.HasBuffer<NetGeometrySection>(entity)){
+                var sections=EntityManager.GetBuffer<NetGeometrySection>(entity,true);
+                for(int i=0;i<sections.Length;i++)if(MeshHasChannel(catalog,sections[i].m_Section,seen,depth+1))return true;
+            }
+            if(EntityManager.HasBuffer<NetSectionPiece>(entity)){
+                var pieces=EntityManager.GetBuffer<NetSectionPiece>(entity,true);
+                for(int i=0;i<pieces.Length;i++)if(MeshHasChannel(catalog,pieces[i].m_Piece,seen,depth+1))return true;
+            }
+            return false;
+        }
+        void RefreshRailChannels(RailChoice[] choices){
+            if(choices==null)return;
+            var catalog=World.GetExistingSystemManaged<PrefabSystem>();
+            foreach(var choice in choices){
+                if(choice==null||RailPath.CustomFenceType(choice.id))continue;
+                if(TryFence(catalog,choice.id,out var prefab))choice.channels=FenceHasChannel(catalog,prefab);
+            }
+        }
         internal RailChoice[] RailChoices(){
-            if(railChoices!=null)return railChoices;
+            if(railChoices!=null){RefreshRailChannels(railChoices);return railChoices;}
             var found=new Dictionary<string,RailChoice>();
             var catalog=World.GetExistingSystemManaged<PrefabSystem>();
             if(railPrefabs==default)InitRails();
@@ -173,7 +212,9 @@ namespace PierBuilder
             var rest=new List<string>(found.Keys);rest.Sort(StringComparer.Ordinal);
             foreach(var name in rest)ordered.Add(found[name]);
             if(ordered.Count==custom){
-                ordered.Add(new RailChoice{id=RailPath.DefaultFence,label=RailPath.Label(RailPath.DefaultFence),icon=RailPath.Icon(RailPath.DefaultFence)});
+                var fallback=new RailChoice{id=RailPath.DefaultFence,label=RailPath.Label(RailPath.DefaultFence),icon=RailPath.Icon(RailPath.DefaultFence)};
+                if(TryFence(catalog,fallback.id,out var prefab))fallback.channels=FenceHasChannel(catalog,prefab);
+                ordered.Add(fallback);
                 return ordered.ToArray();
             }
             railChoices=ordered.ToArray();
@@ -281,7 +322,7 @@ namespace PierBuilder
                     PierLog.Warn("missing fence "+name);
                 return false;
             }
-            if(RailsLive(area)&&!RailsFlatten(area)&&RailsUse(area,prefab))return true;
+            if(RailsLive(area)&&!RailsFlatten(area)&&RailsUse(area,prefab)&&PaintRails(area,plan,prefab))return true;
             ClearRails(area,true);
             var created=new List<Entity>();
             try{
@@ -293,6 +334,7 @@ namespace PierBuilder
                     if(geo.m_EdgeLengthRange.max>1f)maxLen=geo.m_EdgeLengthRange.max;
                 }
                 var nodes=new Dictionary<long,Entity>();
+                Style railLook=s;
                 Entity NodeAt(Vector2 p){
                     long key=((long)Mathf.RoundToInt(p.x*1000)<<32)|(uint)Mathf.RoundToInt(p.y*1000);
                     if(nodes.TryGetValue(key,out var existing))return existing;
@@ -305,6 +347,7 @@ namespace PierBuilder
                         EntityManager.SetComponentData(node,new PseudoRandomSeed((ushort)(node.Index%65534+1)));
                     if(!EntityManager.HasComponent<Updated>(node))EntityManager.AddComponent<Updated>(node);
                     if(spawningPreview)MarkPreviewTemp(node);
+                    PaintRail(node,railLook,prefab);
                     nodes[key]=node;return node;
                 }
                 void Edge(Vector2 a,Vector2 b){
@@ -327,6 +370,7 @@ namespace PierBuilder
                     if(!EntityManager.HasComponent<Updated>(start))EntityManager.AddComponent<Updated>(start);
                     if(!EntityManager.HasComponent<Updated>(end))EntityManager.AddComponent<Updated>(end);
                     if(spawningPreview)MarkPreviewTemp(edge);
+                    PaintRail(edge,railLook,prefab);
                 }
                 int edges=0;
                 var rings=new List<List<Vector2>>();
@@ -334,6 +378,7 @@ namespace PierBuilder
                 for(int partIndex=0;partIndex<plan.parts.Count;partIndex++){
                     var part=plan.parts[partIndex];
                     if(!part.style.rail||RailPath.CustomFenceType(part.style.railFence))continue;
+                    railLook=part.style;
                     var border=part.style.Border(part.points);
                     var others=new List<List<Vector2>>();
                     for(int j=0;j<rings.Count;j++)if(j!=partIndex)others.Add(rings[j]);
@@ -397,7 +442,7 @@ namespace PierBuilder
             foreach(var part in plan.parts)if(part.points.Count>=3&&part.style.rail&&part.style.Error(part.points)==null&&!RailPath.CustomFenceType(part.style.railFence))network=true;
             if(!network){ClearPreviewRails();return false;}
             string key=PreviewKey(plan);
-            if(key==railPreviewKey&&RailsLive(previewRails))return true;
+            if(key==railPreviewKey&&RailsLive(previewRails)){PaintRails(previewRails,plan,Entity.Null);return true;}
             ClearPreviewRails();
             previewRails=EntityManager.CreateEntity();
             EntityManager.AddBuffer<PierRailLink>(previewRails);
@@ -459,6 +504,113 @@ namespace PierBuilder
             var temp=new Game.Tools.Temp{m_Original=Entity.Null,m_Flags=Game.Tools.TempFlags.Create};
             if(EntityManager.HasComponent<Game.Tools.Temp>(entity))EntityManager.SetComponentData(entity,temp);
             else EntityManager.AddComponentData(entity,temp);
+        }
+        internal void RefreshRailColors(){
+            foreach(var pair in surfaces){
+                if(!EntityManager.Exists(pair.Value)||!RailsLive(pair.Value))continue;
+                Pier item=null;
+                foreach(var pier in store.Items)if(pier.Id==pair.Key){item=pier;break;}
+                if(item?.Plan!=null)PaintRails(pair.Value,item.Plan,Entity.Null);
+            }
+            if(previewRails!=Entity.Null&&RailsLive(previewRails))PaintRails(previewRails,LivePlan(true),Entity.Null);
+        }
+        bool PaintRails(Entity area,Plan plan,Entity prefab){
+            if(plan==null||!RailsLive(area))return false;
+            plan.Ensure();
+            var catalog=World.GetExistingSystemManaged<PrefabSystem>();
+            if(prefab==Entity.Null){
+                foreach(var link in RailLinks(area)){
+                    if(!EntityManager.Exists(link.item)||!EntityManager.HasComponent<PrefabRef>(link.item))continue;
+                    prefab=EntityManager.GetComponentData<PrefabRef>(link.item).m_Prefab;break;
+                }
+            }
+            if(prefab==Entity.Null||!FenceHasChannel(catalog,prefab)){
+                foreach(var link in RailLinks(area))ClearRailColor(link.item);
+                return true;
+            }
+            var links=RailLinks(area);
+            int index=0;
+            var nodes=new HashSet<long>();
+            bool Take(Style look){
+                if(index>=links.Count)return false;
+                PaintRail(links[index++].item,look,prefab);
+                return true;
+            }
+            float maxLen=32f;
+            if(EntityManager.HasComponent<NetGeometryData>(prefab)){
+                var geo=EntityManager.GetComponentData<NetGeometryData>(prefab);
+                if(geo.m_EdgeLengthRange.max>1f)maxLen=geo.m_EdgeLengthRange.max;
+            }
+            var rings=new List<List<Vector2>>();
+            foreach(var part in plan.parts)rings.Add(part.points);
+            for(int partIndex=0;partIndex<plan.parts.Count;partIndex++){
+                var part=plan.parts[partIndex];
+                if(!part.style.rail||RailPath.CustomFenceType(part.style.railFence))continue;
+                var border=part.style.Border(part.points);
+                var others=new List<List<Vector2>>();
+                for(int j=0;j<rings.Count;j++)if(j!=partIndex)others.Add(rings[j]);
+                var cuts=Join.Cuts(part.points,border,others);
+                foreach(var run in RailPath.Runs(border,part.style,cuts)){
+                    for(int i=0;i<run.Count-1;i++){
+                        var a=run[i];var b=run[i+1];
+                        float length=(b-a).magnitude;
+                        if(length<.4f)continue;
+                        int steps=Math.Max(1,(int)Math.Ceiling(length/maxLen));
+                        var prev=a;
+                        for(int k=1;k<=steps;k++){
+                            var next=k==steps?b:a+(b-a)*(k/(float)steps);
+                            long start=((long)Mathf.RoundToInt(prev.x*1000)<<32)|(uint)Mathf.RoundToInt(prev.y*1000);
+                            long end=((long)Mathf.RoundToInt(next.x*1000)<<32)|(uint)Mathf.RoundToInt(next.y*1000);
+                            if(nodes.Add(start)&&!Take(part.style))return false;
+                            if(nodes.Add(end)&&!Take(part.style))return false;
+                            if(!Take(part.style))return false;
+                            prev=next;
+                        }
+                    }
+                }
+            }
+            return index==links.Count;
+        }
+        void PaintRail(Entity item,Style look,Entity prefab){
+            if(item==Entity.Null||!EntityManager.Exists(item)||look==null)return;
+            look.Ensure();
+            var catalog=World.GetExistingSystemManaged<PrefabSystem>();
+            if(!FenceHasChannel(catalog,prefab)||!look.railColorSet){ClearRailColor(item);return;}
+            var color=(Color)Style.Tint(look.railColor);
+            var set=new ColorSet{m_Channel0=color,m_Channel1=color,m_Channel2=color};
+            if(EntityManager.HasComponent<NetCustomColorData>(prefab)||FenceHasChannel(catalog,prefab)){
+                var variation=new NetCustomColorVariation{m_ColorSet=set};
+                if(EntityManager.HasComponent<NetCustomColorVariation>(item))EntityManager.SetComponentData(item,variation);
+                else EntityManager.AddComponentData(item,variation);
+            }
+            PaintLanes(item,set,true);
+            TouchRailColor(item);
+        }
+        void ClearRailColor(Entity item){
+            if(item==Entity.Null||!EntityManager.Exists(item))return;
+            if(EntityManager.HasComponent<NetCustomColorVariation>(item))EntityManager.RemoveComponent<NetCustomColorVariation>(item);
+            PaintLanes(item,default,false);
+            TouchRailColor(item);
+        }
+        void PaintLanes(Entity owner,ColorSet set,bool custom){
+            if(!EntityManager.HasBuffer<Game.Net.SubLane>(owner))return;
+            var lanes=EntityManager.GetBuffer<Game.Net.SubLane>(owner,true);
+            for(int i=0;i<lanes.Length;i++){
+                var lane=lanes[i].m_SubLane;
+                if(lane==Entity.Null||!EntityManager.Exists(lane)||!EntityManager.HasBuffer<CustomMeshColor>(lane))continue;
+                var buffer=EntityManager.GetBuffer<CustomMeshColor>(lane);
+                if(custom){
+                    var color=new CustomMeshColor{m_ColorSet=set};
+                    if(buffer.Length==0)buffer.Add(color);else buffer[0]=color;
+                    EntityManager.SetComponentEnabled<CustomMeshColor>(lane,true);
+                }else if(EntityManager.HasComponent<CustomMeshColor>(lane))EntityManager.SetComponentEnabled<CustomMeshColor>(lane,false);
+                TouchRailColor(lane);
+            }
+        }
+        void TouchRailColor(Entity item){
+            if(item==Entity.Null||!EntityManager.Exists(item))return;
+            if(!EntityManager.HasComponent<Updated>(item))EntityManager.AddComponent<Updated>(item);
+            if(!EntityManager.HasComponent<BatchesUpdated>(item))EntityManager.AddComponent<BatchesUpdated>(item);
         }
         string PreviewKey(Plan plan){
             var text=new System.Text.StringBuilder();

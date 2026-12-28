@@ -44,6 +44,7 @@ namespace PierBuilder
             if(!tool.Ready)return;
             tool.RestoreSurfaces();
             tool.FinishRails();
+            tool.RefreshRailColors();
             tool.RestoreParks();
             tool.PickFromDefaultTool();
             var k=Keyboard.current;

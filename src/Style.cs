@@ -46,6 +46,7 @@ namespace PierBuilder
             if(threeBoards)twoBoards=true;
             if(!twoBoards){threeBoards=false;color2=color;color3=color;}
             else if(!threeBoards)color3=color2;
+            railColor=Math.Max(0,Math.Min(LastColor,railColor));
             railHeight=Math.Max(.5f,Math.Min(1.6f,railHeight<=0?1.05f:railHeight));
             if(RailPath.BalusterFence(railFence)){
                 if(railStep<.08f||railStep>.4f)railStep=.16f;
@@ -182,6 +183,8 @@ namespace PierBuilder
         public float braceHeight=2.4f;
         public float railHeight=1.05f,railStep=2.2f,seatSpacing=5,entryWidth=4;
         public string railFence=RailPath.DefaultFence;
+        public int railColor=1;
+        public bool railColorSet;
         public bool posts=true,braces=true,variation=true,boardTurn;
         public static readonly int[] Colors={0xE3BE8A,0xAB7749,0x865332,0x593728,0x9D9485,0x485055,0xC56A3C,0xF0E0C4};
         public static readonly string[] Names={"Сосна","Дуб","Тик","Орех","Ясень","Графит","Кедр","Берёза"};

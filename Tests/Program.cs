@@ -121,6 +121,8 @@ boardSteps.color3=7;boardSteps.DropBoard();if(boardSteps.threeBoards||boardSteps
 boardSteps.DropBoard();if(boardSteps.twoBoards||boardSteps.Boards()!=1||boardSteps.color2!=2||boardSteps.color3!=2)throw new Exception("Drop second board");
 var legacyTriple=new Style{color=1,color2=4,twoBoards=true,threeBoards=true,color3=6};legacyTriple.Ensure();
 if(legacyTriple.Boards()!=3||legacyTriple.color3!=6)throw new Exception("Saved third board");
+var railTint=new Style{railColor=99};railTint.Ensure();
+if(railTint.railColorSet||railTint.railColor!=Style.LastColor)throw new Exception("Default rail color");
 for(int i=0;i<Style.Colors.Length;i++){
     toneTest.color=i;toneTest.tone=-20;var neutral=toneTest.Wood();
     toneTest.tone=-70;var dark=toneTest.Wood();toneTest.tone=50;var light=toneTest.Wood();

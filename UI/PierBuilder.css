@@ -74,6 +74,10 @@
 .pb-deck .pb-switchrow { margin-top:2rem; }
 .pb-deck { width:530rem; }
 .pb-side { width:354rem; }
+.pb-railtint { display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; margin:2rem 0 4rem; }
+.pb-railtint .pb-heading { width:100%; margin-bottom:4rem; }
+.pb-railkeep { height:18rem; margin:0 6rem 2rem 0; padding:0 6rem; font-size:12rem; }
+.pb-railtint .pb-swatch { margin:0 2rem 2rem 0; }
 .pb-setting { justify-content:space-between; height:29rem; padding:0 7rem; background-color:#303d49; border-radius:4rem; margin:2rem 0; }
 .pb-switchrow { width:100%; }
 .pb-switch { width:35rem; height:19rem; border-radius:10rem; padding:2rem; background-color:#525c65; }

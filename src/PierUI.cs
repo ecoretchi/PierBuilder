@@ -274,6 +274,7 @@ namespace PierBuilder
                 case "color":style.color=Mathf.Clamp((int)v,0,Style.LastColor);if(!style.twoBoards){style.color2=style.color;style.color3=style.color;}RememberStyle();break;
                 case "color2":style.color2=Mathf.Clamp((int)v,0,Style.LastColor);style.twoBoards=true;RememberStyle();break;
                 case "color3":style.color3=Mathf.Clamp((int)v,0,Style.LastColor);style.twoBoards=true;style.threeBoards=true;RememberStyle();break;
+                case "railColor":if(v<0)style.railColorSet=false;else{style.railColor=Mathf.Clamp((int)v,0,Style.LastColor);style.railColorSet=true;}RememberStyle();break;
                 case "addBoard":style.AddBoard();RememberStyle();break;
                 case "dropBoard":style.DropBoard();RememberStyle();break;
                 case "twoBoards":style.twoBoards=!style.twoBoards;if(!style.twoBoards){style.threeBoards=false;style.color2=style.color;style.color3=style.color;}RememberStyle();break;

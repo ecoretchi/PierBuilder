@@ -7,12 +7,12 @@
  */
 const R=window.React, h=R.createElement, api=window["cs2/api"], ui=window["cs2/ui"];
 const binding=api.bindValue("PierBuilder","state","{}");
-const defaults={attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,rail:false,openEntry:true,railHeight:1.05,railStep:2.2,seatSpacing:5,entryWidth:4,posts:true,braceHeight:2.4,braces:true,variation:true,boardTurn:false,railFence:"FenceCityParkHigh01"};
+const defaults={attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,rail:false,openEntry:true,railHeight:1.05,railStep:2.2,seatSpacing:5,entryWidth:4,posts:true,braceHeight:2.4,braces:true,variation:true,boardTurn:false,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
 const fallbackRails=[
  {id:"custom",label:"Кастомные перила",icon:"rail"},
  {id:"customBaluster",label:"Кастомные балясины",icon:"customBaluster"},
- {id:"FenceCityParkHigh01",label:"Парковые перила",icon:"cityParkHigh"},
- {id:"FenceCityParkLow01",label:"Низкие парковые перила",icon:"cityParkLow"},
+ {id:"FenceCityParkHigh01",label:"Парковые перила",icon:"cityParkHigh",channels:true},
+ {id:"FenceCityParkLow01",label:"Низкие парковые перила",icon:"cityParkLow",channels:true},
  {id:"FenceResidentialLow01",label:"Штакетник",icon:"picketLow"},
  {id:"FenceResidentialLow02",label:"Низкая металлическая ограда",icon:"metalLow"},
  {id:"FenceResidentialHigh01",label:"Высокий деревянный забор",icon:"woodHigh"},
@@ -443,11 +443,20 @@ function Panel(){
    div("pb-heading pb-supports","Опоры и подкосы"),div("pb-frame",flag("posts","Сваи"),mute(!s.posts,flag("braces","Подкосы"))),mute(!s.posts,number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см")),
    mute(!s.posts||!s.braces,number("braceHeight","Высота подкосов",.5,4.5,.1)));
  const rails=railPicker(t.railTypes,s.railFence,setHint,railFilter,setRailFilter,railScroll,setRailScroll,railDrag,railOpen,setRailOpen);
+ const railChoice=(t.railTypes||[]).find(item=>item.id===s.railFence);
+ const railTint=!!(s.rail&&!customRail(s.railFence)&&railChoice&&railChoice.channels);
  const side=div("pb-column pb-side",div("pb-heading","Борт и проход"),
    flag("rail","Перила"),
    mute(!s.rail,line(div("pb-heading","Тип перил"),rails[0])),
    mute(!s.rail||!customRail(s.railFence),number("railHeight","Высота перил",.5,1.6,.05)),
    mute(!s.rail||!customRail(s.railFence),s.railFence==="customBaluster"?number("railStep","Шаг штакет",.08,.4,.01,100,"см"):number("railStep","Шаг стоек",.8,4,.1)),
+   railTint&&div("pb-railtint",
+     div("pb-heading","Цвет перил"),
+     h("button",{title:"Как в игре",className:"pb5-button pb-railkeep"+(!s.railColorSet?" pb5-active":""),
+       onClick:()=>send("railColor:-1"),onMouseEnter:()=>setHint("Как в игре"),onMouseLeave:()=>setHint("")},"Как в игре"),
+     ...names.map((name,i)=>h("button",{key:"rail"+name,title:"Цвет перил: "+name,
+       className:"pb-swatch"+(s.railColorSet&&s.railColor===i?" pb-swatchon":""),
+       onClick:()=>send("railColor:"+i),onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint("")},h("img",{src:asset("sample"+i),className:"pb-swatchpic"})))),
    
    mute(!(s.entries?.length||s.openEntry),number("entryWidth","Ширина входа",1,12,.5)),
    div("pb-gap"),line(div("pb-heading","Мебель"),div("pb-seats",...[[1,"garden03","Деревянная скамейка · GardenBench03"],[4,"garden04","Лавка без спинки · GardenBench04"],[8,"garden01","Скамейка с подлокотниками · GardenBench01"],[2,"stool","Табуреты"]].map(([bit,id,label])=>{
