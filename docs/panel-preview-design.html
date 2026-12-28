@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>PierBuilder — копия дизайна панели</title>
+<link rel="stylesheet" href="panel-preview-design.css">
+<style>
+  html { font-size: 1px; }
+  body { margin: 0; min-height: 100vh; background: #6f8b62; font-family: sans-serif; overflow-x: auto; }
+  .pb-dock { position: relative; left: 16px; bottom: auto; top: 16px; width: max-content; transform: scale(.62); transform-origin: top left; }
+  .note { color: #e6edf3; font-size: 14px; margin: 12px 0 0 24px; }
+  .pb-fences { height: 128px; }
+</style>
+</head>
+<body>
+<p class="note">Сохранённая копия дизайна панели. Этот файл и panel-preview-design.css не обновляются вместе с живой панелью.</p>
+<div class="pb-dock">
+  <div class="pb-toolbar">
+    <div class="pb-strip"><img src="../images/pierbuilder/pier.svg" width="18" height="18"> Редактирование пирса <span class="pb-count">Узлов: 4</span></div>
+    <div class="pb-strip pb-hint">Контур закреплён. Можно менять параметры пирса</div>
+    <div class="pb-strip"><button class="pb5-button">Сброс стиля</button><button class="pb5-button">×</button></div>
+  </div>
+  <div class="pb-body">
+    <div class="pb-snaps">
+      <div class="pb-snaprow"><button class="pb5-button pb5-active"><img src="../images/pierbuilder/edge.svg" width="19"></button><button class="pb5-button"><img src="../images/pierbuilder/road.svg" width="19"></button></div>
+      <div class="pb-snaprow"><button class="pb5-button"><img src="../images/pierbuilder/objectSide.svg" width="19"></button><button class="pb5-button"><img src="../images/pierbuilder/zone.svg" width="19"></button></div>
+      <div class="pb-snaprow"><button class="pb5-button"><img src="../images/pierbuilder/right.svg" width="19"></button><button class="pb5-button"><img src="../images/pierbuilder/guides.svg" width="19"></button></div>
+      <div class="pb-snaprow"><button class="pb5-button pb5-active"><img src="../images/pierbuilder/angle45.svg" width="19"></button></div>
+    </div>
+    <div class="pb-block pb-controls">
+      <div class="pb-heading">463.3 м²</div>
+      <button class="pb5-button"><img src="../images/pierbuilder/nodes.svg" width="19"> Точки</button>
+      <button class="pb5-button"><img src="../images/pierbuilder/walkway.svg" width="19"> Дорожка</button>
+      <button class="pb5-button pb5-active"><img src="../images/pierbuilder/length.svg" width="19"> Шаг длины</button>
+      <button class="pb5-button"><img src="../images/pierbuilder/openEntry.svg" width="19"> Входы</button>
+      <div class="pb-note">Соедините вход с тротуаром.</div>
+    </div>
+    <div class="pb-block pb-settings">
+      <div class="pb-column pb-samples">
+        <div class="pb-heading">Контуры</div>
+        <div class="pb-contours">
+          <div class="pb-contourwrap"><button class="pb-contour" title="Контур 1"><img src="../images/pierbuilder/contourBlueprint.svg"><div class="pb-styleshade"></div><div class="pb-stylename">Контур 1</div></button></div>
+          <div class="pb-contourwrap"><button class="pb-contour pb-contouron" title="Контур 2"><img src="../images/pierbuilder/contourBlueprint.svg"><div class="pb-styleshade"></div><div class="pb-stylename">Контур 2</div></button></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><div class="pb-heading">Пирсы</div><div style="font-size:14rem;color:#5ad5fc">Дуб</div></div>
+        <div class="pb-styles">
+          <div class="pb-stylewrap"><button class="pb-style" title="Сосна"><img class="pb-stylepic" src="../images/pierbuilder/sample0.svg"><div class="pb-styleshade"></div><div class="pb-stylename">Сосна</div></button><button class="pb-styleedit" title="Переименовать Сосна"><img class="pb-styleeditpic" src="../images/pierbuilder/edit.svg"></button></div>
+          <div class="pb-stylewrap"><button class="pb-style pb-styleon" title="Дуб"><img class="pb-stylepic" src="../images/pierbuilder/sample1.svg"><div class="pb-styleshade"></div><div class="pb-stylename"></div></button><input class="pb-stylenameinput" value="Дуб" title="Название стиля"></div>
+          <div class="pb-stylewrap"><button class="pb-style" title="Тик"><img class="pb-stylepic" src="../images/pierbuilder/sample2.svg"><div class="pb-styleshade"></div><div class="pb-stylename">Тик</div></button><button class="pb-styleedit" title="Переименовать Тик"><img class="pb-styleeditpic" src="../images/pierbuilder/edit.svg"></button></div>
+          <div class="pb-stylewrap"><button class="pb-style" title="Орех"><img class="pb-stylepic" src="../images/pierbuilder/sample3.svg"><div class="pb-styleshade"></div><div class="pb-stylename">Орех</div></button><button class="pb-styleedit" title="Переименовать Орех"><img class="pb-styleeditpic" src="../images/pierbuilder/edit.svg"></button></div>
+          <div class="pb-stylewrap"><button class="pb-style" title="Ясень"><img class="pb-stylepic" src="../images/pierbuilder/sample4.svg"><div class="pb-styleshade"></div><div class="pb-stylename">Ясень</div></button><button class="pb-styleedit" title="Переименовать Ясень"><img class="pb-styleeditpic" src="../images/pierbuilder/edit.svg"></button></div>
+          <div class="pb-stylewrap"><button class="pb-style" title="Графит"><img class="pb-stylepic" src="../images/pierbuilder/sample5.svg"><div class="pb-styleshade"></div><div class="pb-stylename">Графит</div></button><button class="pb-styleedit" title="Переименовать Графит"><img class="pb-styleeditpic" src="../images/pierbuilder/edit.svg"></button></div>
+          <div class="pb-stylewrap"><button class="pb-style" title="Кедр"><img class="pb-stylepic" src="../images/pierbuilder/sample6.svg"><div class="pb-styleshade"></div><div class="pb-stylename">Кедр</div></button><button class="pb-styleedit" title="Переименовать Кедр"><img class="pb-styleeditpic" src="../images/pierbuilder/edit.svg"></button></div>
+          <div class="pb-stylewrap"><button class="pb-style" title="Берёза"><img class="pb-stylepic" src="../images/pierbuilder/sample7.svg"><div class="pb-styleshade"></div><div class="pb-stylename">Берёза</div></button><button class="pb-styleedit" title="Переименовать Берёза"><img class="pb-styleeditpic" src="../images/pierbuilder/edit.svg"></button></div>
+          <div class="pb-stylewrap"><button class="pb-style" title="Ясень / Сосна"><img class="pb-stylehalf" src="../images/pierbuilder/sample4.svg"><img class="pb-stylehalf" src="../images/pierbuilder/sample0.svg"><div class="pb-styleshade"></div><div class="pb-stylename">Ясень / Сосна</div></button><button class="pb-styledel" title="Удалить Ясень / Сосна"><img class="pb-styleeditpic" src="../images/pierbuilder/trash.svg"></button><button class="pb-styleedit" title="Переименовать Ясень / Сосна"><img class="pb-styleeditpic" src="../images/pierbuilder/edit.svg"></button></div>
+          <div class="pb-stylewrap"><button class="pb-style" title="Новый стиль"><div class="pb-styleplus">+</div><div class="pb-styleshade"></div><div class="pb-stylename">Новый стиль</div></button></div>
+        </div>
+      </div>
+      <div class="pb-column pb-deck">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="pb-heading">Настил</div>
+          <button class="pb5-button pb-boardturn" title="Развернуть доски на 90°"><img src="../images/pierbuilder/boardTurn.svg" width="18"></button>
+        </div>
+        <div class="pb-setting"><span>Вынос борта</span><span>80 см</span></div>
+        <div class="pb-setting"><span>Ширина доски</span><span>85 см</span></div>
+        <div class="pb-setting"><span>Зазор между досками</span><span>4 см</span></div>
+        <div class="pb-setting"><span>Толщина</span><span>18 см</span></div>
+        <div class="pb-setting"><span>Тон древесины</span><span>-30 %</span></div>
+        <div class="pb-boardrow">
+          <button class="pb-boardcube pb-boardon" title="Доска 1"><img class="pb-boardpic" src="../images/pierbuilder/sample1.svg"></button>
+          <button class="pb-boardcube pb-boardadd" title="Вторая доска">+</button>
+        <div class="pb-colorpick">
+          <div style="font-size:14rem;color:#c4d5dd">Выбор цвета:</div>
+          <div class="pb-boardpal">
+            <button class="pb-swatch" title="Доска 1: Сосна"><img class="pb-swatchpic" src="../images/pierbuilder/sample0.svg"></button>
+            <button class="pb-swatch pb-swatchon" title="Доска 1: Дуб"><img class="pb-swatchpic" src="../images/pierbuilder/sample1.svg"></button>
+            <button class="pb-swatch" title="Доска 1: Тик"><img class="pb-swatchpic" src="../images/pierbuilder/sample2.svg"></button>
+            <button class="pb-swatch" title="Доска 1: Орех"><img class="pb-swatchpic" src="../images/pierbuilder/sample3.svg"></button>
+            <button class="pb-swatch" title="Доска 1: Ясень"><img class="pb-swatchpic" src="../images/pierbuilder/sample4.svg"></button>
+            <button class="pb-swatch" title="Доска 1: Графит"><img class="pb-swatchpic" src="../images/pierbuilder/sample5.svg"></button>
+            <button class="pb-swatch" title="Доска 1: Кедр"><img class="pb-swatchpic" src="../images/pierbuilder/sample6.svg"></button>
+            <button class="pb-swatch" title="Доска 1: Берёза"><img class="pb-swatchpic" src="../images/pierbuilder/sample7.svg"></button>
+            <button class="pb5-button pb-boardok" title="Готово">✓</button>
+          </div>
+        </div>
+        </div>
+        <button class="pb-setting pb-switchrow"><span>Оттенки досок</span><div class="pb-switch pb-on"><div class="pb-ball"></div></div></button>
+        <div class="pb-heading pb-supports">Опоры и подкосы</div>
+        <div class="pb-setting"><span>Сваи</span><div class="pb-switch pb-on"><div class="pb-ball"></div></div></div>
+        <div class="pb-setting"><span>Шаг свай</span><span>5 м</span></div>
+      </div>
+      <div class="pb-column pb-side">
+        <div class="pb-heading">Борт и проход</div>
+        <button class="pb-setting pb-switchrow"><span>Перила</span><div class="pb-switch pb-on"><div class="pb-ball"></div></div></button>
+        <div style="display:flex;justify-content:space-between;align-items:center;min-height:28rem">
+          <div class="pb-heading">Тип перил</div>
+          <div class="pb-railpick">
+            <div class="pb-rails">
+              <button class="pb5-button" title="Кастомные перила"><img src="../images/pierbuilder/rail.svg" width="22"></button>
+              <button class="pb5-button" title="Кастомные балясины"><img src="../images/pierbuilder/customBaluster.svg" width="22"></button>
+              <button class="pb5-button pb5-active" title="Перила из префабов"><img src="../images/pierbuilder/railPrefab.svg" width="22"></button>
+            </div>
+          </div>
+        </div>
+        <div class="pb-setting"><span>Ширина входа</span><span>4 м</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;min-height:28rem">
+          <div class="pb-heading">Мебель</div>
+          <div class="pb-seats">
+          <button class="pb5-button"><img src="../images/pierbuilder/garden03.svg" width="22"></button>
+          <button class="pb5-button"><img src="../images/pierbuilder/garden04.svg" width="22"></button>
+          <button class="pb5-button"><img src="../images/pierbuilder/garden01.svg" width="22"></button>
+          <button class="pb5-button"><img src="../images/pierbuilder/stool.svg" width="22"></button>
+          </div>
+        </div>
+        <button class="pb-setting pb-switchrow"><span>Случайный спавн</span><div class="pb-switch pb-on"><div class="pb-ball"></div></div></button>
+        <div class="pb-setting"><span>Шаг сидений</span><span>5 м</span></div>
+        <div class="pb-setting"><img src="../images/pierbuilder/skipChance.svg" width="16"><span>Шанс пропуска</span><span>25 %</span></div>
+      </div>
+    </div>
+    <div class="pb-block pb-costs">
+      <div class="pb-parkhead"><button class="pb-setting pb-switchrow"><span>Показатели пирса</span><div class="pb-switch"><div class="pb-ball"></div></div></button></div>
+      <div class="pb-stat pb-muted"><div class="pb-statrow"><div>Туризм</div><strong>0</strong></div></div>
+      <div class="pb-path pb-detail"><span>Тропинка</span><strong>Есть</strong></div>
+      <div class="pb-bottom">
+        <div class="pb-total">Доплата 0 ₡ <span>+0 ₡/мес.</span></div>
+        <div class="pb-note">Без парка строительство бесплатно.</div>
+        <div class="pb-build"><button class="pb5-button">Отмена</button><button class="pb5-button pb5-active">Применить</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="pb-railwin">
+    <div class="pb-title">Перила</div>
+    <button class="pb-close" title="Закрыть">×</button>
+    <div class="pb-railbody">
+      <input class="pb-filter" placeholder="Фильтр">
+      <div class="pb-fencerow">
+        <div class="pb-fences">
+          <button class="pb5-button pb5-active"><img src="../images/pierbuilder/cityParkHigh.svg" width="22"> Парковые перила</button>
+          <button class="pb5-button"><img src="../images/pierbuilder/cityParkLow.svg" width="22"> Низкие парковые перила</button>
+          <button class="pb5-button"><img src="../images/pierbuilder/picketLow.svg" width="22"> Штакетник</button>
+          <button class="pb5-button"><img src="../images/pierbuilder/metalLow.svg" width="22"> Низкая металлическая ограда</button>
+        </div>
+        <div class="pb-fencescroll"><div class="pb-fencethumb" style="height:40%;top:0"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

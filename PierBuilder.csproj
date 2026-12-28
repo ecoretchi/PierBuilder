@@ -3,10 +3,18 @@
     <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences><TargetFramework>netstandard2.1</TargetFramework>
     <Managed>G:\Games\CS2\Cities Skylines II (2023)\Cities Skylines II\Cities2_Data\Managed</Managed>
   </PropertyGroup>
-  <ItemGroup><Compile Remove="Tests/**/*.cs" />
+  <ItemGroup>
+    <Compile Remove="Tests/**/*.cs" />
+    <Compile Remove="tools/**/*.cs" />
+    <None Include="UI\**\*" />
+    <None Include="images\**\*" />
     <Reference Include="Colossal.Collections;Colossal.UI.Binding;Colossal.UI;Newtonsoft.Json;Unity.InputSystem;UnityEngine.IMGUIModule;UnityEngine.TextRenderingModule;Colossal.Mathematics;mscorlib;System;System.Core;netstandard;Game;Unity.Entities;Unity.Mathematics;Unity.Collections;Unity.RenderPipelines.HighDefinition.Runtime;UnityEngine.CoreModule;Colossal.Core;Colossal.Logging;Colossal.IO.AssetDatabase">
       <HintPath>$(Managed)\%(Identity).dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <PackageReference Include="Lib.Harmony" Version="2.2.2" GeneratePathProperty="true" />
   </ItemGroup>
+  <Target Name="CopyHarmony" AfterTargets="Build">
+    <Copy SourceFiles="$(PkgLib_Harmony)\lib\net472\0Harmony.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

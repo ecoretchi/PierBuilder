@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>PierBuilder — панель из кода</title>
+<link rel="stylesheet" href="/UI/PierBuilder.css">
+<style>
+  html { font-size: 1px; }
+  body { margin: 0; min-height: 100vh; background: #6f8b62; font-family: sans-serif; overflow-x: auto; }
+  .note { color: #e6edf3; font-size: 14px; margin: 12px 0 0 24px; }
+  #root .pb-dock { position: relative; left: 16px; bottom: auto; top: 16px; width: max-content; transform: scale(.62); transform-origin: top left; }
+</style>
+</head>
+<body>
+<p class="note">Эта панель собрана из UI/PierBuilder.mjs и UI/PierBuilder.css. Игра не запущена. Сохранённая копия дизайна лежит отдельно.</p>
+<div id="root"></div>
+<script src="/tools/vendor/react.development.js"></script>
+<script src="/tools/vendor/react-dom.development.js"></script>
+<script type="module" src="/tools/panel-live.mjs"></script>
+</body>
+</html>

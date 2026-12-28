@@ -1,0 +1,122 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PierBuilder
+{
+    public partial class PierTool
+    {
+        internal const int PointLimit=EdgePick.Limit;
+        readonly List<Part> shapes=new List<Part>();
+        internal int activeContour;
+        internal int dragRing=-1;
+        internal bool pathMode;
+        internal float pathWidth=2.4f;
+        readonly List<Vector2> pathAxis=new List<Vector2>();
+        internal int ShapeCount=>shapes.Count;
+        internal float draftHeight=>draft.height;
+        internal int NodeTotal{
+            get{
+                int n=draft.points.Count+pathAxis.Count;
+                foreach(var part in shapes)n+=part.points.Count;
+                return n;
+            }
+        }
+        internal bool HasDraft=>shapes.Count>0||draft.points.Count>0||pathAxis.Count>0;
+        internal List<Vector2> Ring(int ring){
+            if(ring>=0&&ring<shapes.Count)return shapes[ring].points;
+            return draft.points;
+        }
+        internal Style RingStyle(int ring){
+            if(ring>=0&&ring<shapes.Count)return shapes[ring].style;
+            return style;
+        }
+        internal int DrawRings=>shapes.Count+(draft.points.Count>0||(!Editing&&!pathMode)?(draft.points.Count>0?1:0):0);
+        void RememberActive(){
+            if(activeContour>=0&&activeContour<shapes.Count)shapes[activeContour].style=style.Copy();
+        }
+        internal void SelectContour(int index){
+            RememberActive();
+            if(index<0||index>=shapes.Count)return;
+            activeContour=index;
+            style=shapes[index].style.Copy();
+            MatchCard();
+            dirty=true;
+        }
+        void SyncPark(Style source){
+            foreach(var part in shapes){
+                part.style.park=source.park;
+                part.style.walking=source.walking;
+                part.style.attraction=source.attraction;
+                part.style.leisure=source.leisure;
+                part.style.wellbeing=source.wellbeing;
+                part.style.coverage=source.coverage;
+                part.style.capacity=source.capacity;
+            }
+        }
+        Plan LivePlan(bool includeOpen){
+            RememberActive();
+            var plan=new Plan{height=draft.height,parts=new List<Part>()};
+            foreach(var part in shapes)plan.parts.Add(part.Copy());
+            if(includeOpen){
+                if(pathMode&&pathAxis.Count>=2){
+                    var outline=WalkPath.Outline(pathAxis,pathWidth);
+                    if(outline!=null)plan.parts.Add(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth});
+                }else if(draft.points.Count>=3)plan.parts.Add(new Part{points=new List<Vector2>(draft.points),style=style.Copy()});
+            }
+            if(plan.parts.Count==0)plan.parts.Add(new Part{style=style.Copy()});
+            SyncPark(style);
+            foreach(var part in plan.parts){
+                part.style.park=style.park;part.style.walking=style.walking;
+                part.style.attraction=style.attraction;part.style.leisure=style.leisure;
+                part.style.wellbeing=style.wellbeing;part.style.coverage=style.coverage;part.style.capacity=style.capacity;
+            }
+            return plan;
+        }
+        string ContourError(List<Vector2> points,Style look){
+            var error=look.Error(points);
+            if(error!=null)return error;
+            foreach(var part in shapes)if(Join.InteriorsOverlap(points,part.points))return "Контуры пересекаются";
+            return null;
+        }
+        bool CommitOpen(){
+            RememberActive();
+            if(pathMode){
+                var outline=WalkPath.Outline(pathAxis,pathWidth);
+                if(outline==null){Status="Для дорожки нужны две точки";return false;}
+                var error=ContourError(outline,style);
+                if(error!=null){Status=error;return false;}
+                shapes.Add(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth});
+                pathAxis.Clear();
+            }else{
+                var error=ContourError(draft.points,style);
+                if(error!=null){Status=error;return false;}
+                shapes.Add(new Part{points=new List<Vector2>(draft.points),style=style.Copy()});
+                draft.points.Clear();
+            }
+            activeContour=shapes.Count;
+            style=style.Copy();
+            style.entries=new List<Opening>();
+            style.openEntry=false;
+            last=null;dirty=true;closing=false;
+            Status=Editing?"Контур замкнут. Рисуйте следующий или нажмите Применить":"Контур замкнут. Рисуйте следующий или нажмите Построить";
+            return true;
+        }
+        void ClearShapes(){
+            shapes.Clear();activeContour=0;dragRing=-1;pathAxis.Clear();
+        }
+        Vector2 SnapContour(Vector2 raw){
+            float best=.35f*.35f;var found=raw;bool hit=false;
+            foreach(var part in shapes){
+                foreach(var q in part.points){
+                    float d=(q-raw).sqrMagnitude;
+                    if(d<best){best=d;found=q;hit=true;}
+                }
+                if(Join.NearEdge(part.points,raw,out var edge)){
+                    float d=(edge-raw).sqrMagnitude;
+                    if(d<best){best=d;found=edge;hit=true;}
+                }
+            }
+            return hit?found:raw;
+        }
+    }
+}

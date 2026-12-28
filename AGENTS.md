@@ -10,22 +10,22 @@
 - `dotnet run --project Tests`
 - `node Tests/UI.mjs`
 
-Рабочие исходники лежат в корне репозитория. Каталоги `bin/` и `obj/` — сборки, бэкапы и релизы. Их не править как источник истины.
+Рабочие исходники: C# в `src/`, панель в `UI/`, значки в `images/`, скрипты в `tools/`, снимки в `docs/`. Каталоги `bin/` и `obj/` — сборки, бэкапы и релизы. Их не править как источник истины. В игру по-прежнему кладутся `PierBuilder.dll`, `PierBuilder.mjs`, `PierBuilder.css` и `images/pierbuilder`.
 
 ## Карта кода
 
-- `Mod.cs` — загрузка мода и инструмент.
-- `Style.cs`, `Pier.cs`, `PierStore.cs` — стиль, контур, реестр пирсов.
-- `Drawing.cs`, `Snap.cs`, `SnapControls.cs`, `SiteSnap.cs` — рисование и привязки.
-- `Editing.cs`, `Entrance.cs`, `Picking.cs`, `EdgePick.cs` — выбор, правка контура, входы.
-- `Deck.cs`, `TimberFrame.cs`, `Structure.cs`, `Furnish.cs` — доски, сваи, сетка, мебель и перила.
-- `NativeBenches.cs` — игровые скамейки `GardenBench01/03/04` как `StaticObjectPrefab`.
-- `NativeRails.cs`, `RailPath.cs` — сетевые перила `FencePrefab` вдоль края, выбор типа, сохранение и удаление вместе с пирсом.
-- `PathAccess.cs`, `WalkingOutline.cs` — Walking Area и сохранение `PierRecord`.
-- `ParkCatalog.cs`, `ParkService.cs`, `ParkQuote.cs` — скрытый вход парка, клетка у дороги, смета.
-- `PierUI.cs`, `PierBuilder.mjs`, `PierBuilder.css` — панель и карточка.
+- `src/Mod.cs` — загрузка мода и инструмент.
+- `src/Style.cs`, `src/Pier.cs`, `src/PierStore.cs` — стиль, контур, реестр пирсов.
+- `src/Drawing.cs`, `src/Snap.cs`, `src/SnapControls.cs`, `src/SiteSnap.cs` — рисование и привязки. Отдельная кнопка «Направляющие 45°» цепляет точку к диагоналям от соседних углов.
+- `src/Editing.cs`, `src/Entrance.cs`, `src/Picking.cs`, `src/EdgePick.cs` — выбор, правка контура, входы.
+- `src/Deck.cs`, `src/TimberFrame.cs`, `src/Structure.cs`, `src/Furnish.cs` — доски, сваи, сетка, мебель и перила. Кнопка у «Настил» включает `style.boardTurn` и разворачивает доски на 90°.
+- `src/NativeBenches.cs` — игровые скамейки `GardenBench01/03/04` как `StaticObjectPrefab`.
+- `src/NativeRails.cs`, `src/RailPath.cs` — сетевые перила `FencePrefab` вдоль края, выбор типа, предпросмотр до применения, сохранение и удаление вместе с пирсом. Клоны `PierBuilder_*` регистрирует `PierFenceCatalog` в `PrefabUpdate` до `PrefabInitializeSystem`.
+- `src/PathAccess.cs`, `src/WalkingOutline.cs` — Walking Area и сохранение `PierRecord`.
+- `src/ParkCatalog.cs`, `src/ParkService.cs`, `src/ParkQuote.cs` — скрытый вход парка, тропинка или клетка у дороги, смета. Показатели пирса берут рекомендуемые туризм, отдых, благополучие, охват и вместимость от площади; каждый ползунок можно сдвинуть.
+- `src/PierUI.cs`, `UI/PierBuilder.mjs`, `UI/PierBuilder.css` — панель и карточка.
 
-Скамейки берутся из готовых `StaticObjectPrefab`. Построенные перила — сетевые `FencePrefab`; процедурный `Furnish.Layout` остаётся для предпросмотра и запасного вида, если префаб недоступен.
+Скамейки берутся из готовых `StaticObjectPrefab`. Тип перил выбирается тремя кнопками-значками: `custom` — стойки с двумя перекладинами, `customBaluster` — стойки с вертикальными балясинами, третья открывает сетевые `FencePrefab`. Оба кастомных варианта рисует `Furnish.Layout`. Процедурный вид остаётся запасным, если префаб недоступен.
 
 ## Входы
 
@@ -36,11 +36,11 @@
 - на одной стороне может быть несколько входов;
 - ширина общая для всех проёмов;
 - пересекающиеся проёмы подсвечиваются красным;
-- для парка дорога проверяется у каждого входа, объект обслуживания остаётся один.
+- для парка тропинка или дорога проверяется у каждого входа, объект обслуживания остаётся один.
 
 ## Перила из префабов
 
-Построенный пирс ставит сетевые ограждения `FencePrefab`, не статические куски `EU_Railing*` и не `*Piece*`. Тип выбирается в меню (`style.railFence`, по умолчанию `FenceCityParkHigh01`). Узлы общие на углах, проёмы входов оставляют разрывы, высота берётся от настила через `Game.Net.Elevation`.
+Тип перил выбирается тремя кнопками-значками: кастомные деревянные перила (`custom`), кастомные балясины (`customBaluster`) и выбор сетевого ограждения `FencePrefab`, не статические куски `EU_Railing*` и не `*Piece*`. По умолчанию стоит `FenceCityParkHigh01`, выбранный тип сразу виден на контуре до «Построить» или «Применить». Список префабов открывается плавающим окном с крестиком, фильтруется по названию, длинный список прокручивается своим ползунком. Для пирса используются копии префабов `PierBuilder_*` без `FlattenTerrain` и `ClipTerrain`, чтобы перила не поднимали рельеф. Клоны создаёт `PierFenceCatalog` в `PrefabUpdate` до `PrefabInitializeSystem`: `PrefabSystem` запускает эту фазу в начале кадра, а `CleanUpSystem` в конце снимает `Created`. Узлы общие на углах, проёмы входов оставляют разрывы, высота берётся от настила через `Game.Net.Elevation`.
 
 ## Trail
 

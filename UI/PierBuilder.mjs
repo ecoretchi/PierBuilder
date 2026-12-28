@@ -1,0 +1,476 @@
+/*!
+ * Cities: Skylines II UI Module
+ * Id: PierBuilder
+ * Author: PierBuilder
+ * Version: 0.9.2
+ * Dependencies:
+ */
+const R=window.React, h=R.createElement, api=window["cs2/api"], ui=window["cs2/ui"];
+const binding=api.bindValue("PierBuilder","state","{}");
+const defaults={attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,twoBoards:false,seating:0,randomSeats:false,tone:-30,rail:false,openEntry:true,railHeight:1.05,railStep:2.2,seatSpacing:5,entryWidth:4,posts:true,braceHeight:2.4,braces:true,variation:true,boardTurn:false,railFence:"FenceCityParkHigh01"};
+const fallbackRails=[
+ {id:"custom",label:"Кастомные перила",icon:"rail"},
+ {id:"customBaluster",label:"Кастомные балясины",icon:"customBaluster"},
+ {id:"FenceCityParkHigh01",label:"Парковые перила",icon:"cityParkHigh"},
+ {id:"FenceCityParkLow01",label:"Низкие парковые перила",icon:"cityParkLow"},
+ {id:"FenceResidentialLow01",label:"Штакетник",icon:"picketLow"},
+ {id:"FenceResidentialLow02",label:"Низкая металлическая ограда",icon:"metalLow"},
+ {id:"FenceResidentialHigh01",label:"Высокий деревянный забор",icon:"woodHigh"},
+ {id:"FenceResidentialHigh02",label:"Высокая металлическая ограда",icon:"metalHigh"}
+];
+function useState(){
+ const raw=api.useValue(binding);
+ try {
+   const state=typeof raw==="string"?JSON.parse(raw):raw;
+   if(!state || !state.ready)return {};
+   const style={...defaults};
+   for(const k of Object.keys(style)){
+      const v=state.style && state.style[k];
+   if(typeof v===typeof style[k] && (typeof v!=="number"||Number.isFinite(v)))style[k]=v;
+    }
+   const railTypes=Array.isArray(state.railTypes)&&state.railTypes.length>1?state.railTypes:fallbackRails;
+   const styles=Array.isArray(state.styles)?state.styles.filter(item=>item&&Number.isFinite(item.color)):[];
+   const woodNames=names.map((name,i)=>state.woodNames&&typeof state.woodNames[i]==="string"&&state.woodNames[i]?state.woodNames[i]:name);
+   const namingKind=state.namingKind==="wood"||state.namingKind==="style"?state.namingKind:"";
+   return {...state,style,railTypes,styles,woodNames,namingKind,namingIndex:Number.isFinite(state.namingIndex)?state.namingIndex:-1,makingStyle:!!state.makingStyle,styleSlot:Number.isFinite(state.styleSlot)?state.styleSlot:-1,readyWood:Number.isFinite(state.readyWood)?state.readyWood:(!style.twoBoards?style.color:-1),area:Number(state.area)||0,height:Number(state.height)||0,count:Number(state.count)||0,status:typeof state.status==="string"?state.status:""};
+ }catch{return {}}
+}
+class Guard extends R.Component{
+ constructor(props){super(props);this.state={failed:false}}
+ static getDerivedStateFromError(){return {failed:true}}
+ componentDidCatch(error){console.error("[PierBuilder] Panel disabled",error);try{send("out")}catch{}}
+ render(){return this.state.failed?null:this.props.children}
+}
+const protectedView=View=>function PierBoundary(){return h(Guard,null,h(View,null))};
+function send(key){api.trigger("PierBuilder","action",key)}
+const hover={onMouseEnter:()=>send("over"),onMouseLeave:()=>send("out")};
+const asset=id=>"coui://ui-mods/images/pierbuilder/"+id+".svg";
+function icon(id,size=16){return h("img",{src:asset(id),style:{width:size+"rem",height:size+"rem",marginRight:"6rem",flexShrink:0}})}
+function caption(id,label){return h("div",{style:row},icon(id,16),text(label))}
+const row={display:"flex",flexDirection:"row",alignItems:"center"};
+const split={...row,justifyContent:"space-between"};
+const line=(...items)=>h("div",{style:{...split,minHeight:"28rem"}},...items);
+const text=(str,color="#d4e5ee")=>h("div",{style:{fontSize:"14rem",color}},str);
+function btn(label,action,selected=false,id,count){
+ return h("button",{className:"pb5-button"+(selected?" pb5-active":""),onClick:()=>typeof action==="function"?action():send(action)},id?icon(id):null,label,count!=null&&div("pb-entrycount",String(count)))
+}
+function Launcher(){
+ const t=useState();if(!t.ready)return null;
+ const Button=ui.FloatingButton||ui.Button;
+ return h("div",{...hover,style:row},Button?h(Button,{variant:"floating",src:asset("pier"),selected:t.active,onSelect:()=>send("toggle"),tooltipLabel:"Пирс  ·  Ctrl + Alt + P"}):btn("Пирс","toggle",t.active,"pier"))
+}
+
+
+const names=["Сосна","Дуб","Тик","Орех","Ясень","Графит","Кедр","Берёза"];
+export function sliderValue(x,left,width,min,max,step){
+ const fraction=Math.max(0,Math.min(1,(x-left)/Math.max(1,width)));
+ return Math.min(max,Math.max(min,Number((min+Math.round(fraction*(max-min)/step)*step).toFixed(4))));
+}
+const railRow=32,railView=128;
+function railQuery(value){return typeof value==="string"?value.trim().toLowerCase():""}
+function railMatches(item,query){
+ const q=railQuery(query);
+ if(!q)return true;
+ return String(item.label||"").toLowerCase().includes(q)||String(item.id||"").toLowerCase().includes(q);
+}
+function customRail(id){return id==="custom"||id==="customBaluster"}
+function railPicker(types,selected,setHint,query,setQuery,offset,setOffset,drag,open,setOpen){
+ const prefabs=(types||[]).filter(item=>!customRail(item.id));
+ const prefabOn=!customRail(selected);
+ const items=prefabs.filter(item=>railMatches(item,query));
+ const view=Math.min(railView,Math.max(railRow,items.length*railRow+4));
+ const max=Math.max(0,items.length*railRow+4-view);
+ const top=Math.min(max,Math.max(0,typeof offset==="number"?offset:0));
+ const thumb=max<=0?100:Math.max(18,100*view/Math.max(view,items.length*railRow+4));
+ const thumbTop=max<=0?0:(100-thumb)*top/max;
+ function setTop(value){setOffset(Math.max(0,Math.min(max,value)))}
+ function type(e){setQuery(e&&e.target?e.target.value:"");setOffset(0)}
+ function wheel(e){
+   if(max<=0)return;
+   if(e.preventDefault)e.preventDefault();
+   if(e.stopPropagation)e.stopPropagation();
+   setTop(top+(e.deltaY||0));
+ }
+ function start(e){
+   if(e.button!==0||max<=0)return;
+   e.preventDefault();e.stopPropagation();
+   if(drag.current)drag.current();
+   const rect=e.currentTarget.getBoundingClientRect();
+   const height=rect.height||view;
+   function move(ev){
+     const y=Math.max(0,Math.min(1,(ev.clientY-rect.top)/Math.max(1,height)));
+     setTop(y*max);
+   }
+   function clear(){
+     window.removeEventListener("mousemove",move);
+     window.removeEventListener("mouseup",clear);
+     window.removeEventListener("blur",clear);
+     drag.current=null;
+   }
+   drag.current=clear;
+   window.addEventListener("mousemove",move);
+   window.addEventListener("mouseup",clear);
+   window.addEventListener("blur",clear);
+   move(e);
+ }
+ const current=prefabOn?selected:((prefabs[0]&&prefabs[0].id)||"FenceCityParkHigh01");
+ const toggle=(id,label,glyph)=>h("button",{key:id,title:label,className:"pb5-button"+(selected===id?" pb5-active":""),
+   onMouseEnter:()=>setHint(label),onMouseLeave:()=>setHint(""),
+   onClick:()=>{setOpen(false);send("railType:"+id)}},icon(glyph,22));
+ const buttons=div("pb-railpick",
+   div("pb-rails",
+     toggle("custom","Кастомные перила","rail"),
+     toggle("customBaluster","Кастомные балясины","customBaluster"),
+     h("button",{title:"Перила из префабов",className:"pb5-button"+(prefabOn?" pb5-active":""),
+       onMouseEnter:()=>setHint("Перила из префабов"),onMouseLeave:()=>setHint(""),
+       onClick:()=>{setOpen(true);send("railType:"+current)}},icon("railPrefab",22))));
+ const picker=!open?null:h("div",{className:"pb-railwin",style:railPlace?{left:railPlace.x+"rem",top:railPlace.y+"rem",right:"auto"}:null,...hover},
+   h("div",{className:"pb-title",onMouseDown:moveRailWin},"Перила"),
+   h("button",{className:"pb-close",title:"Закрыть",onClick:()=>setOpen(false)},"×"),
+   div("pb-railbody",
+     h("input",{className:"pb-filter",type:"text",value:typeof query==="string"?query:"",placeholder:"Фильтр",
+       onChange:type,onInput:type,
+       onMouseDown:e=>{if(e.stopPropagation)e.stopPropagation()},
+       onKeyDown:e=>{if(e.stopPropagation)e.stopPropagation()}}),
+     div("pb-fencerow",
+       h("div",{className:"pb-fences",style:{height:view+"rem"},onWheel:wheel},
+         items.length?h("div",{className:"pb-fenceitems",style:{top:(-top)+"rem"}},
+           ...items.map(item=>h("button",{key:item.id,title:item.label,className:"pb5-button"+(selected===item.id?" pb5-active":""),
+             onMouseEnter:()=>setHint(item.label),onMouseLeave:()=>setHint(""),
+             onClick:()=>send("railType:"+item.id)},icon(item.icon||"rail",22),item.label)))
+         :div("pb-fenceempty","Ничего не найдено")),
+       max>0&&h("div",{className:"pb-fencescroll",title:"Прокрутка",onMouseDown:start},
+         h("div",{className:"pb-fencethumb",style:{height:thumb+"%",top:thumbTop+"%"}})))));
+ return [buttons,picker];
+}
+function PierSlider({field,value,min,max,step,scale,unit,locked,mark}){
+ const [live,setLive]=R.useState(null);
+ const cleanup=R.useRef(null);
+ R.useEffect(()=>()=>{if(cleanup.current)cleanup.current()},[]);
+ const shown=live===null?value:live;
+ const pos=(max<=min?100:100*Math.max(0,Math.min(1,(shown-min)/(max-min))))+"%";
+ const markPos=mark==null?null:(max<=min?100:100*Math.max(0,Math.min(1,(mark-min)/(max-min))))+"%";
+ function start(e){
+   if(locked||e.button!==0)return;
+   e.preventDefault();e.stopPropagation();
+   if(cleanup.current)cleanup.current();
+   const rect=e.currentTarget.getBoundingClientRect();
+   if(!rect.width)return;
+   let last=null;
+   function move(ev){
+     const next=sliderValue(ev.clientX,rect.left,rect.width,min,max,step);
+     if(next===last)return;
+     last=next;setLive(next);send(field+":"+next);
+   }
+   function clear(){
+     window.removeEventListener("mousemove",move);
+     window.removeEventListener("mouseup",end);
+     window.removeEventListener("blur",end);
+     cleanup.current=null;
+   }
+   function end(ev){
+     if(ev.type==="mouseup")move(ev);
+     clear();setLive(null);
+   }
+   cleanup.current=clear;
+   window.addEventListener("mousemove",move);
+   window.addEventListener("mouseup",end);
+   window.addEventListener("blur",end);
+   move(e);
+ }
+ return h("div",{style:row},
+   h("div",{className:"pb5-slider",onMouseDown:start,onDoubleClick:()=>{if(!locked)send(field+":"+(field==="tone"?-20:0))}},
+     h("div",{className:"pb5-track"},
+       h("div",{className:"pb5-fill",style:{width:pos}}),
+       markPos&&h("div",{className:"pb5-mark",style:{left:markPos}}),
+       h("div",{className:"pb5-knob",style:{left:pos}}))),
+   h("div",{className:"pb5-readout"},+(shown*scale).toFixed(2)+" "+unit))
+}
+
+const div=(className,...children)=>h("div",{className},...children);
+const group=(title,...children)=>div("pb-block",div("pb-heading",title),...children);
+const setting=(...items)=>div("pb-setting",...items);
+const snaps=[["edge","Границы областей и пирсов"],["objectSide","Стороны объектов"],["road","Края дорог"],["zone","Сетка зонирования"],["right","Прямое направление и углы 90°"],["guides","Направляющие"],["angle45","Направляющие 45°"],["magnet","Первый узел"]];
+let locationRem={x:10,y:75};
+let railPlace=null;
+let dragging=false;
+function moveRailWin(e){
+ if(e.button!==0||dragging)return;
+ const panel=e.currentTarget.parentElement;
+ const dock=panel.parentElement;
+ const bounds=panel.getBoundingClientRect();
+   const scale=bounds.width/300||1;
+   const dx=e.clientX-bounds.left,dy=e.clientY-bounds.top;
+   function move(ev){
+     const left=Math.max(0,Math.min(window.innerWidth-bounds.width,ev.clientX-dx));
+     const top=Math.max(0,Math.min(window.innerHeight-bounds.height,ev.clientY-dy));
+     railPlace={x:left/scale,y:top/scale};
+     panel.style.left=railPlace.x+"rem";panel.style.top=railPlace.y+"rem";panel.style.right="auto";
+   }
+ function end(ev){
+   dragging=false;
+   window.removeEventListener("mousemove",move);
+   window.removeEventListener("mouseup",end);
+   window.removeEventListener("blur",end);
+   const r=panel.getBoundingClientRect();
+   if(ev.type==="blur"||ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)send("out");
+ }
+ e.preventDefault();e.stopPropagation();dragging=true;send("over");
+ window.addEventListener("mousemove",move);
+ window.addEventListener("mouseup",end);
+ window.addEventListener("blur",end);
+}
+function moveWindow(e){
+ if(e.button!==0||dragging)return;
+ const panel=e.currentTarget.parentElement;
+ const bounds=panel.getBoundingClientRect();
+ const scale=bounds.width/400||1;
+ const dx=e.clientX-bounds.left,dy=e.clientY-bounds.top;
+ function move(ev){
+   const x=Math.max(0,Math.min(window.innerWidth-bounds.width,ev.clientX-dx));
+   const y=Math.max(0,Math.min(window.innerHeight-bounds.height,ev.clientY-dy));
+   locationRem={x:x/scale,y:y/scale};
+   panel.style.left=locationRem.x+"rem";panel.style.top=locationRem.y+"rem";
+ }
+ function end(ev){
+   dragging=false;
+   window.removeEventListener("mousemove",move);
+   window.removeEventListener("mouseup",end);
+   window.removeEventListener("blur",end);
+   const r=panel.getBoundingClientRect();
+   if(ev.type==="blur"||ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)send("out");
+ }
+ e.preventDefault();e.stopPropagation();dragging=true;send("over");
+ window.addEventListener("mousemove",move);
+ window.addEventListener("mouseup",end);
+ window.addEventListener("blur",end);
+}
+function Panel(){
+ const t=useState();
+ const [hint,setHint]=R.useState("");
+ const [tip,setTip]=R.useState("");
+ const [boardPick,setBoardPick]=R.useState(-1);
+ const [nameDraft,setNameDraft]=R.useState(null);
+ const [railFilter,setRailFilter]=R.useState("");
+ const [railScroll,setRailScroll]=R.useState(0);
+ const [railOpen,setRailOpen]=R.useState(false);
+ const railDrag=R.useRef(null);
+ R.useEffect(()=>()=>{if(railDrag.current)railDrag.current()},[]);
+ if(!t.ready||!t.active)return null;
+ const s=t.style;
+ const [closed,edit]=[!!t.selected,t.editing];
+ const wrap=(...children)=>h("div",{className:"pb-dock",...hover},...children);
+ const mute=(off,...items)=>div(off?"pb-muted":"pb-enabled",...items);
+ const flag=(key,title)=>h("button",{className:"pb-setting pb-switchrow",onClick:()=>send(key)},
+     caption(key==="park"?"tree":key==="twoBoards"?"wood":key,title),div("pb-switch"+(s[key]?" pb-on":""),div("pb-ball")));
+ const number=(key,title,min,max,step,scale=1,unit="м")=>setting(caption(key,title),
+   h(PierSlider,{key,field:key,value:s[key],min,max,step,scale,unit}));
+ const label=closed?"Пирс № "+t.selected:edit?"Редактирование пирса":"Новый пирс";
+ const money=n=>String(n||0).replace(/\B(?=(\d{3})+(?!\d))/g," ")+" ₡";
+ const detail=(key,value)=>div("pb-detail",h("span",null,key),h("strong",null,value));
+ const total=s.park&&t.price?money(t.unlimited?0:t.due):money(0);
+ const monthly=s.park?t.upkeep:0;
+ const pointsOn=edit?t.editNodes:t.drawing!==false;
+ if(t.confirming)return h("div",{className:"pb-window pb-confirm",...hover},
+   div("pb-title",closed||edit?"Удалить пирс"+(closed?" № "+t.selected:"")+"?":"Очистить контур?"),
+   div("pb-description",closed||edit?"Настил, опоры, пешеходная зона и вход будут удалены.":"Все точки нового пирса будут удалены."),
+   div("pb-footer",btn("Отмена","cancelRemove",true,"back"),btn("Удалить","confirm",false,"trash")));
+ const meters=cm=>String(cm/100).replace(".",",")+" м";
+ const liftStep=t.liftStep||50;
+ const liftTitle="Шаг подъёма "+meters(liftStep)+" · нажмите для смены";
+ const heading=div("pb-toolbar",div("pb-strip",icon("pier",18),label,div("pb-count","Узлов: "+t.count),
+      div("pb-lift",btn("","down",false,"down"),div("pb-level",(t.liftCm>0?"+":"")+meters(t.liftCm||0)),btn("","up",false,"up")),
+      h("button",{className:"pb5-button pb-liftstep",title:liftTitle,onClick:()=>send("liftStep"),
+        onMouseEnter:()=>setHint("Шаг подъёма · нажмите для смены"),onMouseLeave:()=>setHint("")},
+        ...[5,10,25,50,100,200].map((v,i)=>h("div",{key:v,style:{width:"3rem",height:(4+i*3)+"rem",marginRight:"1rem",backgroundColor:v<=liftStep?"#4dc9fa":"#516371"}})),
+        div("pb-increment",meters(liftStep)))),
+    div("pb-strip pb-hint",hint||(!pointsOn&&!edit&&!t.placing?"Контур закреплён. Включите точки для продолжения.":t.status||"Замкните контур или нажмите Enter")) ,
+    div("pb-strip",btn("Сброс стиля","reset",false,"reset"),btn("×","toggle")));
+ if(closed)return h("div",{className:"pb-window",style:{left:locationRem.x+"rem",top:locationRem.y+"rem"},
+    onMouseEnter:hover.onMouseEnter,onMouseLeave:()=>{if(!dragging)send("out")}},
+   h("div",{className:"pb-title",onMouseDown:moveWindow},icon("pier",19),label),
+   h("button",{className:"pb-close",onClick:()=>send("toggle")},"×"),
+   div("pb-description",
+     div("pb-appeal",detail("Туризм",s.park?t.attraction:0)),
+     div("pb-identity",h("img",{src:asset("sample"+s.color)}),div("pb-kind",text(s.park?"ПАРК":"ДЕРЕВЯННЫЙ ПИРС","#aabbc7"),(s.twoBoards&&s.color2!==s.color?names[s.color]+" / "+names[s.color2]:names[s.color])+"   ·   "+t.area.toFixed(1)+" м²")),
+     detail("Высота настила",t.height.toFixed(2)+" м"),
+     detail("Сваи",t.piles||0),detail("Скамейки / табуреты",(t.benches||0)+" / "+((t.seats||0)-(t.benches||0))),
+     detail("Перила",s.rail?(t.railTypes.find(x=>x.id===s.railFence)?.label||"Есть"):"Нет"),
+     detail("Доски / зазор",Math.round(100*s.width)+" см / "+Math.round(s.gap*100)+" см"),
+     s.park&&detail("Отдых",t.leisure),
+     s.park&&detail("Благополучие",t.wellbeing||0),
+     s.park&&detail("Охват",(t.coverage||0)>=1000?((t.coverage||0)/1000).toFixed(1).replace(".",",")+" км":Math.round(t.coverage||0)+" м"),
+     s.park&&detail("Вместимость",t.capacity||0),
+     detail("Стоимость строительства",money(s.park?t.price:0)),
+     detail("Содержание",money(monthly)+"/мес."),
+     s.walking?caption("walk",(t.surface||"Пешеходная зона").replace("Walking Area","Пешеходная зона")):btn("Добавить пешеходную зону","surface",false,"walk"),
+     s.park&&caption("tree",t.service||"Проверка входа"),
+     t.status&&/не удалось|слишком узко|недоступна/i.test(t.status)&&div("pb-warning",t.status)),
+   div("pb-footer",btn("Редактировать","edit",true,"edit"),btn("Новый пирс","new",false,"plus"),btn("Удалить","remove",false,"trash")));
+ const reach=m=>(m||0)>=1000?((m||0)/1000).toFixed(1).replace(".",",")+" км":Math.round(m||0)+" м";
+ const num=v=>String(v??0).replace(".",",");
+ const span=(min,max,value,fallbackMin,fallbackMax)=>[Math.min(fallbackMin,min||fallbackMin,value||fallbackMin),Math.max(fallbackMax,max||fallbackMax,value||fallbackMax)];
+ const tourism=span(t.attractionMin,t.attractionMax,t.attraction,1,Math.max(1,t.attractionSuggested||t.attraction||1));
+ const leisure=span(t.leisureMin,t.leisureMax,t.leisure,1,Math.max(1,t.leisureSuggested||t.leisure||1));
+ const wellbeing=span(t.wellbeingMin,t.wellbeingMax,t.wellbeing,1,Math.max(1,t.wellbeingSuggested||t.wellbeing||1));
+ const coverage=span(t.coverageMin,t.coverageMax,t.coverage,250,Math.max(250,t.coverageSuggested||t.coverage||250));
+ const capacity=span(t.capacityMin,t.capacityMax,t.capacity,100,Math.max(100,t.capacitySuggested||t.capacity||100));
+ const pathOnly=!!(t.warning&&/тропинки|тропинк/i.test(t.warning));
+ const tips={
+   tourism:{title:"Туризм "+(t.attraction||1),body:"Привлекает туристов: повышает туристическую привлекательность города. Рекомендуется: "+(t.attractionSuggested||t.attraction||1)+"."},
+   leisure:{title:"Отдых "+(t.leisure||0),body:"Сколько удовольствия получает от одного посещения горожанин, который ищет, чем заняться. Рекомендуется: "+(t.leisureSuggested||t.leisure||0)+"."},
+   wellbeing:{title:"Благополучие "+num(t.wellbeing||0),body:"Повышает благополучие жильцов в пределах охвата. Рекомендуется: "+num(t.wellbeingSuggested||t.wellbeing||0)+"."},
+   coverage:{title:"Охват "+reach(t.coverage),body:"Как далеко жильцы готовы идти на пирс (стоимость пути, примерно в метрах). Рекомендуется: "+reach(t.coverageSuggested||t.coverage)+"."},
+   capacity:{title:"Вместимость "+(t.capacity||0),body:"Сколько соседних улиц пирс может обслужить, пока не станет тесно. Рекомендуется: "+(t.capacitySuggested||t.capacity||0)+"."}
+ };
+ const stat=(key,label,value,shown,field,min,max,step,mark,locked)=>h("div",{className:"pb-stat"+(key==="tourism"?" pb-rating":"")+(pathOnly&&key!=="tourism"?" pb-muted":""),
+   onMouseEnter:()=>s.park&&setTip(key),onMouseLeave:()=>setTip("")},
+   tip===key&&s.park&&h("div",{className:"pb-tip"},h("strong",null,tips[key].title),h("div",null,tips[key].body)),
+   h("div",{className:"pb-statrow"},text(label),h(PierSlider,{field,value,min,max,step,scale:1,unit:"",locked,mark}),h("strong",{className:s[field]>0?"pb-own":""},shown)));
+ const costs=div("pb-block pb-costs",
+   h("div",{className:"pb-parkhead"},
+     h("button",{className:"pb-setting pb-switchrow",onClick:()=>send("park")},
+       text("Показатели пирса"),div("pb-switch"+(s.park?" pb-on":""),div("pb-ball"))),
+     s.park&&h("div",{className:"pb-rec",onMouseEnter:()=>setTip("hint"),onMouseLeave:()=>setTip("")},
+       tip==="hint"&&h("div",{className:"pb-tip"},h("strong",null,"Рекомендуется"),h("div",null,"Рекомендуется по ванильным паркам. Потяните, чтобы изменить.")),
+       h("div",{className:"pb-recmark"}),text("Рекомендуется"))),
+   s.park&&div("pb-note pb-parkhint",t.warning||"Без тропинки действует только туризм."),
+   mute(!s.park,
+     stat("tourism","Туризм",t.attraction||1,String(t.attraction||1),"attraction",tourism[0],tourism[1],1,t.attractionSuggested||t.attraction||1,false),
+     stat("leisure","Отдых",t.leisure||0,String(t.leisure||0),"leisure",leisure[0],leisure[1],1,t.leisureSuggested||t.leisure||0,pathOnly),
+     stat("wellbeing","Благополучие",t.wellbeing||0,num(t.wellbeing||0),"wellbeing",wellbeing[0],wellbeing[1],.5,t.wellbeingSuggested||t.wellbeing||0,pathOnly),
+     stat("coverage","Охват",t.coverage||0,reach(t.coverage),"coverage",coverage[0],coverage[1],50,t.coverageSuggested||t.coverage||0,pathOnly),
+     stat("capacity","Вместимость",t.capacity||0,String(t.capacity||0),"capacity",capacity[0],capacity[1],50,t.capacitySuggested||t.capacity||0,pathOnly)),
+   div("pb-path",detail("Тропинка",s.walking?"Есть":"Нет")),
+   s.park&&t.price>0&&div("pb-budget",
+     div("pb-meter",...["deckCost","railCost","furnitureCost"].map((k,i)=>h("div",{key:k,style:{width:100*(t[k]||0)/t.price+"%",backgroundColor:["#ffc748","#60bde7","#8cdcab"][i]}}))),
+     detail("Настил и опоры",money(t.deckCost)),t.railCost>0&&detail("Перила",money(t.railCost)),t.furnitureCost>0&&detail("Мебель",money(t.furnitureCost))),
+   div("pb-bottom",div("pb-total",edit?"Доплата  "+total:total,text("+"+money(monthly)+"/мес.","#92e7bf")),
+     s.park&&t.warning?div("pb-note pb-warning",t.warning):div("pb-note",!s.park?"Без парка строительство бесплатно.":t.unlimited?"Неограниченный бюджет.":t.price?"Вход соединяется с тропинкой.":"Для расчёта поставьте три точки."),
+     div("pb-build",btn(edit?"Отмена":"Назад","back",false,"back"),btn(edit?"Применить":"Построить","finish",true,"check"))));
+ const snapItems=snaps.filter(([k])=>!edit||k!=="magnet").map(([key,name])=>h("button",{
+   key,title:name,onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint(""),className:"pb5-button"+(t[key]?" pb5-active":""),onClick:()=>send(key)},icon(key,19)));
+ const snapButtons=div("pb-snaps",...[0,2,4,6].filter(i=>i<snapItems.length).map(i=>h("div",{key:i,className:"pb-snaprow"},...snapItems.slice(i,i+2))));
+ const styleCard=(title,name,selected,onClick,...pic)=>h("button",{title,className:"pb-style"+(selected?" pb-styleon":""),onClick,
+   onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint("")},...pic,div("pb-styleshade"),div("pb-stylename",name));
+ const styleName=(a,b)=>a===b?names[a]:names[a]+" / "+names[b];
+ const saved=t.styles.slice();
+ const woodLabel=i=>t.woodNames[i]||names[i];
+ const savedLabel=item=>item.name||styleName(item.color,item.twoBoards||item.color!==item.color2?item.color2:item.color);
+ const stop=e=>{if(e&&e.stopPropagation)e.stopPropagation()};
+ const commitName=(kind,index,label)=>{
+   const value=typeof nameDraft==="string"?nameDraft:label;
+   send((kind==="wood"?"woodName:":"styleName:")+index+":"+value);
+   setNameDraft(null);
+ };
+ const namedCard=(kind,index,label,selected,onClick,...pic)=>{
+   const editing=t.namingKind===kind&&t.namingIndex===index;
+   return h("div",{className:"pb-stylewrap"},
+     styleCard(label,editing?"":label,selected,()=>{setNameDraft(null);onClick()},...pic),
+     !editing&&kind==="style"&&h("button",{title:"Удалить "+label,className:"pb-styledel",
+       onMouseDown:stop,onClick:e=>{stop(e);setNameDraft(null);send("deleteStyle:"+index)},
+       onMouseEnter:()=>setHint("Удалить "+label),onMouseLeave:()=>setHint("")},
+       h("img",{src:asset("trash"),className:"pb-styleeditpic"})),
+     !editing&&h("button",{title:"Переименовать "+label,className:"pb-styleedit",
+       onMouseDown:stop,onClick:e=>{stop(e);setNameDraft(label);send("nameEdit:"+kind+":"+index)},
+       onMouseEnter:()=>setHint("Переименовать "+label),onMouseLeave:()=>setHint("")},
+       h("img",{src:asset("edit"),className:"pb-styleeditpic"})),
+     editing&&h("input",{className:"pb-stylenameinput",value:typeof nameDraft==="string"?nameDraft:label,title:"Название стиля",
+       onMouseDown:stop,onClick:stop,
+       onChange:e=>setNameDraft(e&&e.target?e.target.value:""),
+       onInput:e=>setNameDraft(e&&e.target?e.target.value:""),
+       onKeyDown:e=>{stop(e);if(e.key==="Enter")commitName(kind,index,label);if(e.key==="Escape"){send("nameCancel");setNameDraft(null)}},
+       onBlur:()=>commitName(kind,index,label)}));
+ };
+ const boardCube=(slot,color,on)=>h("button",{title:slot===0?"Доска 1":"Доска 2",className:"pb-boardcube"+(on?" pb-boardon":""),
+   onClick:()=>setBoardPick(boardPick===slot?-1:slot),
+   onMouseEnter:()=>setHint(slot===0?"Доска 1":"Доска 2"),onMouseLeave:()=>setHint("")},
+   h("img",{src:asset("sample"+color),className:"pb-boardpic"}));
+ const palette=boardPick<0?null:div("pb-colorpick",
+   text("Выбор цвета:","#c4d5dd"),
+   div("pb-boardpal",
+    ...names.map((name,i)=>h("button",{key:name,title:(boardPick===0?"Доска 1: ":"Доска 2: ")+name,
+      className:"pb-swatch"+((boardPick===0?s.color:s.color2)===i?" pb-swatchon":""),
+      onClick:()=>send((boardPick===0?"color:":"color2:")+i),
+      onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint("")},h("img",{src:asset("sample"+i),className:"pb-swatchpic"}))),
+    h("button",{title:"Готово",className:"pb5-button pb-boardok",onClick:()=>setBoardPick(-1)},icon("check",12))));
+ const contours=(t.contours||[]).length?div("pb-contours",
+   ...(t.contours||[]).map((item,i)=>h("div",{key:i,className:"pb-contourwrap"},
+     h("button",{className:"pb-contour"+(item.on?" pb-contouron":""),title:item.name,onClick:()=>send("contour:"+i)},
+       h("img",{src:asset("contourBlueprint")}),div("pb-styleshade"),div("pb-stylename",item.name))))):null;
+ const wood=div("pb-column pb-samples",
+   contours&&div("pb-heading","Контуры"),contours,
+   line(div("pb-heading","Пирсы"),text(t.styleSlot>=0&&saved[t.styleSlot]?savedLabel(saved[t.styleSlot]):(s.twoBoards||s.color!==s.color2?styleName(s.color,s.color2):woodLabel(s.color)),"#5ad5fc")),
+   div("pb-styles",
+     ...names.map((name,i)=>namedCard("wood",i,woodLabel(i),t.styleSlot<0&&t.readyWood===i,()=>{send("wood:"+i);setBoardPick(-1)},
+       h("img",{src:asset("sample"+i),className:"pb-stylepic"}))),
+     ...saved.map((item,i)=>{
+       const label=savedLabel(item);
+       return namedCard("style",i,label,t.styleSlot===i,()=>{send("pickStyle:"+i);setBoardPick(-1)},
+         h("img",{src:asset("sample"+item.color),className:item.twoBoards||item.color!==item.color2?"pb-stylehalf":"pb-stylepic"}),
+         (item.twoBoards||item.color!==item.color2)&&h("img",{src:asset("sample"+item.color2),className:"pb-stylehalf"}));
+     }),
+     h("div",{className:"pb-stylewrap"},styleCard("Новый стиль","Новый стиль",!!t.makingStyle,()=>{send("newStyle");setBoardPick(-1);setNameDraft(null)},
+       div("pb-styleplus","+")))));
+ const deck=div("pb-column pb-deck",line(div("pb-heading","Настил"),
+   h("button",{title:"Развернуть доски на 90°",className:"pb5-button pb-boardturn"+(s.boardTurn?" pb5-active":""),
+     onMouseEnter:()=>setHint("Развернуть доски на 90°"),onMouseLeave:()=>setHint(""),
+     onClick:()=>send("boardTurn")},icon("boardTurn",18))),
+   number("rim","Вынос борта",0,1.5,.05,100,"см"),number("width","Ширина доски",.2,1.5,.01,100,"см"),
+   number("gap","Зазор между досками",.01,.10,.01,100,"см"),number("thickness","Толщина",.04,.4,.01,100,"см"),
+   number("tone","Тон древесины",-70,50,1,1,"%"),
+   div("pb-boardrow",
+     boardCube(0,s.color,boardPick===0),
+     s.twoBoards?boardCube(1,s.color2,boardPick===1):h("button",{title:"Вторая доска",className:"pb-boardcube pb-boardadd",onClick:()=>{send("twoBoards");setBoardPick(1)}},"+"),
+     palette),
+   flag("variation","Оттенки досок"),
+   div("pb-heading pb-supports","Опоры и подкосы"),div("pb-frame",flag("posts","Сваи"),mute(!s.posts,flag("braces","Подкосы"))),mute(!s.posts,number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см")),
+   mute(!s.posts||!s.braces,number("braceHeight","Высота подкосов",.5,4.5,.1)));
+ const rails=railPicker(t.railTypes,s.railFence,setHint,railFilter,setRailFilter,railScroll,setRailScroll,railDrag,railOpen,setRailOpen);
+ const side=div("pb-column pb-side",div("pb-heading","Борт и проход"),
+   flag("rail","Перила"),
+   mute(!s.rail,line(div("pb-heading","Тип перил"),rails[0])),
+   mute(!s.rail||!customRail(s.railFence),number("railHeight","Высота перил",.5,1.6,.05)),
+   mute(!s.rail||!customRail(s.railFence),s.railFence==="customBaluster"?number("railStep","Шаг штакет",.08,.4,.01,100,"см"):number("railStep","Шаг стоек",.8,4,.1)),
+   
+   mute(!(s.entries?.length||s.openEntry),number("entryWidth","Ширина входа",1,12,.5)),
+   div("pb-gap"),line(div("pb-heading","Мебель"),div("pb-seats",...[[1,"garden03","Деревянная скамейка · GardenBench03"],[4,"garden04","Лавка без спинки · GardenBench04"],[8,"garden01","Скамейка с подлокотниками · GardenBench01"],[2,"stool","Табуреты"]].map(([bit,id,label])=>{
+     return h("button",{key:bit,title:label,className:"pb5-button"+((s.seating&bit)?" pb5-active":""),
+       onMouseEnter:()=>setHint(label),onMouseLeave:()=>setHint(""),onClick:()=>send("seating:"+bit)},icon(id,bit===2?22:27))
+   }))),mute(!s.seating,flag("randomSeats","Случайный спавн")),
+   mute(!s.seating,number("seatSpacing","Шаг сидений",2.5,15,.5)),
+   mute(!s.seating||!s.randomSeats,setting(caption("skipChance","Шанс пропуска"),
+     h(PierSlider,{key:"skipChance",field:"skipChance",value:s.skipChance??25,min:0,max:100,step:1,scale:1,unit:"%"}))));
+ const controls=div("pb-block pb-controls",
+    line(div("pb-heading",t.area.toFixed(1)+" м²"),h("button",{className:"pb5-button pb-trash",title:edit?"Удалить пирс":"Очистить контур",onClick:()=>send("remove")},icon("trash",17))),
+    btn("Точки","nodes",pointsOn&&!t.placing&&!t.pathMode,"nodes"),
+    btn("Дорожка","path",!!t.pathMode&&!t.placing,"walkway"),
+    t.pathMode&&h(PierSlider,{field:"pathWidth",value:t.pathWidth||2.4,min:1,max:8,step:.1,scale:1,unit:"м"}),
+    div("pb-step"+(t.grid?"":" pb-step-off"),
+       h("button",{className:"pb5-button pb-step-toggle"+(t.grid?" pb5-active":""),title:"Привязка к шагу длины",
+          onClick:()=>send("grid"),onMouseEnter:()=>setHint("Нажмите, чтобы "+(t.grid?"отключить":"включить")+" привязку к шагу длины"),onMouseLeave:()=>setHint("")},
+          icon("length",19),"Шаг длины",div("pb-entrycount",t.grid?"Вкл":"Выкл")),
+       h(PierSlider,{field:"lengthStep",value:t.lengthStep||1,min:1,max:8,step:1,scale:1,unit:"м"})),
+    div("pb-gap"),
+    btn("Входы","entrance",t.placing,"openEntry",(s.entries?.length|| (s.openEntry?1:0))&&t.count>=3?(s.entries?.length||1):0),
+    t.placing&&div("pb-note","ЛКМ по краю — добавить вход. Повторный клик по входу — убрать его."),
+    div("pb-note",s.park?"Для пирса нужна тропинка в 12 м от каждого входа.":"Соедините вход с тротуаром."));
+ return wrap(heading,div("pb-body",snapButtons,controls,
+   h("div",{className:"pb-block pb-settings",onMouseDown:e=>{
+     if(boardPick<0)return;
+     const node=e.target;
+     if(node&&node.closest&&node.closest(".pb-boardrow"))return;
+     setBoardPick(-1);
+   }},wood,deck,side),costs),s.rail&&rails[1])
+}
+export const hasCSS=true;
+export default function register(registry){
+ registry.append("GameTopLeft",protectedView(Launcher));
+ registry.append("Game",protectedView(Panel));
+}
+
+
+
+
+
+

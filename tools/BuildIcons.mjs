@@ -1,0 +1,66 @@
+import {mkdirSync,writeFileSync} from "node:fs";
+import {dirname,join} from "node:path";
+import {fileURLToPath} from "node:url";
+const root=join(dirname(fileURLToPath(import.meta.url)),"..");
+const paths={
+ pier:"M2 5h20v6H2z M7 5v6m5-6v6m5-6v6M5 11v8m14-8v8M2 17q3-2 5 0t5 0t5 0t5 0M3 21h18",
+ deck:"M3 4h18v16H3z M3 9h18M3 15h18M10 4v5m5 0v6m-6 0v5",
+ pile:"M3 4h18v3H3zM5 7v14h3V7m8 0v14h3V7M2 16h20",
+ rail:"M2 5h20M3 12h18M4 3v18m8-18v18m8-18v18",
+ customBaluster:"M2 5h20M4 3v18m16-18v18M7 6v12m3-12v12m4-12v12m3-12v12",
+ railPrefab:"M2 5h13M3 12h11M4 3v18m8-18v18M17 7h5M17 12h5M17 17h5",
+ bench:"M4 5h16v5H4zM3 13h18v3H3zM6 10v3m12-3v3M5 16v4m14-4v4",
+ stool:"M5 7h14v4H5zM8 11l-2 9m10-9 2 9M7 16h10",
+ snap:"M3 3v18h18M4 14h6v6M8 16L21 3M14 3h7v7",
+ walk:"M11 4a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5 13l3-5 5-1 3 5 4 1m-7-6-3 7 5 2 2 6M10 14l-2 5-4 2",
+ tree:"M12 2L5 11h3l-5 6h18l-5-6h3zM12 17v5",
+ edit:"M3 21l2-6L17 3l4 4L9 19zM14 6l4 4",
+ clear:"M4 4l16 16M20 4L4 20",
+ check:"M3 12l6 6L21 5",
+ plus:"M4 12h16M12 4v16",
+ nodes:"M3 3h5v5H3zM16 3h5v5h-5zM16 16h5v5h-5zM3 16h5v5H3zM8 5h8M5 8v8M19 8v8M8 19h8",
+ reset:"M4 11a8 8 0 1 1 2 7M4 4v7h7",
+ none:"M12 2a10 10 0 1 0 .01 0M5 5l14 14"
+};
+
+Object.assign(paths,{
+ braces:"M2 4h20v3H2zM4 7v14m16-14v14M4 14l7-7m2 0 7 7",
+ edge:"M4 6h5v5H4zM15 14h5v5h-5zM9 8h8v6M5 15v4h6",
+ road:"M5 3v18M19 3v18M12 3v4m0 3v4m0 3v4M2 12h6m-3-3 3 3-3 3",
+ objectSide:"M3 19h18M5 17V7l7-4 7 4v10M9 17v-6h6v6",
+ zone:"M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18M9 9l6 6M9 15l6-6",
+ length:"M2 8h20v8H2zM6 8v4m4-4v2m4-2v4m4-4v2",
+ rim:"M2 5h20v4H2zM9 9v12h4V9M2 15h6m-3-3-3 3 3 3M16 15h6m-3-3 3 3-3 3",
+ width:"M3 4v16M21 4v16M3 12h18m-14-4-4 4 4 4m10-8 4 4-4 4",
+ gap:"M2 4h5v16H2zM17 4h5v16h-5zM12 4v3m0 4v2m0 4v3",
+ thickness:"M2 8h12v8H2zM19 3v18m-3-15 3-3 3 3m-6 12 3 3 3-3",
+ tone:"M12 7a5 5 0 1 0 .01 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1",
+ posts:paths.pile,railHeight:"M4 5h9M4 12h9M5 3v18m7-18v18M19 3v18m-3-15 3-3 3 3m-6 12 3 3 3-3",
+ spacing:"M3 4h3v16H3zM18 4h3v16h-3zM8 12h8m-6-2-2 2 2 2m4-4 2 2-2 2",
+ diameter:"M12 3a9 9 0 1 0 .01 0M3 21L21 3",
+ seatSpacing:"M2 6h6v4H2zM16 6h6v4h-6zM4 10v5m16-5v5M5 19h14m-11-3-3 3 3 3m8-6 3 3-3 3",
+ skipChance:"M4 7h6v4H4zM14 13h6v4h-6zM4 17h6M16 7h4M7 4v3m0 10v3",
+ openEntry:"M3 21V5h6v16M15 21V5h6v16M12 20V9m-3 3 3-3 3 3",
+ entryWidth:"M2 5h4v15H2zM18 5h4v15h-4zM6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3",
+ right:"M4 3v17h17M4 13h7v7",grid:"M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18",
+ magnet:"M4 4h5v10a3 3 0 0 0 6 0V4h5v10a8 8 0 0 1-16 0zM4 9h5m6 0h5",
+ guides:"M2 12h4m3 0h6m3 0h4M12 2v4m0 3v6m0 3v4M12 5a7 7 0 1 0 .01 0",
+ angle45:"M4 20h16M4 20V8M4 20L16 8M12 20a8 8 0 0 0-2.4-5.7",
+ wood:"M3 4h18v16H3zM3 9c7-5 9 5 18 0M3 15c6-5 10 5 18 0",
+ variation:"M4 4h6v16H4zM10 14l6-10 5 3-7 12H9M6 17h2",
+ boardTurn:"M3 4h11v6H3zM3 7.5h11M12 4v6M9 14h12v6H9zM9 17.5h12M13 14v6M18 8l3 3-3 3",
+ walkway:"M4 8h16M4 16h16",
+ up:"M3 20h18M12 16V3M6 9l6-6 6 6",down:"M3 20h18M12 3v13m-6-6 6 6 6-6",
+ back:"M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2",
+ area:"M3 3h18v18H3zM3 10l7-7M3 17 17 3M8 21 21 8m-7 13 7-7",
+ info:"M12 2a10 10 0 1 0 .01 0M12 11v6m0-10v1"
+});
+const dir=join(root,"images/pierbuilder")+"/";
+mkdirSync(dir,{recursive:true});
+for(const [id,d] of Object.entries(paths)){
+ for(const [suffix,color] of [["","#ffffff"],["-accent","#67dcff"]]){
+  writeFileSync(dir+id+suffix+".svg",'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="'+d+'"/></svg>');
+ }
+}
+console.log(Object.keys(paths).length+" glyphs");
+
