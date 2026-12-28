@@ -4,6 +4,16 @@ const state={
   grid:true,lengthStep:1,pathMode:false,pathWidth:2.4,liftCm:0,liftStep:50,
   status:"Контур закреплён. Можно менять параметры пирса",
   contours:[{name:"Контур 1",on:false},{name:"Контур 2",on:true}],
+  styles:[
+    {name:"Ясень / Дуб",color:4,color2:1,twoBoards:true},
+    {name:"123",color:1,color2:1,twoBoards:false},
+    {name:"Причал",color:2,color2:6,twoBoards:true},
+    {name:"Новый стиль",color:3,color2:3,twoBoards:false},
+    {name:"Новый стиль 2",color:5,color2:0,twoBoards:true},
+    {name:"Новый стиль 3",color:7,color2:7,twoBoards:false},
+    {name:"Новый стиль 4",color:0,color2:4,twoBoards:true},
+    {name:"Новый стиль 5",color:6,color2:1,color3:2,twoBoards:true,threeBoards:true}
+  ],
   style:{
     posts:true,braces:true,tone:-30,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
     color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,boardTurn:false,rail:true,railFence:"custom",

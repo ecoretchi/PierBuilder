@@ -29,7 +29,13 @@
 .pb-space { flex-grow:1; }
 .pb-gap { height:12rem; flex-shrink:0; }
 .pb-supports { margin:5rem 0 2rem; }
-.pb-samples { width:328rem; }
+.pb-samples { width:344rem; display:flex; flex-direction:column; min-height:0; }
+.pb-stylerow { display:flex; flex-direction:row; align-items:stretch; min-height:0; }
+.pb-styles { position:relative; flex:1; min-width:0; overflow:hidden; }
+.pb-styleitems { position:relative; display:flex; flex-direction:row; flex-wrap:wrap; }
+.pb-stylescroll { position:relative; width:12rem; margin-left:4rem; background-color:#19232d; border-radius:5rem; }
+.pb-stylethumb { position:absolute; left:2rem; right:2rem; min-height:24rem; border-radius:4rem; background-color:#4bc1f5; }
+.pb-stylescroll:hover .pb-stylethumb { background-color:#aff1ff; }
 .pb-contours { display:flex; flex-direction:row; flex-wrap:wrap; margin:0 0 8rem; }
 .pb-contourwrap { position:relative; width:96rem; height:72rem; margin:0 6rem 6rem 0; overflow:hidden; border-radius:6rem; }
 .pb-contourwrap:nth-child(3n) { margin-right:0; }
@@ -37,7 +43,6 @@
 .pb-contour img { display:block; width:96rem; height:72rem; }
 .pb-contour .pb-stylename { right:7rem; }
 .pb-contouron,.pb-contouron:hover { box-shadow:0 0 0 2rem rgba(255,255,255,.85); }
-.pb-styles { display:flex; flex-direction:row; flex-wrap:wrap; }
 .pb-stylewrap { position:relative; width:96rem; height:72rem; margin:0 6rem 6rem 0; overflow:hidden; border-radius:6rem; }
 .pb-stylewrap:nth-child(3n) { margin-right:0; }
 .pb-style { position:relative; display:flex; flex-direction:row; width:96rem; height:72rem; margin:0; padding:0; border:0; border-radius:6rem; overflow:hidden; background-color:rgba(255,255,255,.07); }

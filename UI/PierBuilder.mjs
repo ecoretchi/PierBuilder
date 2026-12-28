@@ -255,7 +255,36 @@ function Panel(){
  const [railScroll,setRailScroll]=R.useState(0);
  const [railOpen,setRailOpen]=R.useState(false);
  const railDrag=R.useRef(null);
- R.useEffect(()=>()=>{if(railDrag.current)railDrag.current()},[]);
+ const [styleScroll,setStyleScroll]=R.useState(0);
+ const [styleRoom,setStyleRoom]=R.useState(234);
+ const styleView=R.useRef(null);
+ const styleDrag=R.useRef(null);
+ R.useEffect(()=>()=>{if(railDrag.current)railDrag.current();if(styleDrag.current)styleDrag.current()},[]);
+ R.useEffect(()=>{
+   const node=styleView.current;
+   if(!node||!node.getBoundingClientRect)return;
+   const fit=()=>{
+     const rect=node.getBoundingClientRect();
+     const scale=rect.width>0?rect.width/Math.max(1,node.offsetWidth||300):1;
+     let bottom=(window.innerHeight||0)-12;
+     const panel=node.closest&&node.closest(".pb-settings");
+     if(panel&&panel.querySelector){
+       const edges=[".pb-deck",".pb-side"].map(sel=>{
+         const col=panel.querySelector(sel);
+         const kids=col&&col.children;
+         const last=kids&&kids.length?kids[kids.length-1]:col;
+         return last&&last.getBoundingClientRect?last.getBoundingClientRect().bottom:0;
+       }).filter(value=>value>0);
+       if(edges.length)bottom=Math.min(bottom,Math.max(...edges));
+     }
+     const room=Math.floor((bottom-rect.top)/Math.max(.2,scale));
+     const next=Math.max(156,room);
+     if(next!==styleRoom)setStyleRoom(next);
+   };
+   fit();
+   window.addEventListener("resize",fit);
+   return ()=>window.removeEventListener("resize",fit);
+ });
  if(!t.ready||!t.active)return null;
  const s=t.style;
  const [closed,edit]=[!!t.selected,t.editing];
@@ -410,19 +439,62 @@ function Panel(){
    ...(t.contours||[]).map((item,i)=>h("div",{key:i,className:"pb-contourwrap"},
      h("button",{className:"pb-contour"+(item.on?" pb-contouron":""),title:item.name,onClick:()=>send("contour:"+i)},
        h("img",{src:asset("contourBlueprint")}),div("pb-styleshade"),div("pb-stylename",item.name))))):null;
+ const styleCards=[
+   ...names.map((name,i)=>namedCard("wood",i,woodLabel(i),t.styleSlot<0&&t.readyWood===i,()=>{send("wood:"+i);setBoardPick(-1)},
+     h("img",{src:asset("sample"+i),className:"pb-stylepic"}))),
+   ...saved.map((item,i)=>{
+     const label=savedLabel(item),tones=boardTones(item),split=tones.length>2?"pb-stylethird":tones.length>1?"pb-stylehalf":"pb-stylepic";
+     return namedCard("style",i,label,t.styleSlot===i,()=>{send("pickStyle:"+i);setBoardPick(-1)},
+       ...tones.map((color,slot)=>h("img",{key:slot,src:asset("sample"+color),className:split})));
+   }),
+   h("div",{className:"pb-stylewrap"},styleCard("Новый стиль","Новый стиль",!!t.makingStyle,()=>{send("newStyle");setBoardPick(-1);setNameDraft(null)},
+     div("pb-styleplus","+")))
+ ];
+ const styleRows=Math.ceil(styleCards.length/3);
+ const styleContent=styleRows*78;
+ const styleCap=typeof styleRoom==="number"&&styleRoom>=156?styleRoom:234;
+ const styleViewH=Math.min(styleContent,styleCap);
+ const styleMax=Math.max(0,styleContent-styleViewH);
+ const styleTop=Math.min(styleMax,Math.max(0,typeof styleScroll==="number"?styleScroll:0));
+ const styleThumb=styleMax<=0?100:Math.max(18,100*styleViewH/Math.max(styleViewH,styleContent));
+ const styleThumbTop=styleMax<=0?0:(100-styleThumb)*styleTop/styleMax;
+ const setStyleTop=value=>setStyleScroll(Math.max(0,Math.min(styleMax,value)));
+ const styleWheel=e=>{
+   if(styleMax<=0)return;
+   if(e.preventDefault)e.preventDefault();
+   if(e.stopPropagation)e.stopPropagation();
+   setStyleTop(styleTop+(e.deltaY||0));
+ };
+ const styleDragStart=e=>{
+   if(e.button!==0||styleMax<=0)return;
+   e.preventDefault();e.stopPropagation();
+   if(styleDrag.current)styleDrag.current();
+   const rect=e.currentTarget.getBoundingClientRect();
+   const height=rect.height||styleViewH;
+   function move(ev){
+     const y=Math.max(0,Math.min(1,(ev.clientY-rect.top)/Math.max(1,height)));
+     setStyleTop(y*styleMax);
+   }
+   function clear(){
+     window.removeEventListener("mousemove",move);
+     window.removeEventListener("mouseup",clear);
+     window.removeEventListener("blur",clear);
+     styleDrag.current=null;
+   }
+   styleDrag.current=clear;
+   window.addEventListener("mousemove",move);
+   window.addEventListener("mouseup",clear);
+   window.addEventListener("blur",clear);
+   move(e);
+ };
  const wood=div("pb-column pb-samples",
    contours&&div("pb-heading","Контуры"),contours,
-   line(div("pb-heading","Пирсы"),text(t.styleSlot>=0&&saved[t.styleSlot]?savedLabel(saved[t.styleSlot]):(boards>1?boardLabel(s):woodLabel(s.color)),"#5ad5fc")),
-   div("pb-styles",
-     ...names.map((name,i)=>namedCard("wood",i,woodLabel(i),t.styleSlot<0&&t.readyWood===i,()=>{send("wood:"+i);setBoardPick(-1)},
-       h("img",{src:asset("sample"+i),className:"pb-stylepic"}))),
-     ...saved.map((item,i)=>{
-       const label=savedLabel(item),tones=boardTones(item),split=tones.length>2?"pb-stylethird":tones.length>1?"pb-stylehalf":"pb-stylepic";
-       return namedCard("style",i,label,t.styleSlot===i,()=>{send("pickStyle:"+i);setBoardPick(-1)},
-         ...tones.map((color,slot)=>h("img",{key:slot,src:asset("sample"+color),className:split})));
-     }),
-     h("div",{className:"pb-stylewrap"},styleCard("Новый стиль","Новый стиль",!!t.makingStyle,()=>{send("newStyle");setBoardPick(-1);setNameDraft(null)},
-       div("pb-styleplus","+")))));
+   line(div("pb-heading","Шаблоны пирсов"),text(t.styleSlot>=0&&saved[t.styleSlot]?savedLabel(saved[t.styleSlot]):(boards>1?boardLabel(s):woodLabel(s.color)),"#5ad5fc")),
+   h("div",{className:"pb-stylerow",style:{height:styleViewH+"rem"}},
+     h("div",{className:"pb-styles",ref:styleView,style:{height:styleViewH+"rem"},onWheel:styleWheel},
+       h("div",{className:"pb-styleitems",style:{top:(-styleTop)+"rem"}},...styleCards)),
+     styleMax>0&&h("div",{className:"pb-stylescroll",title:"Прокрутка шаблонов",onMouseDown:styleDragStart},
+       h("div",{className:"pb-stylethumb",style:{height:styleThumb+"%",top:styleThumbTop+"%"}}))));
  const deck=div("pb-column pb-deck",line(div("pb-heading","Настил"),
    h("button",{title:"Развернуть доски на 90°",className:"pb5-button pb-boardturn"+(s.boardTurn?" pb5-active":""),
      onMouseEnter:()=>setHint("Развернуть доски на 90°"),onMouseLeave:()=>setHint(""),
