@@ -131,6 +131,7 @@ namespace PierBuilder
             next.walking=current==null||current.walking;
             if(current!=null){
                 next.park=current.park;
+                next.walkWidth=current.walkWidth;next.tileSize=current.tileSize;
                 next.attraction=current.attraction;
                 next.leisure=current.leisure;
                 next.coverage=current.coverage;

@@ -111,6 +111,7 @@ toneTest.tone=50;if(Math.Abs(toneTest.ToneValue()-50f)>.01f)throw new Exception(
 toneTest.tone=-70;if(Math.Abs(toneTest.ToneValue()+50f)>.01f)throw new Exception("Tone min");
 var legacyTone=new Style{tone=0,toneShift=false};legacyTone.Ensure();
 if(legacyTone.tone!=-20||Math.Abs(legacyTone.ToneValue())>.01f)throw new Exception("Legacy tone");
+if(legacyTone.shade!=-20||legacyTone.shade2!=-20||legacyTone.shade3!=-20)throw new Exception("Legacy board shade");
 var legacyBoards=new Style{color=3,color2=0,boardColors=false};legacyBoards.Ensure();
 if(legacyBoards.color2!=3)throw new Exception("Legacy board colors");
 if(new Style().color2!=1||new Style().color3!=1||new Style().twoBoards||new Style().threeBoards)throw new Exception("Default board colors");
@@ -121,6 +122,14 @@ boardSteps.color3=7;boardSteps.DropBoard();if(boardSteps.threeBoards||boardSteps
 boardSteps.DropBoard();if(boardSteps.twoBoards||boardSteps.Boards()!=1||boardSteps.color2!=2||boardSteps.color3!=2)throw new Exception("Drop second board");
 var legacyTriple=new Style{color=1,color2=4,twoBoards=true,threeBoards=true,color3=6};legacyTriple.Ensure();
 if(legacyTriple.Boards()!=3||legacyTriple.color3!=6)throw new Exception("Saved third board");
+var legacyShade=new Style{tone=-40,twoBoards=true,threeBoards=true,color=1,color2=4,color3=6};legacyShade.Ensure();
+if(legacyShade.tone!=-40||legacyShade.shade!=-20||legacyShade.shade2!=-20)throw new Exception("Legacy board tone");
+var splitShade=new Style{color=1,color2=1,twoBoards=true,tone=-40,shade=-20,shade2=20};splitShade.Ensure();
+if(!splitShade.MixedBoards()||splitShade.tone!=-40)throw new Exception("Separate board tone");
+var darkBoard=splitShade.BoardWood(0);var lightBoard=splitShade.BoardWood(1);
+if(!(darkBoard.r<lightBoard.r))throw new Exception("Board tone differs");
+splitShade.tone=10;
+if(splitShade.shade!=-20||splitShade.shade2!=20)throw new Exception("Shared tone stays separate");
 var railTint=new Style{railColor=99};railTint.Ensure();
 if(railTint.railColorSet||railTint.railColor!=Style.LastColor)throw new Exception("Default rail color");
 for(int i=0;i<Style.Colors.Length;i++){
@@ -351,3 +360,52 @@ if(!Picking.Hit(new[]{deckPier},new Vector3(5,10,3),new Vector3(0,-1,0),out _,ou
    ||Math.Abs(deckHit.y-4)>.01f||Math.Abs(deckDistance-6)>.01f)throw new Exception("Deck ray");
 if(Picking.Hit(new[]{deckPier},new Vector3(12,10,3),new Vector3(0,-1,0),out _,out _,out _))throw new Exception("Missed deck");
 Console.WriteLine("PASS deck ray hits the pier plane");
+{
+    Plan RectPier(float w,float h)=>new Plan{points=new List<Vector2>{new(0,0),new(w,0),new(w,h),new(0,h)}};
+    bool InZone(List<List<Vector2>> zones,float x,float y)=>zones.Exists(r=>Picking.Contains(r,new Vector2(x,y)));
+    double ZoneArea(List<List<Vector2>> zones){
+        double sum=0;
+        foreach(var ring in zones){
+            double twice=0;
+            for(int j=0;j<ring.Count;j++){
+                var a=ring[j];var b=ring[(j+1)%ring.Count];
+                twice+=(double)a.x*b.y-(double)a.y*b.x;
+            }
+            sum+=Math.Abs(twice)/2;
+        }
+        return sum;
+    }
+    foreach(int w in new[]{8,16,20,21,32,40,65,100}){
+        var shape=RectPier(w,w);
+        foreach(bool park in new[]{false,true}){
+            var z=ZoneLayout.Create(shape,park)??throw new Exception("No zones");
+            var whole=(w-.84)*(w-.84);var core=Math.Pow(Math.Max(0,w-10.84),2);
+            if(Math.Abs(ZoneArea(z.walks)+ZoneArea(z.parks)-(park?whole:whole-core))>.05)throw new Exception("Zone coverage "+w);
+            if(!park&&z.parks.Count>0)throw new Exception("Park off");
+            if(w>=16&&InZone(z.walks,w*.5f,w*.5f)!=(park&&w>60.84))throw new Exception("Centre "+w);
+            if(w==32){
+                if(!InZone(z.walks,5.41f,9)||InZone(z.walks,5.43f,9))throw new Exception("Perimeter width");
+                if(park&&!InZone(z.parks,16,16))throw new Exception("Small park must remain uncut");
+            }
+        }
+    }
+    var square=RectPier(170.84f,170.84f);
+    var gridZones=ZoneLayout.Create(square,true);
+    if(gridZones.parks.Count!=9||Math.Abs(ZoneArea(gridZones.parks)-22500)>.1||
+        !InZone(gridZones.walks,55.43f,12)||!InZone(gridZones.walks,60.41f,12)||
+        !InZone(gridZones.parks,60.43f,12)||!InZone(gridZones.parks,55.41f,12))throw new Exception("Tile and gap");
+    var custom=RectPier(40.84f,40.84f);
+    custom.parts[0].style.tileSize=17;custom.parts[0].style.walkWidth=2;
+    var customZones=ZoneLayout.Create(custom,true);
+    if(customZones.parks.Count!=4||Math.Abs(ZoneArea(customZones.parks)-4*17*17)>.1||
+       !InZone(customZones.walks,20,11)||InZone(customZones.walks,3,11))throw new Exception("Custom width");
+    if(InZone(ZoneLayout.Create(custom,false).walks,20,11))throw new Exception("Grid without park");
+    var joined=RectPier(15,30);
+    joined.parts.Add(new Part{points=new List<Vector2>{new(15,30),new(30,30),new(30,0),new(15,0)}});
+    var combined=ZoneLayout.Create(joined,false);
+    if(InZone(combined.walks,14.8f,15))throw new Exception("Internal seam");
+    var concavePier=new Plan{points=new List<Vector2>{new(0,0),new(40,0),new(40,15),new(12,15),new(12,40),new(0,40)}};
+    var cells=ZoneLayout.Create(concavePier,true);
+    if(InZone(cells.parks,25,25)||InZone(cells.walks,25,25))throw new Exception("Outside pier");
+    Console.WriteLine("PASS 50m tiles, adjustable gaps, perimeter, park cells, joined and concave decks");
+}

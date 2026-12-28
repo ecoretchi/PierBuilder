@@ -94,6 +94,9 @@ namespace PierBuilder
             if(hovered!=null&&hovered!=selected)
                 foreach(var border in hovered.Borders)Border(border,hovered.Plan.height,t.Removing?Red:selected==null?White:Blue,3);
             if(!t.Active||selected!=null)return;
+            if(t.zonePreview!=null&&Time.unscaledTime<t.zonePreviewUntil)
+                foreach(var ring in t.zonePreview.boundaries)
+                    Border(ring,t.draftHeight+.05f,new Color(.35f,.93f,1,.95f),1.4f);
             if(t.Placing){t.DrawEntrance(this);return;}
             int rings=t.ShapeCount+(t.Count>0?1:0);
             for(int ring=0;ring<rings;ring++){
@@ -107,7 +110,10 @@ namespace PierBuilder
                 for(int i=0;i<nodes.Count;i++){
                     var p=new Vector3(nodes[i].x,t.draftHeight,nodes[i].y)+Vector3.up*.055f;
                     if(i>0)Line(prev,p,Blue,width);
-                    if(t.Editing?t.EditNodes:i==0||t.EditNodes)Point(p,Blue,width*(i==0?6:5));
+                    if(t.Editing?t.EditNodes:i==0||t.EditNodes){
+                        bool ready=t.branchHover&&ring==t.branchRing&&i==t.branchIndex;
+                        Point(p,ready?Color.green:Blue,width*(ready||i==0?6:5));
+                    }
                     prev=p;
                 }
                 if(cursor){
@@ -130,6 +136,16 @@ namespace PierBuilder
                 }
                 var strip=t.PathOutline();
                 if(strip!=null)Border(strip,t.draftHeight,Blue,2);
+            }
+            if(t.EditNodes&&t.branchRing>=0&&t.branchIndex>=0&&t.shown&&!t.branchHover&&t.Count==0){
+                var nodes=t.Ring(t.branchRing);
+                if(t.branchIndex<nodes.Count){
+                    var from=new Vector3(nodes[t.branchIndex].x,t.draftHeight,nodes[t.branchIndex].y)+Vector3.up*.055f;
+                    var tip=t.top+Vector3.up*.055f;
+                    float width=Width(from);
+                    Line(from,tip,Blue,width);
+                    Point(tip,Color.cyan,width*5);
+                }
             }
             if(t.EditNodes&&t.InsertionMark.HasValue)
                 Point(t.InsertionMark.Value+Vector3.up*.06f,Color.cyan,Width(t.InsertionMark.Value)*7);

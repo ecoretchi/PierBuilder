@@ -8,6 +8,9 @@ namespace PierBuilder
     {
         Pier selected,editing;
         internal int drag=-1;
+        internal int branchRing=-1,branchIndex=-1;
+        internal bool branchHover;
+        int bornRing=-1,bornIndex=-1;
         readonly Vector3[] projected=new Vector3[PointLimit];
         Vector2 press;
         internal Vector3? InsertionMark;
@@ -17,7 +20,7 @@ namespace PierBuilder
         internal void ToggleNodes(){
             if(!Editing)return;
             EditNodes=!EditNodes;
-            drag=-1;InsertionMark=null;dirty=true;
+            drag=-1;InsertionMark=null;ClearBranch();dirty=true;
         }
         Style previousStyle;
         internal Pier Selected=>selected;
@@ -46,7 +49,7 @@ namespace PierBuilder
             foreach(var part in editing.Plan.parts)shapes.Add(part.Copy());
             activeContour=0;style=shapes[0].style.Copy();style.walking=true;MatchCard();
             draft=new Plan{height=editing.Plan.height};liftCm=0;offset=.35f;
-            EditNodes=false;drag=-1;InsertionMark=null;dirty=true;shown=false;
+            EditNodes=false;drag=-1;InsertionMark=null;ClearBranch();dirty=true;shown=false;
             Status=EditHint;
         }
         internal void CancelEdit(){
@@ -61,7 +64,11 @@ namespace PierBuilder
         void EditInput(Mouse mouse,Vector2 pos,bool blocked){
             InsertionMark=null;
             string notice=null;
-            if(!mouse.leftButton.isPressed){drag=-1;dragRing=-1;}
+            if(!mouse.leftButton.isPressed){
+                drag=-1;dragRing=-1;
+                if(bornRing>=0){branchRing=bornRing;branchIndex=bornIndex;bornRing=-1;bornIndex=-1;dirty=true;}
+            }
+            branchHover=false;shown=false;
             if(EditNodes && !blocked && Cam){
                 if(drag<0){
                     var camera=Cam;
@@ -87,6 +94,7 @@ namespace PierBuilder
                             nodes.RemoveAt(handle);
                             shapes[ring].style.Ensure(nodes.Count);
                             shapes[ring].axis.Clear();
+                            DropBranch(ring,handle);
                             InsertionMark=null;dirty=true;
                         }
                     }else if(mouse.leftButton.wasPressedThisFrame){
@@ -97,11 +105,25 @@ namespace PierBuilder
                             shapes[ring].style.SplitEdge(slot,(point-a).magnitude/(nodes[slot%nodes.Count]-a).magnitude);
                             nodes.Insert(slot,point);
                             shapes[ring].axis.Clear();
+                            if(branchRing==ring&&branchIndex>=slot)branchIndex++;
+                            bornRing=ring;bornIndex=slot;
                             drag=slot;dirty=true;InsertionMark=null;
+                        }else if(handle>=0&&branchRing==ring&&branchIndex==handle){
+                            branchHover=true;
                         }else if(handle<0&&ring>=0&&shapes[ring].points.Count>=PointLimit)Status="Максимум "+PointLimit+" точек";
-                        else if(handle<0&&slot<0)StartContour(pos);
+                        else if(handle<0&&slot<0){
+                            if(branchRing>=0)CommitBranch(pos);
+                            else StartContour(pos);
+                        }
                     }
                 }
+                if(branchRing>=0&&branchIndex>=0&&branchRing<shapes.Count&&branchIndex<shapes[branchRing].points.Count){
+                    var camera=Cam;
+                    var node=shapes[branchRing].points[branchIndex];
+                    var screen=camera.WorldToScreenPoint(new Vector3(node.x,draft.height,node.y));
+                    branchHover=screen.z>0&&((Vector2)screen-pos).sqrMagnitude<=16*16;
+                }
+                if(branchRing>=0&&!branchHover&&drag<0)AimBranch(pos);
                 if(drag>=0 && dragRing>=0 && mouse.leftButton.isPressed && (pos-press).sqrMagnitude>=9){
                     var ray=Cam.ScreenPointToRay(pos);
                     if(new Plane(Vector3.up,-draft.height).Raycast(ray,out float distance)){
@@ -120,6 +142,45 @@ namespace PierBuilder
             store.Visible(editing,false);
             Status=notice??EditHint;
             dirty=false;
+        }
+        void ClearBranch(){branchRing=-1;branchIndex=-1;branchHover=false;bornRing=-1;bornIndex=-1;}
+        void DropBranch(int ring,int handle){
+            if(bornRing==ring){
+                if(handle==bornIndex){bornRing=-1;bornIndex=-1;}
+                else if(handle<bornIndex)bornIndex--;
+            }
+            if(branchRing!=ring)return;
+            if(handle==branchIndex)ClearBranch();
+            else if(handle<branchIndex)branchIndex--;
+        }
+        bool TryBranch(out Vector2 point){
+            point=default;
+            if(branchRing<0||branchIndex<0||branchRing>=shapes.Count||branchIndex>=shapes[branchRing].points.Count)return false;
+            point=shapes[branchRing].points[branchIndex];
+            return true;
+        }
+        void AimBranch(Vector2 pos){
+            if(!TryBranch(out var from))return;
+            var ray=Cam.ScreenPointToRay(pos);
+            if(!new Plane(Vector3.up,-draft.height).Raycast(ray,out float distance))return;
+            var q=SnapContour(Match(ray.GetPoint(distance).xz()));
+            segment=(q-from).magnitude;
+            top=new Vector3(q.x,draft.height,q.y);
+            foot=top;
+            shown=true;
+        }
+        void CommitBranch(Vector2 pos){
+            if(!TryBranch(out var from)){StartContour(pos);return;}
+            var ray=Cam.ScreenPointToRay(pos);
+            if(!new Plane(Vector3.up,-draft.height).Raycast(ray,out float distance))return;
+            var q=SnapContour(Match(ray.GetPoint(distance).xz()));
+            if((q-from).magnitude<.3f){Status="Слишком близко к последней точке";return;}
+            BeginNextContour();
+            draft.points.Add(from);
+            draft.points.Add(q);
+            ClearBranch();
+            top=new Vector3(q.x,draft.height,q.y);
+            shown=true;segment=0;dirty=true;Status=EditHint;
         }
         void StartContour(Vector2 pos){
             var cam=Cam;if(!cam)return;

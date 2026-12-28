@@ -99,16 +99,16 @@ namespace PierBuilder
                 var part=plan.parts[partIndex];
                 var style=part.style;style.Ensure(part.points.Count);
                 int tint=partIndex*span;brace=tint+span-1;
-                var first=style.Wood(style.color);
+                var first=style.BoardWood(0);
                 int boards=style.Boards();
                 bool mixed=style.MixedBoards();
                 bool pair=mixed&&boards==2;
                 bool trio=mixed&&boards==3;
-                var second=style.Wood(style.color2);
+                var second=style.BoardWood(1);
                 for(int i=0;i<span;i++){
                     Color c;
                     if(i==span-1)c=first*.58f;
-                    else if(trio)c=style.Wood(style.BoardTone(i/2))*(style.variation&&(i%2)==1?.92f:1f);
+                    else if(trio)c=style.BoardWood(i/2)*(style.variation&&(i%2)==1?.92f:1f);
                     else if(!pair)c=first*(style.variation&&i<4?.88f+.08f*i:1f);
                     else c=(i<2?first:second)*(style.variation&&(i%2)==1?.92f:1f);
                     c.a=1;

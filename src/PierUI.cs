@@ -106,7 +106,7 @@ namespace PierBuilder
             ReadyStyles();
             var quote=ParkQuote.Calculate(plan,current);
             var marks=new ContourMark[selected!=null?selected.Plan.parts.Count:shapes.Count];
-            for(int i=0;i<marks.Length;i++)marks[i]=new ContourMark{name="Контур "+(i+1),on=selected==null&&i==activeContour};
+            for(int i=0;i<marks.Length;i++)marks[i]=new ContourMark{name=(i+1).ToString(),on=selected==null&&i==activeContour};
             if(current.park)parks?.Ready(quote);
             return Newtonsoft.Json.JsonConvert.SerializeObject(new UiState{
                 warning=GateWarning(),benches=selected==null?0:store.View(selected).Benches,seats=selected==null?0:store.View(selected).Seats,piles=selected==null?0:store.View(selected).Piles,
@@ -144,6 +144,7 @@ namespace PierBuilder
                 }
                 return;
             }
+            if(command=="zonePreview"){PreviewZones();return;}
             var parts=command.Split(':');
             if(command=="newStyle"){
                 ReadyStyles();
@@ -239,7 +240,7 @@ namespace PierBuilder
                 case "liftStep":liftIndex=(liftIndex+1)%LiftSteps.Length;break;
                 case "up":Raise(1);break;
                 case "down":Raise(-1);break;
-                case "reset":style.Ensure();style=new Style{park=style.park,entryEdge=style.entryEdge,entryT=style.entryT,openEntry=style.openEntry,entries=style.Copy().entries};break;
+                case "reset":style.Ensure();style=new Style{park=style.park,walkWidth=style.walkWidth,tileSize=style.tileSize,entryEdge=style.entryEdge,entryT=style.entryT,openEntry=style.openEntry,entries=style.Copy().entries};break;
                 case "attraction":
                 case "leisure":
                 case "coverage":
@@ -251,6 +252,8 @@ namespace PierBuilder
                 case "park":style.park=!style.park;if(style.park){style.Ensure();if(!style.openEntry){style.entries.Add(new Opening());style.Ensure();}}break;
                 case "rail":style.rail=!style.rail;break;
                 case "openEntry":style.openEntry=!style.openEntry;break;
+                case "walkWidth":style.walkWidth=Mathf.Clamp(Mathf.Round(v*2f)/2f,1,10);SyncPark(style);PreviewZones();return;
+                case "tileSize":style.tileSize=Mathf.Clamp(Mathf.Round(v),10,100);SyncPark(style);PreviewZones();return;
                 case "entryWidth":style.entryWidth=Mathf.Clamp(v,1,12);break;
                 case "seating":if(v==1||v==2||v==4||v==8)style.seating^=(int)v;break;
                 case "randomSeats":
@@ -264,6 +267,9 @@ namespace PierBuilder
                 case "width":style.width=Style.Centimeters(v,20,150);break;
                 case "gap":style.gap=Style.Centimeters(v,1,10);break;
                 case "tone":style.tone=Mathf.RoundToInt(Mathf.Clamp(v,-70,50));break;
+                case "shade":style.shade=Mathf.RoundToInt(Mathf.Clamp(v,-70,50));break;
+                case "shade2":style.shade2=Mathf.RoundToInt(Mathf.Clamp(v,-70,50));break;
+                case "shade3":style.shade3=Mathf.RoundToInt(Mathf.Clamp(v,-70,50));break;
                 case "rim":style.rim=Mathf.Clamp(v,0,1.5f);break;
                 case "thickness":style.thickness=Mathf.Clamp(v,.04f,.4f);break;
                 case "braceHeight":style.braceHeight=Mathf.Clamp(v,.5f,4.5f);break;
@@ -295,6 +301,15 @@ namespace PierBuilder
             RememberActive();
             if(parts[0]=="park"||parts[0]=="attraction"||parts[0]=="leisure"||parts[0]=="coverage"||parts[0]=="capacity"||parts[0]=="wellbeing")SyncPark(style);
             dirty=true;
+        }
+        internal ZoneLayout zonePreview;
+        internal float zonePreviewUntil;
+        void PreviewZones(){
+            zonePreview=null;
+            var plan=LivePlan(true);
+            if(plan.parts.Count==0||plan.parts.Exists(p=>p.points.Count<3||p.style.Error(p.points)!=null))return;
+            try{zonePreview=ZoneLayout.Create(plan,style.park);zonePreviewUntil=UnityEngine.Time.unscaledTime+2f;}
+            catch(System.Exception e){PierLog.Error(e);}
         }
         void SetParkStat(string id,float v){
             var quote=ParkQuote.Calculate(LivePlan(true),style);

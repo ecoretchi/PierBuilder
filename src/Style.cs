@@ -46,6 +46,11 @@ namespace PierBuilder
             if(threeBoards)twoBoards=true;
             if(!twoBoards){threeBoards=false;color2=color;color3=color;}
             else if(!threeBoards)color3=color2;
+            shade=Math.Max(-70,Math.Min(50,shade));
+            shade2=Math.Max(-70,Math.Min(50,shade2));
+            shade3=Math.Max(-70,Math.Min(50,shade3));
+            if(!twoBoards){shade2=shade;shade3=shade;}
+            else if(!threeBoards)shade3=shade2;
             railColor=Math.Max(0,Math.Min(LastColor,railColor));
             railHeight=Math.Max(.5f,Math.Min(1.6f,railHeight<=0?1.05f:railHeight));
             if(RailPath.BalusterFence(railFence)){
@@ -136,25 +141,27 @@ namespace PierBuilder
             openEntry=entries.Count>0;
             if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
         }
-        public int color=1,color2=1,color3=1,seating,tone=-30;
+        public int color=1,color2=1,color3=1,seating,tone=-30,tone2=-30,tone3=-30;
+        public int shade=-20,shade2=-20,shade3=-20;
         public bool toneShift=true,boardColors=true,twoBoards,threeBoards;
         internal int Boards()=>threeBoards?3:twoBoards?2:1;
         internal int BoardTone(int slot)=>slot<=0?color:slot==1?color2:color3;
+        internal int BoardShade(int slot)=>slot<=0?shade:slot==1?shade2:shade3;
         internal bool MixedBoards(){
             int count=Boards();
             if(count<2)return false;
-            for(int i=1;i<count;i++)if(BoardTone(i)!=color)return true;
+            for(int i=1;i<count;i++)if(BoardTone(i)!=color||BoardShade(i)!=shade)return true;
             return false;
         }
         internal void AddBoard(){
             Ensure();
-            if(!twoBoards){twoBoards=true;color2=color;color3=color;return;}
-            if(!threeBoards){threeBoards=true;color3=color2;}
+            if(!twoBoards){twoBoards=true;color2=color;color3=color;shade2=shade;shade3=shade;return;}
+            if(!threeBoards){threeBoards=true;color3=color2;shade3=shade2;}
         }
         internal void DropBoard(){
             Ensure();
-            if(threeBoards){threeBoards=false;color3=color2;return;}
-            if(twoBoards){twoBoards=false;color2=color;color3=color;}
+            if(threeBoards){threeBoards=false;color3=color2;shade3=shade2;return;}
+            if(twoBoards){twoBoards=false;color2=color;color3=color;shade2=shade;shade3=shade;}
         }
         public bool randomSeats;
         public int furnitureSeed;
@@ -167,18 +174,23 @@ namespace PierBuilder
         public bool parkScale; // false marks 1-based tiers saved before tourism used park attractiveness
         internal static float Centimeters(float meters,int min,int max)=>
             Math.Max(min,Math.Min(max,(int)Math.Round(Math.Max(0f,Math.Min(2f,meters))*100f,MidpointRounding.AwayFromZero)))/100f;
-        internal float ToneValue(){
-            if(tone<=-20)return -50f+50f*(tone+70)/50f;
-            return 50f*(tone+20)/70f;
+        internal float ToneValue()=>ToneValue(tone);
+        internal float ToneValue(int shade){
+            if(shade<=-20)return -50f+50f*(shade+70)/50f;
+            return 50f*(shade+20)/70f;
         }
         internal Color Wood()=>Wood(color);
-        internal Color Wood(int id){
+        internal Color Wood(int id)=>Wood(id,tone);
+        internal float BoardToneValue(int slot)=>Math.Max(-50f,Math.Min(50f,ToneValue(tone)+ToneValue(BoardShade(slot))));
+        internal Color BoardWood(int slot)=>Paint(BoardTone(slot),BoardToneValue(slot));
+        internal Color Wood(int id,int shade)=>Paint(id,ToneValue(shade));
+        internal Color Paint(int id,float value){
             Color c=Tint(Math.Max(0,Math.Min(LastColor,id)));
-            float value=ToneValue();
             float amount=Math.Abs(value)/100f;
             float target=value<0?0:1;
             return new Color(c.r+(target-c.r)*amount,c.g+(target-c.g)*amount,c.b+(target-c.b)*amount,1);
         }
+        public float walkWidth=5f,tileSize=50f;
         public bool park,walking=true,through,rail,openEntry=true;
         public float braceHeight=2.4f;
         public float railHeight=1.05f,railStep=2.2f,seatSpacing=5,entryWidth=4;

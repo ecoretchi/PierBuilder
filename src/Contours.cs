@@ -58,6 +58,7 @@ namespace PierBuilder
         void SyncPark(Style source){
             foreach(var part in shapes){
                 part.style.park=source.park;
+                part.style.walkWidth=source.walkWidth;part.style.tileSize=source.tileSize;
                 part.style.walking=source.walking;
                 part.style.attraction=source.attraction;
                 part.style.leisure=source.leisure;
@@ -79,6 +80,7 @@ namespace PierBuilder
             if(plan.parts.Count==0)plan.parts.Add(new Part{style=style.Copy()});
             SyncPark(style);
             foreach(var part in plan.parts){
+                part.style.walkWidth=style.walkWidth;part.style.tileSize=style.tileSize;
                 part.style.park=style.park;part.style.walking=style.walking;
                 part.style.attraction=style.attraction;part.style.leisure=style.leisure;
                 part.style.wellbeing=style.wellbeing;part.style.coverage=style.coverage;part.style.capacity=style.capacity;
@@ -129,7 +131,7 @@ namespace PierBuilder
             return true;
         }
         void ClearShapes(){
-            shapes.Clear();activeContour=0;dragRing=-1;pathAxis.Clear();
+            shapes.Clear();activeContour=0;dragRing=-1;pathAxis.Clear();ClearBranch();
         }
         internal const float ContourSnap=.45f;
         Vector2 SnapContour(Vector2 raw){

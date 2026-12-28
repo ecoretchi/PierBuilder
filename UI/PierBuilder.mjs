@@ -2,12 +2,28 @@
  * Cities: Skylines II UI Module
  * Id: PierBuilder
  * Author: PierBuilder
- * Version: 0.9.2
+ * Version: 0.9.3
  * Dependencies:
  */
 const R=window.React, h=R.createElement, api=window["cs2/api"], ui=window["cs2/ui"];
 const binding=api.bindValue("PierBuilder","state","{}");
-const defaults={attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,rail:false,openEntry:true,railHeight:1.05,railStep:2.2,seatSpacing:5,entryWidth:4,posts:true,braceHeight:2.4,braces:true,variation:true,boardTurn:false,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
+const defaults={walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:-20,shade2:-20,shade3:-20,rail:false,openEntry:true,railHeight:1.05,railStep:2.2,seatSpacing:5,entryWidth:4,posts:true,braceHeight:2.4,braces:true,variation:true,boardTurn:false,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
+const toneValue=shade=>{
+  shade=shade??-20;
+  if(shade<=-20)return -50+50*(shade+70)/50;
+  return 50*(shade+20)/70;
+};
+const boardToneValue=(style,slot)=>{
+  const look=style?.style||style||{};
+  const shade=slot===2?look.shade3:slot===1?look.shade2:look.shade;
+  return Math.max(-50,Math.min(50,toneValue(look.tone??-30)+toneValue(shade??-20)));
+};
+const toned=(src,value,pic)=>{
+  const amount=Math.abs(value)/100;
+  return h("span",{className:"pb-tonepic "+pic},
+    h("img",{src,className:"pb-toneimg"}),
+    h("span",{className:"pb-tonewash",style:{background:value<0?"#000":"#fff",opacity:amount}}));
+};
 const fallbackRails=[
  {id:"custom",label:"Кастомные перила",icon:"rail"},
  {id:"customBaluster",label:"Кастомные балясины",icon:"customBaluster"},
@@ -179,7 +195,7 @@ function PierSlider({field,value,min,max,step,scale,unit,locked,mark}){
    move(e);
  }
  return h("div",{style:row},
-   h("div",{className:"pb5-slider",onMouseDown:start,onDoubleClick:()=>{if(!locked)send(field+":"+(field==="tone"?-20:0))}},
+   h("div",{className:"pb5-slider",onMouseDown:start,onDoubleClick:()=>{if(!locked)send(field+":"+(field==="tone"||field==="shade"||field==="shade2"||field==="shade3"?-20:0))}},
      h("div",{className:"pb5-track"},
        h("div",{className:"pb5-fill",style:{width:pos}}),
        markPos&&h("div",{className:"pb5-mark",style:{left:markPos}}),
@@ -321,7 +337,7 @@ function Panel(){
    h("button",{className:"pb-close",onClick:()=>send("toggle")},"×"),
    div("pb-description",
      div("pb-appeal",detail("Туризм",s.park?t.attraction:0)),
-     div("pb-identity",h("img",{src:asset("sample"+s.color)}),div("pb-kind",text(s.park?"ПАРК":"ДЕРЕВЯННЫЙ ПИРС","#aabbc7"),((s.threeBoards?[s.color,s.color2,s.color3]:s.twoBoards?[s.color,s.color2]:[s.color]).map(i=>names[i]).join(" / "))+"   ·   "+t.area.toFixed(1)+" м²")),
+     div("pb-identity",toned(asset("sample"+s.color),boardToneValue(s,0),"pb-identitypic"),div("pb-kind",text(s.park?"ПАРК":"ДЕРЕВЯННЫЙ ПИРС","#aabbc7"),((s.threeBoards?[s.color,s.color2,s.color3]:s.twoBoards?[s.color,s.color2]:[s.color]).map(i=>names[i]).join(" / "))+"   ·   "+t.area.toFixed(1)+" м²")),
      detail("Высота настила",t.height.toFixed(2)+" м"),
      detail("Сваи",t.piles||0),detail("Скамейки / табуреты",(t.benches||0)+" / "+((t.seats||0)-(t.benches||0))),
      detail("Перила",s.rail?(t.railTypes.find(x=>x.id===s.railFence)?.label||"Есть"):"Нет"),
@@ -363,7 +379,7 @@ function Panel(){
      s.park&&h("div",{className:"pb-rec",onMouseEnter:()=>setTip("hint"),onMouseLeave:()=>setTip("")},
        tip==="hint"&&h("div",{className:"pb-tip"},h("strong",null,"Рекомендуется"),h("div",null,"Рекомендуется по ванильным паркам. Потяните, чтобы изменить.")),
        h("div",{className:"pb-recmark"}),text("Рекомендуется"))),
-   s.park&&div("pb-note pb-parkhint",t.warning||"Без тропинки действует только туризм."),
+   s.park&&div("pb-note pb-parkhint","Плитка "+s.tileSize+" м · Проход "+s.walkWidth+" м · Шаг "+(s.tileSize+s.walkWidth)+" м"),
    mute(!s.park,
      stat("tourism","Туризм",t.attraction||1,String(t.attraction||1),"attraction",tourism[0],tourism[1],1,t.attractionSuggested||t.attraction||1,false),
      stat("leisure","Отдых",t.leisure||0,String(t.leisure||0),"leisure",leisure[0],leisure[1],1,t.leisureSuggested||t.leisure||0,pathOnly),
@@ -423,7 +439,7 @@ function Panel(){
  const boardCube=(slot,color,on)=>h("button",{title:boardTitle(slot),className:"pb-boardcube"+(on?" pb-boardon":""),
    onClick:()=>setBoardPick(boardPick===slot?-1:slot),
    onMouseEnter:()=>setHint(boardTitle(slot)),onMouseLeave:()=>setHint("")},
-   h("img",{src:asset("sample"+color),className:"pb-boardpic"}));
+   toned(asset("sample"+color),boardToneValue(s,slot),"pb-boardpic"));
  const picked=boardPick>=0&&boardPick<boards?boardPick:-1;
  const pickedColor=picked===2?s.color3:picked===1?s.color2:s.color;
  const pickedKey=picked===2?"color3:":picked===1?"color2:":"color:";
@@ -433,19 +449,20 @@ function Panel(){
     ...names.map((name,i)=>h("button",{key:name,title:boardTitle(picked)+": "+name,
       className:"pb-swatch"+(pickedColor===i?" pb-swatchon":""),
       onClick:()=>send(pickedKey+i),
-      onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint("")},h("img",{src:asset("sample"+i),className:"pb-swatchpic"}))),
+      onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint("")},toned(asset("sample"+i),boardToneValue(s,picked),"pb-swatchpic"))),
     h("button",{title:"Готово",className:"pb5-button pb-boardok",onClick:()=>setBoardPick(-1)},icon("check",12))));
  const contours=(t.contours||[]).length?div("pb-contours",
    ...(t.contours||[]).map((item,i)=>h("div",{key:i,className:"pb-contourwrap"},
-     h("button",{className:"pb-contour"+(item.on?" pb-contouron":""),title:item.name,onClick:()=>send("contour:"+i)},
-       h("img",{src:asset("contourBlueprint")}),div("pb-styleshade"),div("pb-stylename",item.name))))):null;
+     h("button",{className:"pb-contour"+(item.on?" pb-contouron":""),title:String(i+1),onClick:()=>send("contour:"+i)},
+       h("img",{src:asset("contourBlueprint")}),div("pb-styleshade"),div("pb-stylename",String(i+1)))))):null;
  const styleCards=[
    ...names.map((name,i)=>namedCard("wood",i,woodLabel(i),t.styleSlot<0&&t.readyWood===i,()=>{send("wood:"+i);setBoardPick(-1)},
-     h("img",{src:asset("sample"+i),className:"pb-stylepic"}))),
+     toned(asset("sample"+i),t.styleSlot<0&&t.readyWood===i?boardToneValue(s,0):toneValue(-30),"pb-stylepic"))),
    ...saved.map((item,i)=>{
      const label=savedLabel(item),tones=boardTones(item),split=tones.length>2?"pb-stylethird":tones.length>1?"pb-stylehalf":"pb-stylepic";
+     const look=t.styleSlot===i?s:item;
      return namedCard("style",i,label,t.styleSlot===i,()=>{send("pickStyle:"+i);setBoardPick(-1)},
-       ...tones.map((color,slot)=>h("img",{key:slot,src:asset("sample"+color),className:split})));
+       ...tones.map((color,slot)=>h("span",{key:slot,className:"pb-toneslot"},toned(asset("sample"+color),boardToneValue(look,slot),split))));
    }),
    h("div",{className:"pb-stylewrap"},styleCard("Новый стиль","Новый стиль",!!t.makingStyle,()=>{send("newStyle");setBoardPick(-1);setNameDraft(null)},
      div("pb-styleplus","+")))
@@ -501,7 +518,8 @@ function Panel(){
      onClick:()=>send("boardTurn")},icon("boardTurn",18))),
    number("rim","Вынос борта",0,1.5,.05,100,"см"),number("width","Ширина доски",.2,1.5,.01,100,"см"),
    number("gap","Зазор между досками",.01,.10,.01,100,"см"),number("thickness","Толщина",.04,.4,.01,100,"см"),
-   number("tone","Тон древесины",-70,50,1,1,"%"),
+   setting(caption("tone","Тон древесины"),
+     h(PierSlider,{key:"tone",field:"tone",value:s.tone,min:-70,max:50,step:1,scale:1,unit:"%"})),
    div("pb-boardrow",
      boardCube(0,s.color,picked===0),
      boards>1&&boardCube(1,s.color2,picked===1),
@@ -511,6 +529,8 @@ function Panel(){
      boards>1&&h("button",{title:"Убрать цвет",className:"pb-boardcube pb-boardadd",onClick:()=>{send("dropBoard");setBoardPick(-1)},
        onMouseEnter:()=>setHint("Убрать цвет"),onMouseLeave:()=>setHint("")},"−"),
      palette),
+   picked<0?null:setting(caption("tone","Тон доски "+(picked+1)),
+     h(PierSlider,{key:picked===2?"shade3":picked===1?"shade2":"shade",field:picked===2?"shade3":picked===1?"shade2":"shade",value:picked===2?s.shade3:picked===1?s.shade2:s.shade,min:-70,max:50,step:1,scale:1,unit:"%"})),
    flag("variation","Оттенки досок"),
    div("pb-heading pb-supports","Опоры и подкосы"),div("pb-frame",flag("posts","Сваи"),mute(!s.posts,flag("braces","Подкосы"))),mute(!s.posts,number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см")),
    mute(!s.posts||!s.braces,number("braceHeight","Высота подкосов",.5,4.5,.1)));
@@ -550,6 +570,9 @@ function Panel(){
        h(PierSlider,{field:"lengthStep",value:t.lengthStep||1,min:1,max:8,step:1,scale:1,unit:"м"})),
     div("pb-gap"),
     btn("Входы","entrance",t.placing,"openEntry",(s.entries?.length|| (s.openEntry?1:0))&&t.count>=3?(s.entries?.length||1):0),
+    h("div",{className:"pb-zones",onMouseEnter:()=>{send("zonePreview");setHint("Плитки парка разделены проходами. По краю проход остаётся всегда.")},onMouseLeave:()=>setHint("")},
+      text("Ширина прохода"),h(PierSlider,{field:"walkWidth",value:s.walkWidth,min:1,max:10,step:.5,scale:1,unit:"м"}),
+      s.park&&text("Сторона плитки"),s.park&&h(PierSlider,{field:"tileSize",value:s.tileSize,min:10,max:100,step:1,scale:1,unit:"м"})),
     t.placing&&div("pb-note","ЛКМ по краю — добавить вход. Повторный клик по входу — убрать его."),
     div("pb-note",s.park?"Для пирса нужна тропинка в 12 м от каждого входа.":"Соедините вход с тротуаром."));
  return wrap(heading,div("pb-body",snapButtons,controls,

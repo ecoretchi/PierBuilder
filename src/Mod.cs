@@ -103,11 +103,12 @@ namespace PierBuilder
             loaded=false;Hovered=null;Controller.hover=false;
             ResetDraft();
             EndSelection();
-            store.Clear();surfaces.Clear();attachId=0;restore=false;railsPending=false;restoreWait=0;railChoices=null;ClearPreviewRails();
+            store.Clear();surfaces.Clear();extraAreas.Clear();attachId=0;restore=false;railsPending=false;restoreWait=0;railChoices=null;ClearPreviewRails();
             if(mats!=null)foreach(var m in mats)UnityEngine.Object.Destroy(m);
             mats=null;
         }
         void ResetDraft(){
+            zonePreview=null;
             confirming=false;removeNow=false;bulldozer=null;placing=false;candidate=-1;
             if(preview!=null){preview.Dispose();preview=null;}
             if(pathTrail!=null){pathTrail.Dispose();pathTrail=null;}
@@ -187,11 +188,11 @@ namespace PierBuilder
                 bool nativeRails=SpawnRails(area,plan);
                 Draw(structure,plan,benches,!nativeRails);
                 if(!CreatePark(plan,area)){
-                    ClearBenches(area,true);ClearRails(area,true);
+                    ClearExtras(area,true);ClearBenches(area,true);ClearRails(area,true);
                     if(EntityManager.Exists(area))EntityManager.DestroyEntity(area);
                     structure.Dispose();return false;
                 }
-            }catch(Exception ex){ClearBenches(area,true);ClearRails(area,true);if(EntityManager.Exists(area))EntityManager.DestroyEntity(area);structure.Dispose();UnityEngine.Debug.LogException(ex);Status="Не удалось создать зону";return false;}
+            }catch(Exception ex){ClearExtras(area,true);ClearBenches(area,true);ClearRails(area,true);if(EntityManager.Exists(area))EntityManager.DestroyEntity(area);structure.Dispose();UnityEngine.Debug.LogException(ex);Status="Не удалось создать зону";return false;}
             if(editing!=null)Retire(editing.Id);
             selected=store.Commit(editing,plan,plan.parts[0].style,structure);
             if(area!=Unity.Entities.Entity.Null)surfaces[selected.Id]=area;

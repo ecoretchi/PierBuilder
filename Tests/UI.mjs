@@ -63,9 +63,12 @@ assert.ok(!JSON.stringify(slots.Game()).includes("Прокрутка шабло�
 assert.ok(JSON.stringify(slots.Game()).includes("Дорожка"));
 state.contours=[{name:"Контур 1",on:true}];
 assert.ok(JSON.stringify(slots.Game()).includes("Контуры"));
+assert.ok(buttons(slots.Game()).some(b=>b.props.title==="1"));
+assert.ok(!JSON.stringify(slots.Game()).includes("Контур 1"));
 state.contours=[];
 assert.ok(!JSON.stringify(slots.Game()).includes("\"Древесина\""));
 assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Доска 1"));
+assert.ok(JSON.stringify(slots.Game()).includes("Тон древесины"));
 assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Добавить цвет"));
 assert.ok(!buttons(slots.Game()).some(b=>b.props.title==="Убрать цвет"));
 assert.ok(!buttons(slots.Game()).some(b=>b.props.title==="Доска 2"));
@@ -312,5 +315,15 @@ assert.deepEqual(events.slice(-3),["seating:1","seating:4","seating:8"]);
  assert.ok(css.includes(".pb-railwin {"),"prefab rails open in a floating window");
  assert.ok(!css.includes("left:100%"),"rail window stays inside the panel");
  assert.ok(css.includes("position:fixed")&&css.includes("right:24rem"),"rail window opens at the upper right");
+ assert.ok(css.includes(".pb-contourwrap { position:relative; width:48rem; height:48rem;"),"contour thumbnails are half-size squares");
  console.log("PASS panel height follows content");
 }
+
+const zoneControl=(node,k)=>node?.props?.field===k?node:node?.children?.map(n=>zoneControl(n,k)).find(Boolean);
+state={ready:true,active:true,count:4,style:{park:true}};
+assert.equal(zoneControl(slots.Game(),"walkWidth").props.value,5);
+assert.equal(zoneControl(slots.Game(),"tileSize").props.value,50);
+state.style.park=false;
+assert.ok(!zoneControl(slots.Game(),"tileSize"));
+assert.ok(zoneControl(slots.Game(),"walkWidth"));
+console.log("PASS walking width and park-only tile size");

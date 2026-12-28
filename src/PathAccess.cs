@@ -22,6 +22,13 @@ namespace PierBuilder
             data=json!=null&&json.Length<4000?new FixedString4096Bytes(json):new FixedString4096Bytes("blob");
         }
     }
+    public struct PierZoneLink : IBufferElementData, ISerializable
+    {
+        public Entity zone;
+        public bool park;
+        public void Serialize<T>(T w) where T:IWriter {w.Write(zone);w.Write(park);}
+        public void Deserialize<T>(T r) where T:IReader {r.Read(out zone);r.Read(out park);}
+    }
     public struct PierBlob : IBufferElementData, ISerializable
     {
         public FixedString512Bytes text;
@@ -97,10 +104,10 @@ namespace PierBuilder
         EntityQuery savedAreas;
         readonly Dictionary<int,Entity> surfaces=new Dictionary<int,Entity>();
         readonly Dictionary<Entity,List<Entity>> extraAreas=new Dictionary<Entity,List<Entity>>();
-        void FillArea(Entity area,Entity prefab,List<Vector2> outline,float height){
-            if(!EntityManager.HasComponent<Game.Areas.Space>(area)||!EntityManager.HasBuffer<Game.Net.SubLane>(area)
+        void FillArea(Entity area,Entity prefab,List<Vector2> outline,float height,bool park=false){
+            if(!EntityManager.HasComponent<Game.Areas.Space>(area)||(!park&&!EntityManager.HasBuffer<Game.Net.SubLane>(area))
                 ||!EntityManager.HasBuffer<Node>(area)||!EntityManager.HasBuffer<Game.Areas.Triangle>(area))
-                throw new System.InvalidOperationException("Walking Area lacks required geometry");
+                throw new System.InvalidOperationException("Space lacks required geometry");
             if(!EntityManager.HasComponent<PrefabRef>(area))EntityManager.AddComponent<PrefabRef>(area);
             EntityManager.SetComponentData(area,new PrefabRef{m_Prefab=prefab});
             EntityManager.SetComponentData(area,new Area(Game.Areas.AreaFlags.Complete));
@@ -126,6 +133,14 @@ namespace PierBuilder
             return text.ToString();
         }
         void RestoreExtras(Entity area,Plan plan){
+            if(EntityManager.HasBuffer<PierZoneLink>(area)){
+                var children=new List<Entity>();
+                foreach(var link in EntityManager.GetBuffer<PierZoneLink>(area,true))
+                    if(EntityManager.Exists(link.zone)&&!EntityManager.HasComponent<Deleted>(link.zone))children.Add(link.zone);
+                extraAreas[area]=children;
+                return;
+            }
+            // Legacy multi-part piers only stored their first surface.
             plan.Ensure();
             if(plan.parts.Count<2)return;
             var prefabs=World.GetExistingSystemManaged<PrefabSystem>();
@@ -140,9 +155,12 @@ namespace PierBuilder
                 list.Add(zone);
             }
         }
-        void ClearExtras(Entity area){
+        void ClearExtras(Entity area,bool rollback=false){
             if(!extraAreas.TryGetValue(area,out var list))return;
-            foreach(var zone in list)if(EntityManager.Exists(zone))EntityManager.AddComponent<Deleted>(zone);
+            foreach(var zone in list)if(EntityManager.Exists(zone)){
+                if(rollback)EntityManager.DestroyEntity(zone);
+                else EntityManager.AddComponent<Deleted>(zone);
+            }
             extraAreas.Remove(area);
         }
         bool restore;
@@ -173,8 +191,8 @@ namespace PierBuilder
             area=Entity.Null;
             style.walking=true;
             plan.Ensure();
-            var outline=WalkingOutline.Inside(plan.parts[0].points,plan.parts[0].style);
-            if(outline==null){Status="Слишком узко для прохода. Расширьте пирс или уберите мебель.";return false;}
+            var layout=ZoneLayout.Create(plan,style.park);
+            if(layout==null){Status="Слишком узко для прохода. Расширьте пирс или уберите мебель.";return false;}
             var prefabs=World.GetExistingSystemManaged<PrefabSystem>();
             if(!prefabs.TryGetPrefab(new PrefabID(nameof(SpacePrefab),"Walking Area"),out var asset)
                 || !prefabs.TryGetEntity(asset,out var prefab)
@@ -183,24 +201,34 @@ namespace PierBuilder
                 || EntityManager.GetComponentData<NavigationAreaData>(prefab).m_ConnectionType!=RouteConnectionType.Pedestrian){
                 Status="Игровая Walking Area недоступна";return false;
             }
+            Entity parkPrefab=Entity.Null;
+            if(layout.parks.Count!=0&&(!prefabs.TryGetPrefab(new PrefabID(nameof(SpacePrefab),"Park Area"),out var parkAsset)
+               ||!prefabs.TryGetEntity(parkAsset,out parkPrefab)||!EntityManager.HasComponent<AreaData>(parkPrefab))){
+                Status="Игровая Park Area недоступна";return false;
+            }
             var record=SavedDeck.Capture(plan,style);
             var archetype=EntityManager.GetComponentData<AreaData>(prefab).m_Archetype;
             area=EntityManager.CreateEntity(archetype);
             try{
-                FillArea(area,prefab,outline,plan.height);
+                FillArea(area,prefab,layout.walks[0],plan.height);
                 EntityManager.AddComponentData(area,record);
                 WriteBlob(area,SavedDeck.Json(plan,style));
-                plan.Ensure();
-                for(int i=1;i<plan.parts.Count;i++){
-                    var extra=WalkingOutline.Inside(plan.parts[i].points,plan.parts[i].style);
-                    if(extra==null){Status="Слишком узко для прохода. Расширьте пирс или уберите мебель.";EntityManager.DestroyEntity(area);area=Entity.Null;return false;}
-                    var zone=EntityManager.CreateEntity(archetype);
-                    FillArea(zone,prefab,extra,plan.height);
-                    if(!extraAreas.TryGetValue(area,out var list))extraAreas[area]=list=new List<Entity>();
-                    list.Add(zone);
+                var root=area;
+                var children=new List<Entity>();
+                extraAreas[root]=children;
+                EntityManager.AddBuffer<PierZoneLink>(root);
+                void AddZone(Entity type,List<Vector2> path,bool park){
+                    var child=EntityManager.CreateEntity(EntityManager.GetComponentData<AreaData>(type).m_Archetype);
+                    children.Add(child);
+                    FillArea(child,type,path,plan.height,park);
+                    EntityManager.GetBuffer<PierZoneLink>(root).Add(new PierZoneLink{zone=child,park=park});
                 }
+                for(int i=1;i<layout.walks.Count;i++)AddZone(prefab,layout.walks[i],false);
+                foreach(var cell in layout.parks)AddZone(parkPrefab,cell,true);
+                PierLog.Info($"Pier zones: {layout.walks.Count} walking, {layout.parks.Count} park");
                 return true;
             }catch{
+                ClearExtras(area,true);
                 EntityManager.DestroyEntity(area);area=Entity.Null;throw;
             }
         }
@@ -212,7 +240,16 @@ namespace PierBuilder
                 if(!math.isfinite(nodes[i].m_Position.y)||math.abs(nodes[i].m_Position.y-selected.Plan.height)>.05f)
                     return "Высота зоны отличается от настила";
             int n=EntityManager.GetBuffer<Game.Net.SubLane>(e,true).Length;
-            return n==0?"Зона без внутренних связей":"Walking Area   ·   внутренних связей: "+n;
+            int walking=1,parkCount=0;
+            if(EntityManager.HasBuffer<PierZoneLink>(e)){
+                foreach(var link in EntityManager.GetBuffer<PierZoneLink>(e,true)){
+                    if(!EntityManager.Exists(link.zone)||EntityManager.HasComponent<Deleted>(link.zone))continue;
+                    if(link.park){parkCount++;continue;}
+                    walking++;
+                    if(EntityManager.HasBuffer<Game.Net.SubLane>(link.zone))n+=EntityManager.GetBuffer<Game.Net.SubLane>(link.zone,true).Length;
+                }
+            }
+            return $"Проходы: {walking} · Парк: {parkCount} · Связи: {n}";
         }
         void Retire(int id){
             if(!surfaces.TryGetValue(id,out var entity))return;

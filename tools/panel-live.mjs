@@ -3,7 +3,7 @@ const state={
   ready:true,active:true,editing:true,editNodes:false,drawing:false,count:8,area:463.3,height:4,
   grid:true,lengthStep:1,pathMode:false,pathWidth:2.4,liftCm:0,liftStep:50,
   status:"Контур закреплён. Можно менять параметры пирса",
-  contours:[{name:"Контур 1",on:false},{name:"Контур 2",on:true}],
+  contours:[{name:"1",on:false},{name:"2",on:true}],
   styles:[
     {name:"Ясень / Дуб",color:4,color2:1,twoBoards:true},
     {name:"123",color:1,color2:1,twoBoards:false},
@@ -15,7 +15,7 @@ const state={
     {name:"Новый стиль 5",color:6,color2:1,color3:2,twoBoards:true,threeBoards:true}
   ],
   style:{
-    posts:true,braces:true,tone:-30,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
+    posts:true,braces:true,tone:-30,shade:-20,shade2:-20,shade3:-20,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
     color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,boardTurn:false,rail:true,railFence:"custom",
     railHeight:1.05,railStep:2.2,openEntry:true,entryWidth:4,seating:1,randomSeats:true,seatSpacing:5,
     skipChance:25,park:false
