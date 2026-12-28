@@ -1,0 +1,14 @@
+---
+description: Контекст мода PierBuilder для CS2
+alwaysApply: true
+---
+
+# PierBuilder
+
+Читай `AGENTS.md` в корне. Рабочий код — файлы в корне репозитория, не копии из `bin/`.
+
+Перед поиском по исходникам используй Trail: `trail ask`, `trail grep`, `trail skeleton`, `trail callers`.
+
+Входы хранятся в `style.entries`: клик по краю добавляет проход, повторный клик по входу его убирает.
+
+Скамейки ставятся из `StaticObjectPrefab` в `NativeBenches.cs`. Построенные перила — сетевые `FencePrefab` в `NativeRails.cs`; тип хранится в `style.railFence`. Процедурный `Furnish.Layout` нужен для предпросмотра и запасного вида.

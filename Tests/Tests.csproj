@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net9.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
+<ItemGroup><Compile Include="../Deck.cs"/><Compile Include="../TimberFrame.cs"/><Compile Include="../EdgePick.cs"/><Compile Include="../Snap.cs"/><Compile Include="../Style.cs"/><Compile Include="../ParkQuote.cs"/><Compile Include="../WalkingOutline.cs"/><Compile Include="../Furnish.cs"/><Compile Include="../RailPath.cs"/><Compile Include="../Pier.cs"/><Compile Include="../Picking.cs"/><Reference Include="UnityEngine.CoreModule"><HintPath>G:\Games\CS2\Cities Skylines II (2023)\Cities Skylines II\Cities2_Data\Managed\UnityEngine.CoreModule.dll</HintPath></Reference></ItemGroup>
+</Project>

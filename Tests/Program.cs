@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using PierBuilder;
+static void Test(List<Vector2> p,float expected,Func<Vector2,bool> inside){
+    if(Deck.Check(p)!=null)throw new Exception(Deck.Check(p));
+    float area=0;int posts=0;
+    Deck.Generate(p,(a,b,c,d,r)=>{
+        var u=c-a;var v=d-b;
+        area+=Math.Abs(u.x*v.y-v.x*u.y)/2;
+        if(!inside((a+b+c+d)/4))throw new Exception("Outside deck");
+    },q=>{posts++;if(!inside(q))throw new Exception("Outside post");});
+    if(Math.Abs(area-expected)>.02||posts<3)throw new Exception("Area "+area);
+    Console.WriteLine($"PASS {area:F2} m2, {posts} posts");
+}
+Test(new(){new(0,0),new(20,0),new(20,10),new(0,10)},200,q=>q.x>=0&&q.x<=20&&q.y>=0&&q.y<=10);
+var bay=new List<Vector2>{new(0,0),new(20,0),new(20,20),new(15,20),new(15,5),new(5,5),new(5,20),new(0,20)};
+for(int i=0;i<2;i++){Test(bay,250,q=>q.y<=5.001||q.x<=5.001||q.x>=14.999);bay.Reverse();}
+Test(new(){new(0,0),new(10,10),new(0,20)},100,q=>q.x>=-.001&&q.x<=10.001);
+if(Deck.Check(new(){new(0,0),new(5,5),new(5,0),new(0,5)})==null)throw new Exception();
+Console.WriteLine("PASS crossing rejected");
+var nodes=new List<Vector2>{new(0,0),new(16,0)};
+var q=Snap.Resolve(nodes,new(16.7f,10),true,true,true,out bool close);
+if(close||q.x!=16||q.y!=8)throw new Exception("Angle/grid");
+nodes.Add(q);nodes.Add(new(0,8));
+q=Snap.Resolve(nodes,new(.8f,.2f),true,true,true,out close);
+if(!close||q.x!=0||q.y!=0||Deck.Check(nodes)!=null||nodes.Count!=4)throw new Exception("Close");
+q=Snap.Resolve(nodes,new(.8f,.2f),false,false,false,out close);
+if(close||q.x!=.8f)throw new Exception("Free");
+Console.WriteLine("PASS angle, grid, closure, free positioning");
+var settings=new Style{rim=.5f,width=.45f,gap=.05f,spacing=4};
+foreach(bool reverse in new[]{false,true}){
+    if(reverse)nodes.Reverse();
+    if(settings.Error(nodes)!=null)throw new Exception(settings.Error(nodes));
+    float total=0;int count=0;
+    Deck.Generate(nodes,(a,b,c,d,row)=>{
+        var u=c-a;var v=d-b;
+        total+=Math.Abs(u.x*v.y-v.x*u.y)/2;
+        if(Math.Abs(a.y-b.y)>.451)throw new Exception("Width");
+    },pt=>{
+        count++;
+        if(pt.x<0||pt.x>16||pt.y<0||pt.y>8)throw new Exception("Post outside");
+    },settings);
+    if(Math.Abs(total-17*9*.9)>.01||count!=15)throw new Exception($"Overhang/gaps {total} {count}");
+    Console.WriteLine($"PASS overhang/gaps {total:F2}, original footprint {count} piles");
+}
+settings.posts=false;
+Deck.Generate(nodes,(a,b,c,d,row)=>{},pt=>throw new Exception("Unexpected post"),settings);
+Console.WriteLine("PASS no posts");
+var original=new Plan{points=bay,height=2};
+var wood=new Style{rim=0};
+var lower=new Pier(1,original,wood);
+original.height=5;
+var upper=new Pier(2,original,wood);
+var down=new Vector3(0,-1,0);
+if(Picking.Nearest(new[]{upper,lower},new Vector3(2,12,2),down)!=upper)throw new Exception("Top deck");
+if(Picking.Nearest(new[]{upper,lower},new Vector3(10,12,12),down)!=null)throw new Exception("Concave bay");
+var edit=upper.Plan.Copy();var finish=upper.Style.Copy();
+edit.points.Clear();finish.width=.6f;
+if(upper.Plan.points.Count!=8||upper.Style.width!=.32f||lower.Plan.height!=2)throw new Exception("Snapshot mutation");
+Console.WriteLine("PASS nearest deck, concave gap, independent style and shape");
+var path=new Plan{points=new(){new(0,-4),new(0,4),new(20,4),new(20,-4)},height=2};
+var furniture=new Style{rail=true,through=true,seating=1};
+int pieces=0;
+Furnish.Layout(path.points,furniture,(q,axis,w,d,y,height)=>{
+    if((q.x<.2||q.x>19.8)&&Math.Abs(q.y)<1.9)throw new Exception("Blocked entrance");
+    pieces++;
+});
+if(pieces<50)throw new Exception("Furniture");
+var aligned=Snap.Align(path.points,new Vector2(19.8f,3.7f),out int along,out int across);
+if(along<0||across<0||Math.Abs(aligned.x-20)>.001||Math.Abs(aligned.y-4)>.001)throw new Exception("Guides");
+Console.WriteLine($"PASS two entrances, {pieces} elements, guides");
+for(int cm=1;cm<=10;cm++)
+    if(Style.Centimeters(cm*.01f,1,10)!=cm/100f)throw new Exception("Gap");
+for(int cm=20;cm<=150;cm++)
+    if(Style.Centimeters(cm*.01f,20,150)!=cm/100f)throw new Exception("Width");
+if(Style.Centimeters(0,1,10)!=.01f||Style.Centimeters(.12f,1,10)!=.1f||
+   Style.Centimeters(.163f,20,150)!=.2f||Style.Centimeters(2,20,150)!=1.5f)throw new Exception("Clamp");
+var toneTest=new Style();
+for(int i=0;i<6;i++){
+    toneTest.color=i;toneTest.tone=0;var neutral=toneTest.Wood();
+    toneTest.tone=-50;var dark=toneTest.Wood();toneTest.tone=50;var light=toneTest.Wood();
+    if(!(dark.r<neutral.r&&neutral.r<light.r))throw new Exception("Tone");
+}
+Console.WriteLine("PASS 10 gaps, 131 widths, limits and six tones");
+
+foreach(var shape in new[]{path.points,bay}){
+    foreach(bool reverse in new[]{false,true}){
+        var p=new List<Vector2>(shape);
+        if(reverse)p.Reverse();
+        var inner=WalkingOutline.Inside(p,new Style{rim=0,walking=true});
+        if(inner==null||inner.Count!=p.Count)throw new Exception("Missing walking surface");
+        for(int i=0;i<inner.Count;i++)
+            for(int k=0;k<=50;k++){
+                var a=inner[i];var b=inner[(i+1)%inner.Count];
+                if(!Picking.Contains(p,a+(b-a)*(k/50f)))throw new Exception("Unsafe edge");
+            }
+    }
+}
+if(WalkingOutline.Inside(new(){new(0,0),new(8,0),new(8,1),new(0,1)},new Style{rim=0,seating=1})!=null)throw new Exception("Narrow area");
+Console.WriteLine("PASS walking area inset, both windings, concave pier, narrow deck rejection");
+var plain=new Style{rim=0,posts=true};
+var rates=ParkQuote.Calculate(path.points,plain);
+if(rates.price!=5800||rates.attraction!=20||rates.upkeep!=240||rates.leisure!=30)throw new Exception("Base price");
+plain.seating=1;
+var upgrade=ParkQuote.Calculate(path.points,plain);
+if(upgrade.price!=7120||upgrade.Due(rates)!=1320||rates.Due(upgrade)!=0||upgrade.attraction!=30||upgrade.upkeep!=360)throw new Exception("Upgrade");
+Console.WriteLine("PASS park costs, appeal, upkeep, upgrades and downgrades");
+var ring=new List<Vector2>{new(0,0),new(12,0),new(12,12),new(0,12)};
+var pixels=new Vector3[64];
+pixels[0]=new(0,0,10);pixels[1]=new(120,0,20);pixels[2]=new(120,120,20);pixels[3]=new(0,120,10);
+int pick=EdgePick.Find(ring,pixels,new(60,4),true,out int slot,out var onEdge);
+if(pick!=-1||slot!=1||Math.Abs(onEdge.x-4)>.001||onEdge.y!=0)throw new Exception("Perspective insertion");
+if(EdgePick.Find(ring,pixels,new(8,0),true,out slot,out _)!=0||slot!=-1)throw new Exception("Handle priority");
+EdgePick.Find(ring,pixels,new(60,60),false,out slot,out _);
+if(slot!=-1)throw new Exception("Interior click");
+for(int i=0;i<4;i++){
+    var next=(i+1)%4;
+    var click=(Vector2)((pixels[i]+pixels[next])*.5f);
+    EdgePick.Find(ring,pixels,click,false,out slot,out onEdge);
+    if(slot!=i+1)throw new Exception("Ring order");
+    var split=new List<Vector2>(ring);split.Insert(slot,onEdge);
+    if(new Style().Error(split)!=null||WalkingOutline.Inside(split,new Style())==null)throw new Exception("Split geometry");
+}
+while(ring.Count<64)ring.Add(new(0,0));
+EdgePick.Find(ring,pixels,new(60,0),true,out slot,out _);
+if(slot!=-1)throw new Exception("Vertex cap");
+Console.WriteLine("PASS click insert, perspective, all four sides, dragging priority, walking surface and cap");
+var frameStyle=new Style();
+int beams=0,braces=0;
+void Member(Vector2 a,Vector2 b,float y0,float y1,float w,float d){
+ if(y0==y1){beams++;return;}
+ if(Math.Abs(y1-y0-(b-a).magnitude)>.0001f||y0-d<0)throw new Exception("Brace angle or footing");
+ braces++;
+}
+TimberFrame.Span(new(0,0),new(5,0),4,frameStyle,_=>0,Member);
+if(beams!=1||braces!=2)throw new Exception("Full frame");
+TimberFrame.Span(new(0,0),new(5,0),4,frameStyle,q=>q.x<1?3.7f:0,Member);
+if(beams!=2||braces!=3)throw new Exception("Sloping shore");
+frameStyle.braces=false;
+TimberFrame.Span(new(0,0),new(5,0),4,frameStyle,_=>0,Member);
+if(beams!=3||braces!=3)throw new Exception("Bracing off");
+frameStyle.posts=false;
+TimberFrame.Span(new(0,0),new(5,0),4,frameStyle,_=>0,Member);
+if(beams!=3)throw new Exception("Floating beam");
+var supports=new List<Vector2>();
+int spans=0;
+Deck.Generate(bay,(a,b,c,d,i)=>{},q=>supports.Add(q),new Style(),(a,b)=>{
+ if(!supports.Contains(a)||!supports.Contains(b))throw new Exception("Missing support");
+ var mid=(a+b)*.5f;
+ if(mid.y>5 && mid.x>5 && mid.x<15)throw new Exception("Beam across bay");
+ spans++;
+});
+if(spans<10)throw new Exception("Missing perimeter");
+Console.WriteLine("PASS paired 45 degree braces, sloped shore, toggles, concave footprint");
+
+for(int step=1;step<=8;step++){
+    var v=Snap.Resolve(new List<Vector2>{new(0,0)},new(step*2.6f,0),false,true,false,out _,step);
+    if(Math.Abs(v.x-step*3)>.001f)throw new Exception("Step "+step);
+}
+var angled=new Style{braceHeight=1.2f};
+int measured=0;
+TimberFrame.Span(new(0,0),new(6,0),5,angled,_=>0,(a,b,h,k,w,d)=>{
+    if(h==k)return;
+    if(Math.Abs(k-h-1.2f)>.001f)throw new Exception("Height");
+    measured++;
+});
+if(measured!=2)throw new Exception("No braces");
+var mix=new Style{seating=3,entryEdge=1,entryT=.7f,seatSpacing=3};
+string LayoutTypes(){
+    string result="";
+    Furnish.Layout(path.points,mix,(a,b,c,d,e,f)=>{},bench=>result+=bench?"B":"S");
+    return result;
+}
+if(!LayoutTypes().StartsWith("BSB"))throw new Exception("Mixed seats");
+mix.randomSeats=true;mix.furnitureSeed=1234;
+if(LayoutTypes()!=LayoutTypes())throw new Exception("Unstable furniture");
+mix.Ensure();
+mix.SplitEdge(2,.5f);
+if(mix.entryEdge!=2||Math.Abs(mix.entryT-.4f)>.001f||mix.Center(2)!=1)throw new Exception("Entry split");
+mix.entries.Add(new Opening{edge=2,t=.15f});
+if(mix.entries.Count!=2||mix.Hit(2,.4f,8)<0||mix.Hit(2,.15f,8)<0)throw new Exception("Shared edge openings");
+Console.WriteLine("PASS 1-8 m steps, brace height, mixed seats, stable randomization, entrance split");
+
+mix.rim=0;mix.entries[0].edge=1;mix.entryEdge=1;
+for(int mask=1;mask<=3;mask++){
+    mix.seating=mask;mix.randomSeats=false;
+    var full=LayoutTypes();
+    mix.randomSeats=true;
+    bool skipped=false;
+    for(int seed=0;seed<32;seed++){
+        mix.furnitureSeed=seed;
+        string actual=LayoutTypes();
+        if(actual!=LayoutTypes()||(mask==1&&actual.Contains("S"))||(mask==2&&actual.Contains("B")))throw new Exception("Spawn types");
+        if(actual.Length<full.Length)skipped=true;
+        int cost=0;
+        foreach(char ch in actual)cost+=ch=='B'?120:50;
+        if(ParkQuote.Calculate(path.points,mix).furnitureCost!=cost)throw new Exception("Spawn cost");
+    }
+    if(!skipped)throw new Exception("Missing skips");
+}
+Console.WriteLine("PASS spawn gaps, enabled types, repeatability and quote for 96 layouts");
+
+foreach(int mask in new[]{1,4,8,13,15,2}){
+    var picks=new System.Collections.Generic.HashSet<int>();
+    var styleTest=new Style{seating=mask,seatSpacing=3};
+    Furnish.Layout(path.points,styleTest,(a,b,c,d,e,f)=>{},null,(model,center,inward)=>{
+        if((mask&model)==0||model==2||!Picking.Contains(path.points,center+inward*.1f))throw new Exception("Wrong bench");
+        picks.Add(model);return true;
+    });
+    foreach(int bit in new[]{1,4,8})if(picks.Contains(bit)!=((mask&bit)!=0))throw new Exception("Missing bench type");
+}
+Console.WriteLine("PASS bench model selection, cycling and stool exclusion");
+
+foreach(int seat in new[]{0,1,2,4,8,15}){
+    int props=0,rails=0;
+    Furnish.Layout(path.points,new Style{rail=true,seating=seat},(a,b,c,d,e,f)=>props++,railBox:(a,b,c,d,e,f)=>rails++);
+    if(rails==0||(props==0)!=(seat==0))throw new Exception("Preview material routing");
+}
+Console.WriteLine("PASS preview furniture isolated from wooden rails");
+
+var loop=new List<Vector2>{new(0,0),new(20,0),new(20,10),new(0,10)};
+var closedRails=RailPath.Runs(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>()});
+if(closedRails.Count!=1||closedRails[0].Count<5||(closedRails[0][0]-closedRails[0][closedRails[0].Count-1]).sqrMagnitude>.0001f)
+    throw new Exception("Closed fence loop");
+var gapped=new Style{rail=true,rim=0,entryWidth=4,entries=new List<Opening>{new Opening{edge=0,t=.5f}}};
+var openRails=RailPath.Runs(loop,gapped);
+if(openRails.Count!=1)throw new Exception("Single entrance should leave one open run");
+foreach(var run in openRails)foreach(var p in run)if(p.y<.001f&&p.x>8&&p.x<12)throw new Exception("Fence crossed entrance");
+gapped.entries.Add(new Opening{edge=2,t=.5f});
+if(RailPath.Runs(loop,gapped).Count!=2)throw new Exception("Two entrances split fence");
+if(!RailPath.NetworkFence("FenceCityParkHigh01")||RailPath.NetworkFence("FenceResidentialPieceLow01")||RailPath.NetworkFence("EU_Railing01"))
+    throw new Exception("Fence catalog filter");
+Console.WriteLine("PASS network fence runs, entrance gaps and catalog filter");
+
+int lastPrice=0;
+foreach(int level in new[]{10,20,30,40}){
+    plain.attraction=level;
+    var manual=ParkQuote.Calculate(path.points,plain);
+    if(manual.attraction!=level||manual.upkeep!=level*12||manual.price<=lastPrice||manual.leisure!=level+10||
+       manual.furnitureCost!=upgrade.furnitureCost||manual.deckCost+manual.railCost+manual.furnitureCost!=manual.price)
+        throw new Exception("Manual attraction");
+    if(level==10&&manual.price!=5380)throw new Exception("Discount");
+    lastPrice=manual.price;
+}
+plain.attraction=0;
+if(ParkQuote.Calculate(path.points,plain).price!=upgrade.price)throw new Exception("Auto attraction");
+Console.WriteLine("PASS park slider, cost breakdown, upkeep, leisure and automatic reset");

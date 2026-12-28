@@ -1,0 +1,141 @@
+using UnityEngine;
+using System.Collections.Generic;
+using System;
+namespace PierBuilder
+{
+    [Serializable] internal sealed class Opening
+    {
+        public int edge;
+        public float t=.5f;
+        internal Opening Copy()=>new Opening{edge=edge,t=t};
+    }
+    [Serializable] internal sealed class Style
+    {
+        internal Style Copy(){
+            var copy=(Style)MemberwiseClone();
+            if(entries!=null){
+                copy.entries=new List<Opening>(entries.Count);
+                foreach(var entry in entries)copy.entries.Add(entry.Copy());
+            }
+            return copy;
+        }
+        public float width=.32f,gap=.01f,rim=.28f,thickness=.18f,spacing=5f,diameter=.34f;
+        public int entryEdge;
+        public float entryT=.5f;
+        public List<Opening> entries;
+        internal void Ensure(int count=-1){
+            if(entries==null){
+                entries=new List<Opening>();
+                if(openEntry)entries.Add(new Opening{edge=entryEdge,t=entryT});
+                if(through&&(count<0||count>2)&&entryEdge!=2)entries.Add(new Opening{edge=2,t=entryT});
+                through=false;
+            }
+            if(count>=0)entries.RemoveAll(e=>e.edge<0||e.edge>=count);
+            openEntry=entries.Count>0;
+            if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
+            if(string.IsNullOrEmpty(railFence))railFence=RailPath.DefaultFence;
+        }
+        internal float Center(float length)=>Center(length,entries!=null&&entries.Count>0?entries[0].t:entryT);
+        internal float Center(float length,float t){
+            float half=Math.Min(length,entryWidth)*.5f;
+            return Math.Max(half,Math.Min(length-half,length*t));
+        }
+        internal int Hit(int edge,float fraction,float length){
+            Ensure();
+            float at=fraction*length;
+            for(int i=0;i<entries.Count;i++){
+                if(entries[i].edge!=edge)continue;
+                if(Math.Abs(at-Center(length,entries[i].t))<=Math.Min(length,entryWidth)*.5f)return i;
+            }
+            return -1;
+        }
+        internal bool Overlaps(int index,float length){
+            Ensure();
+            if(index<0||index>=entries.Count)return false;
+            var a=entries[index];
+            float ca=Center(length,a.t),half=Math.Min(length,entryWidth)*.5f;
+            for(int i=0;i<entries.Count;i++){
+                if(i==index||entries[i].edge!=a.edge)continue;
+                if(Math.Abs(ca-Center(length,entries[i].t))<half*2)return true;
+            }
+            return false;
+        }
+        internal bool OverlapsNew(int edge,float t,float length){
+            Ensure();
+            float center=Center(length,t),half=Math.Min(length,entryWidth)*.5f;
+            foreach(var entry in entries){
+                if(entry.edge!=edge)continue;
+                if(Math.Abs(center-Center(length,entry.t))<half*2)return true;
+            }
+            return false;
+        }
+        internal List<Opening> OnEdge(int edge){
+            Ensure();
+            var list=new List<Opening>();
+            foreach(var entry in entries)if(entry.edge==edge)list.Add(entry);
+            list.Sort((a,b)=>a.t.CompareTo(b.t));
+            return list;
+        }
+        internal void SplitEdge(int slot,float fraction){
+            Ensure();
+            foreach(var entry in entries){
+                if(slot<=entry.edge)entry.edge++;
+                else if(slot==entry.edge+1 && fraction>0 && fraction<1){
+                    if(entry.t<fraction)entry.t/=fraction;
+                    else {entry.edge++;entry.t=(entry.t-fraction)/(1-fraction);}
+                }
+            }
+            openEntry=entries.Count>0;
+            if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
+        }
+        public int color=1,seating,tone;
+        public bool randomSeats;
+        public int furnitureSeed;
+        public int attraction; // zero retains automatic sizing for existing saves
+        internal static float Centimeters(float meters,int min,int max)=>
+            Math.Max(min,Math.Min(max,(int)Math.Round(Math.Max(0f,Math.Min(2f,meters))*100f,MidpointRounding.AwayFromZero)))/100f;
+        internal Color Wood(){
+            Color c=Tint(color);
+            float amount=Math.Abs(tone)/100f;
+            float target=tone<0?0:1;
+            return new Color(c.r+(target-c.r)*amount,c.g+(target-c.g)*amount,c.b+(target-c.b)*amount,1);
+        }
+        public bool park,walking=true,through,rail,openEntry=true;
+        public float braceHeight=2.4f;
+        public float railHeight=1.05f,seatSpacing=5,entryWidth=4;
+        public string railFence=RailPath.DefaultFence;
+        public bool posts=true,braces=true,variation=true;
+        public static readonly int[] Colors={0xE3BE8A,0xAB7749,0x865332,0x593728,0x9D9485,0x485055};
+        public static readonly string[] Names={"Сосна","Дуб","Тик","Орех","Ясень","Графит"};
+        public static Color Tint(int i){
+            int rgb=Colors[i];
+            return new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
+        }
+        public List<Vector2> Border(List<Vector2> p){
+            if(rim==0||p.Count<3)return p;
+            float area=0;
+            for(int i=1;i<p.Count-1;i++){
+                var a=p[i]-p[0];var b=p[i+1]-p[0];
+                area+=a.x*b.y-b.x*a.y;
+            }
+            var edge=new List<Vector2>();
+            for(int i=0;i<p.Count;i++){
+                var a=(p[i]-p[(i+p.Count-1)%p.Count]).normalized;
+                var b=(p[(i+1)%p.Count]-p[i]).normalized;
+                var bisector=(a+b).normalized;
+                var normal=new Vector2(bisector.y,-bisector.x)*Math.Sign(area);
+                edge.Add(p[i]+normal*(rim/Math.Max(.33f,Vector2.Dot(bisector,a))));
+            }
+            return edge;
+        }
+        public string Error(List<Vector2> p){
+            var error=Deck.Check(p);if(error!=null)return error;
+            var e=Border(p);
+            for(int i=0;i<p.Count;i++){
+                int j=(i+1)%p.Count;
+                if(Vector2.Dot(p[j]-p[i],e[j]-e[i])<=0)return "Уменьшите вынос борта";
+            }
+            return Deck.Check(e)==null?null:"Уменьшите вынос борта";
+        }
+    }
+}

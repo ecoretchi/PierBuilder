@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><Version>0.9.2</Version>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences><TargetFramework>netstandard2.1</TargetFramework>
+    <Managed>G:\Games\CS2\Cities Skylines II (2023)\Cities Skylines II\Cities2_Data\Managed</Managed>
+  </PropertyGroup>
+  <ItemGroup><Compile Remove="Tests/**/*.cs" />
+    <Reference Include="Colossal.Collections;Colossal.UI.Binding;Colossal.UI;Newtonsoft.Json;Unity.InputSystem;UnityEngine.IMGUIModule;UnityEngine.TextRenderingModule;Colossal.Mathematics;mscorlib;System;System.Core;netstandard;Game;Unity.Entities;Unity.Mathematics;Unity.Collections;Unity.RenderPipelines.HighDefinition.Runtime;UnityEngine.CoreModule;Colossal.Core;Colossal.Logging;Colossal.IO.AssetDatabase">
+      <HintPath>$(Managed)\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
