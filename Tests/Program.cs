@@ -368,6 +368,18 @@ Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<O
 if(Math.Abs(lowMid-.35f)>.001f||Math.Abs(highMid-.80f)>.001f||highBar<=lowBar+.3f)throw new Exception("Middle rail height");
 var oldMid=new Style{rail=true,railHeight=1.05f};oldMid.Ensure();
 if(Math.Abs(oldMid.railMid-1.05f*.48f)>.001f)throw new Exception("Old saves keep the middle rail");
+var followMid=new Style{rail=true,railHeight=1.05f};followMid.Ensure();
+followMid.SetRailHeight(.5f);
+if(Math.Abs(followMid.railMid-.5f*.48f)>.001f)throw new Exception("Middle rail follows the short top rail");
+followMid.SetRailHeight(1.6f);
+if(Math.Abs(followMid.railMid-1.6f*.48f)>.001f)throw new Exception("Middle rail follows the tall top rail");
+followMid.SetRailHeight(1.05f);
+if(Math.Abs(followMid.railMid-1.05f*.48f)>.001f)throw new Exception("Middle rail returns with the top rail");
+var stuckMid=new Style{rail=true,railHeight=1.05f,railMid=.32f};stuckMid.Ensure();
+if(Math.Abs(stuckMid.railMid-1.05f*.48f)>.001f)throw new Exception("Stuck middle rail returns under the top rail");
+var keptMid=new Style{rail=true,railHeight=1.05f,railMid=.80f};keptMid.Ensure();
+keptMid.SetRailHeight(1.6f);
+if(Math.Abs(keptMid.railMid-.80f/1.05f*1.6f)>.001f)throw new Exception("Custom middle rail keeps its share of the top rail");
 var diagonalChoice=new Style{railParts=true,railV=true,railCross=true,railBar=true,railBaluster=true};
 diagonalChoice.Ensure();
 if(diagonalChoice.railV||!diagonalChoice.railCross)throw new Exception("Legacy diagonal conflict");

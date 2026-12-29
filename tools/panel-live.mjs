@@ -166,7 +166,22 @@ window["cs2/api"]={
     else if(parts[0]==="textureSharp"&&Number.isFinite(num)&&state.textureEdit>=2){const card=state.textures[state.textureEdit];card.sharp=Math.max(1,Math.min(6,Math.round(num)));if(style.textureSlot===state.textureEdit)style.textureSharp=card.sharp;if(style.postTextureSlot===state.textureEdit)style.postTextureSharp=card.sharp;}
     else if(parts[0]==="tileSize"&&Number.isFinite(num)){const steps=[0,1,2,4,5,10,15,20,25,50,100,125,150,175,200,250,300];style.tileSize=steps.reduce((best,step)=>Math.abs(step-num)<Math.abs(best-num)?step:best,steps[0]);}
     else if(command==="liftStep"){const steps=[5,10,25,50,100,200];state.liftStep=steps[(steps.indexOf(state.liftStep)+1)%steps.length];}
-    else if(parts[0]==="railHeight"&&Number.isFinite(num)){style.railHeight=Math.max(.5,Math.min(1.6,num));style.railMid=Math.max(.18,Math.min(style.railHeight-.18,style.railMid||style.railHeight*.48));}
+    else if(parts[0]==="railHeight"&&Number.isFinite(num)){
+      const fit=()=>{
+        style.railHeight=Math.max(.5,Math.min(1.6,style.railHeight||1.05));
+        if(!(style.railMid>0))style.railMid=style.railHeight*.48;
+        else{
+          const shorter=style.railMid+.18,snapped=Math.round(shorter/.05)*.05;
+          if(style.railMid<style.railHeight*.48-.001&&shorter<style.railHeight-.001&&snapped>=.5-.001&&Math.abs(shorter-snapped)<.002)style.railMid=style.railHeight*.48;
+        }
+        style.railMid=Math.max(.18,Math.min(style.railHeight-.18,style.railMid));
+      };
+      fit();
+      const previous=style.railHeight,share=previous>0&&style.railMid>0?style.railMid/previous:.48;
+      style.railHeight=Math.max(.5,Math.min(1.6,num));
+      style.railMid=style.railHeight*share;
+      fit();
+    }
     else if(parts[0]==="railMid"&&Number.isFinite(num)){style.railMid=Math.max(.18,Math.min((style.railHeight||1.05)-.18,num));}
     else if(parts.length>1&&Number.isFinite(num)&&parts[0] in style){style[parts[0]]=num;if(parts[0] in state)state[parts[0]]=num;}
     else if(parts[0]==="seating"&&Number.isFinite(num))style.seating^=num;

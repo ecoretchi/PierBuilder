@@ -447,7 +447,7 @@ namespace PierBuilder
                     style.randomSeats=!style.randomSeats;
                     if(style.randomSeats)style.furnitureSeed=System.Environment.TickCount;
                     break;
-                case "railHeight":style.railHeight=Mathf.Clamp(v,.5f,1.6f);style.Ensure();break;
+                case "railHeight":style.SetRailHeight(v);break;
                 case "railMid":style.Ensure();style.railMid=Mathf.Clamp(v,.18f,style.railHeight-.18f);break;
                 case "railStep":style.Ensure();style.railStep=style.railBaluster?Mathf.Clamp(Mathf.Round(v/.05f)*.05f,.20f,.50f):Mathf.Clamp(v,.8f,3f);break;
                 case "railPostStep":style.railPostStep=Mathf.Clamp(v,.8f,3f);break;

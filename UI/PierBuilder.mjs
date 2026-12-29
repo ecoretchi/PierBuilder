@@ -146,8 +146,9 @@ const railMap=(style,color)=>{
  ctx.fillStyle=color;
  const postW=8,meters=6.6,px=span/meters;
  const posts=[];
- for(let x=0;x<meters-.05;x+=postStep)posts.push(left+x*px);
- posts.push(right);
+ for(let x=0;left+x*px-postW/2<right;x+=postStep)posts.push(left+x*px);
+ ctx.save();
+ ctx.beginPath();ctx.rect(0,0,right,h);ctx.clip();
  ctx.fillRect(left,top,span,7);
  const midY=ground-railH*(midH/height);
  if(look.bar)ctx.fillRect(left,midY,span,6);
@@ -169,13 +170,14 @@ const railMap=(style,color)=>{
   }
  }
  if(baluster){
-  for(let x=step;x<meters-.02;x+=step){
+  for(let x=step;left+x*px-1.6<right;x+=step){
    const pxAt=left+x*px;
    if(posts.some(p=>Math.abs(p-pxAt)<postW))continue;
    ctx.fillRect(pxAt-1.6,top+7,3.2,ground-top-11);
   }
  }
- for(const x of posts)ctx.fillRect(Math.max(left,Math.min(right,x))-postW/2,top-5,postW,ground-(top-5));
+ for(const x of posts)ctx.fillRect(x-postW/2,top-5,postW,ground-(top-5));
+ ctx.restore();
  const url=canvas.toDataURL("image/png");
  railMaps.set(key,url);
  return url;

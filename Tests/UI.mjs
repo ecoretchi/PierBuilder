@@ -773,3 +773,25 @@ assert.ok(!JSON.stringify(render()).includes("Парковые перила"),"c
  assert.ok(textureCard("Сосна"),"detailed view keeps the deck texture cards");
 }
 console.log("PASS compact and detailed panel views");
+
+{
+ const posts=[];
+ globalThis.document={createElement(){
+  const canvas={width:0,height:0,getContext(){
+   return {createLinearGradient(){return {addColorStop(){}}},createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4),width:w,height:h}},putImageData(){},
+    fillRect(x,y,w){if(Math.abs(w-8)<.01)posts.push(x+w/2)},
+    beginPath(){},rect(){},clip(){},save(){},restore(){},stroke(){},moveTo(){},lineTo(){},fillStyle:"",strokeStyle:"",lineWidth:0,lineCap:""};
+  },toDataURL(){return "data:image/png;base64,rail"}};
+  return canvas;
+ }};
+ state={ready:true,active:true,editing:true,style:{rail:true,railFence:"custom",railParts:true,railBar:true,railV:true,railHeight:1.05,railStep:2,railMid:.504}};
+ resetPanel();
+ const preview=JSON.stringify(slots.Game());
+ assert.ok(preview.includes("pb-railmap"),"custom rails still draw the side preview");
+ assert.ok(posts.length>=3,"the side preview draws the stepped posts");
+ assert.ok(posts.every(x=>Math.abs(x-224)>.5),"the side preview does not plant a post on the right edge");
+ const px=(224-16)/6.6;
+ assert.ok(posts.some(x=>Math.abs(x-(16+6*px))<.6),"the side preview keeps the real post step");
+ delete globalThis.document;
+}
+console.log("PASS rail preview clips the post that crosses the right edge");

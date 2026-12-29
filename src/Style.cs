@@ -69,7 +69,7 @@ namespace PierBuilder
             else if(!threeBoards)shade3=shade2;
             railColor=Math.Max(0,Math.Min(LastColor,railColor));
             railHeight=Math.Max(.5f,Math.Min(1.6f,railHeight<=0?1.05f:railHeight));
-            if(railMid<=0)railMid=railHeight*.48f;
+            FitRailMid();
             railMid=Math.Max(.18f,Math.Min(railHeight-.18f,railMid));
             if(railPostStep<.8f)railPostStep=2.2f;
             railPostStep=Math.Max(.8f,Math.Min(3f,railPostStep));
@@ -138,6 +138,21 @@ namespace PierBuilder
             postTextureScale=SnapTextureScale(postTextureScale);
             postTexturePhoto=Math.Max(0,Math.Min(2,postTexturePhoto));
             if(postTextureSlot< -1)postTextureSlot=-1;
+        }
+        void FitRailMid(){
+            if(railMid<=0){railMid=railHeight*.48f;return;}
+            float shorter=railMid+.18f;
+            float snapped=(float)Math.Round(shorter/.05f)*.05f;
+            if(railMid<railHeight*.48f-.001f&&shorter<railHeight-.001f&&snapped>=.5f-.001f&&Math.Abs(shorter-snapped)<.002f)
+                railMid=railHeight*.48f;
+        }
+        internal void SetRailHeight(float height){
+            Ensure();
+            float previous=railHeight;
+            float share=previous>.01f&&railMid>0?railMid/previous:.48f;
+            railHeight=Math.Max(.5f,Math.Min(1.6f,height));
+            railMid=railHeight*share;
+            Ensure();
         }
         internal static int ShiftPresetSlot(int slot,int photo){
             if(photo==1||photo==2)return -1;
