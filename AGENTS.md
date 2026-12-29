@@ -10,7 +10,7 @@
 - `dotnet run --project Tests`
 - `node Tests/UI.mjs`
 
-Рабочие исходники: C# в `src/`, панель в `UI/`, значки в `images/`, скрипты в `tools/`, снимки в `docs/`. Каталоги `bin/` и `obj/` — сборки, бэкапы и релизы. Их не править как источник истины. В игру по-прежнему кладутся `PierBuilder.dll`, `PierBuilder.mjs`, `PierBuilder.css` и `images/pierbuilder`.
+Рабочие исходники: C# в `src/`, панель в `UI/`, значки в `images/`, скрипты в `tools/`, снимки в `docs/`. Каталоги `bin/` и `obj/` — сборки, бэкапы и релизы. Их не править как источник истины. В игру по-прежнему кладутся `PierBuilder.dll`, `PierBuilder.mjs`, `PierBuilder.css` и `images/pierbuilder`, включая `woodFine.jpg` и `woodOak.jpg`.
 
 ## Карта кода
 
@@ -18,7 +18,7 @@
 - `src/Style.cs`, `src/Pier.cs`, `src/PierStore.cs` — стиль, контур, реестр пирсов.
 - `src/Drawing.cs`, `src/Snap.cs`, `src/SnapControls.cs`, `src/SiteSnap.cs` — рисование и привязки. Отдельная кнопка «Направляющие 45°» цепляет точку к диагоналям от соседних углов. Пока рисуется дорожка, синий полупрозрачный след показывает полосу будущего пирса вместе с отрезком до курсора.
 - `src/Editing.cs`, `src/Entrance.cs`, `src/Picking.cs`, `src/EdgePick.cs` — выбор, правка контура, входы.
-- `src/Deck.cs`, `src/TimberFrame.cs`, `src/Structure.cs`, `src/Furnish.cs` — доски, сваи, сетка, мебель и перила. Кнопка у «Настил» включает `style.boardTurn` и разворачивает доски на 90°.
+- `src/Deck.cs`, `src/TimberFrame.cs`, `src/Structure.cs`, `src/Furnish.cs` — доски, сваи, сетка, мебель и перила. Кнопка у «Настил» включает `style.boardTurn` и разворачивает доски на 90°. В конце списка «Настил» две строки: на первой все настройки генератора — поворот текстуры, волокно, сучки, шум, волна и масштаб; на второй готовые текстуры. Волокно, сучки, шум и волна показаны значками, число рядом — текущий шаг. Готовые текстуры — две кнопки с картинками Poly Haven CC0: `images/pierbuilder/woodFine.jpg` и `images/pierbuilder/woodOak.jpg`. Повторный клик по выбранной текстуре выключает её. Пока готовая текстура включена, волокно, сучки, шум и волна неактивны. Волокно идёт от 4 до 9: 4 — прежний рисунок, выше волокно мельче. Шум 3 оставляет прежний изгиб волн. Волна 3 оставляет прежнюю высоту синуса, меньше делает полосы бледнее, больше — контрастнее. Сучки меняют генератор `WoodTexture`, масштаб меняет размер рисунка на доске.
 - `src/NativeBenches.cs` — игровые скамейки `GardenBench01/03/04` как `StaticObjectPrefab`.
 - `src/NativeRails.cs`, `src/RailPath.cs` — сетевые перила `FencePrefab` вдоль края, выбор типа, предпросмотр до применения, сохранение и удаление вместе с пирсом. Клоны `PierBuilder_*` регистрирует `PierFenceCatalog` в `PrefabUpdate` до `PrefabInitializeSystem`.
 - `src/PathAccess.cs`, `src/WalkingOutline.cs` — Walking Area и сохранение `PierRecord`.

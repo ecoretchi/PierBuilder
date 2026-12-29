@@ -287,14 +287,25 @@ namespace PierBuilder
                 case "dropBoard":style.DropBoard();RememberStyle();break;
                 case "twoBoards":style.twoBoards=!style.twoBoards;if(!style.twoBoards){style.threeBoards=false;style.color2=style.color;style.color3=style.color;}RememberStyle();break;
                 case "variation":style.variation=!style.variation;break;
+                case "randomShades":
+                    style.randomShades=!style.randomShades;
+                    if(style.randomShades)style.shadeSeed=System.Environment.TickCount;
+                    break;
                 case "boardTurn":style.boardTurn=!style.boardTurn;break;
+                case "textureTurn":style.textureTurn=!style.textureTurn;break;
+                case "textureGrain":style.Ensure();style.textureGrain=Mathf.Clamp(Mathf.RoundToInt(v),4,9);break;
+                case "textureKnots":style.Ensure();style.textureKnots=Mathf.Clamp(Mathf.RoundToInt(v),0,5);break;
+                case "textureNoise":style.Ensure();style.textureNoise=Mathf.Clamp(Mathf.RoundToInt(v),1,6);break;
+                case "textureWave":style.Ensure();style.textureWave=Mathf.Clamp(Mathf.RoundToInt(v),1,6);break;
+                case "texturePhoto":style.Ensure();style.texturePhoto=Mathf.Clamp(Mathf.RoundToInt(v),0,2);break;
+                case "textureScale":style.Ensure();style.textureScale=Mathf.Clamp(v,.5f,3f);break;
                 case "edge":ChangeSnap(Game.Tools.Snap.ExistingGeometry);break;
                 case "road":ChangeSnap(Game.Tools.Snap.NetSide);break;
                 case "objectSide":ChangeSnap(Game.Tools.Snap.ObjectSide);break;
                 case "zone":ChangeSnap(Game.Tools.Snap.ZoneGrid);break;
                 case "right":ChangeSnap(Game.Tools.Snap.StraightDirection);break;
                 case "magnet":magnet=!magnet;break;
-                case "lengthStep":lengthStep=Mathf.Clamp(Mathf.RoundToInt(v),1,8);grid=true;break;
+                case "lengthStep":lengthStep=Mathf.Clamp(Mathf.RoundToInt(v),1,6);grid=true;break;
                 case "grid":grid=!grid;break;
                 case "guides":ChangeSnap(Game.Tools.Snap.GuideLines);break;
                 case "angle45":angle45=!angle45;break;

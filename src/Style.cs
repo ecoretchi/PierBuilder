@@ -70,6 +70,15 @@ namespace PierBuilder
             }
             if(!skipChanceSet){skipChance=25;skipChanceSet=true;}
             skipChance=Math.Max(0,Math.Min(100,skipChance));
+            if(!textureGen){textureGrain=4;textureKnots=5;textureScale=1f;textureNoise=3;textureWave=3;textureGen=true;}
+            textureGrain=Math.Max(4,Math.Min(9,textureGrain));
+            textureKnots=Math.Max(0,Math.Min(5,textureKnots));
+            textureScale=textureScale<=0?1f:Math.Max(.5f,Math.Min(3f,textureScale));
+            if(textureNoise<=0)textureNoise=3;
+            textureNoise=Math.Max(1,Math.Min(6,textureNoise));
+            if(textureWave<=0)textureWave=3;
+            textureWave=Math.Max(1,Math.Min(6,textureWave));
+            texturePhoto=Math.Max(0,Math.Min(2,texturePhoto));
         }
         internal float Center(float length)=>Center(length,entries!=null&&entries.Count>0?entries[0].t:entryT);
         internal float Center(float length,float t){
@@ -198,7 +207,33 @@ namespace PierBuilder
         public string railFence=RailPath.DefaultFence;
         public int railColor=1;
         public bool railColorSet;
-        public bool posts=true,braces=true,variation=true,boardTurn;
+        public bool posts=true,braces=true,variation=true,boardTurn,textureTurn,randomShades;
+        public bool textureGen;
+        public int textureGrain=4,textureKnots=5,textureNoise=3,textureWave=3,texturePhoto;
+        public float textureScale=1f;
+        public int shadeSeed;
+        internal int BoardSlot(int row){
+            int boards=Boards();
+            bool mixed=MixedBoards();
+            bool pair=mixed&&boards==2;
+            bool trio=mixed&&boards==3;
+            if(variation&&randomShades){
+                int roll=ShadeRoll(row,shadeSeed);
+                if(trio)return (row%3)*2+roll%2;
+                if(!pair)return roll%4;
+                return (row%2==0?0:2)+roll%2;
+            }
+            if(trio)return (row%3)*2+(variation?(row/3)%2:0);
+            if(!pair)return (row*13+row/3)%4;
+            return (row%2==0?0:2)+(variation?(row/2)%2:0);
+        }
+        static int ShadeRoll(int row,int seed){
+            unchecked{
+                uint x=(uint)(row*747796405+seed*2891336453+1);
+                x^=x>>16;x*=2246822519u;x^=x>>13;x*=3266489917u;x^=x>>16;
+                return (int)(x&0x7fffffff);
+            }
+        }
         public static readonly int[] Colors={0xE3BE8A,0xAB7749,0x865332,0x593728,0x9D9485,0x485055,0xC56A3C,0xF0E0C4};
         public static readonly string[] Names={"Сосна","Дуб","Тик","Орех","Ясень","Графит","Кедр","Берёза"};
         internal static int LastColor=>Colors.Length-1;

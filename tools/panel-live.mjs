@@ -16,7 +16,7 @@ const state={
   ],
   style:{
     posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
-    color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,boardTurn:false,rail:true,railFence:"custom",
+    color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureNoise:3,textureWave:3,texturePhoto:0,textureScale:1,rail:true,railFence:"FenceCityParkHigh01",
     railHeight:1.05,railStep:2.2,openEntry:true,entryWidth:4,seating:1,randomSeats:true,seatSpacing:5,
     skipChance:25,park:false
   }
@@ -53,7 +53,9 @@ window["cs2/api"]={
     else if(command==="dropBoard"){if(style.threeBoards){style.threeBoards=false;style.color3=style.color2;}else if(style.twoBoards){style.twoBoards=false;style.color2=style.color;style.color3=style.color;}}
     else if(command==="twoBoards"){style.twoBoards=!style.twoBoards;if(!style.twoBoards){style.threeBoards=false;style.color2=style.color;style.color3=style.color;}}
     else if(command==="variation")style.variation=!style.variation;
+    else if(command==="randomShades")style.randomShades=!style.randomShades;
     else if(command==="boardTurn")style.boardTurn=!style.boardTurn;
+    else if(command==="textureTurn")style.textureTurn=!style.textureTurn;
     else if(command==="rail")style.rail=!style.rail;
     else if(command==="posts")style.posts=!style.posts;
     else if(command==="braces")style.braces=!style.braces;
@@ -62,13 +64,19 @@ window["cs2/api"]={
     else if(command==="path")state.pathMode=!state.pathMode;
     else if(command==="nodes")state.editNodes=!state.editNodes;
     else if(command==="grid")state.grid=!state.grid;
+    else if(parts[0]==="lengthStep"&&Number.isFinite(num)){state.lengthStep=Math.max(1,Math.min(6,Math.round(num)));state.grid=true;}
+    else if(parts[0]==="textureGrain"&&Number.isFinite(num))style.textureGrain=Math.max(4,Math.min(9,Math.round(num)));
+    else if(parts[0]==="textureNoise"&&Number.isFinite(num))style.textureNoise=Math.max(1,Math.min(6,Math.round(num)));
+    else if(parts[0]==="textureWave"&&Number.isFinite(num))style.textureWave=Math.max(1,Math.min(6,Math.round(num)));
+    else if(parts[0]==="texturePhoto"&&Number.isFinite(num))style.texturePhoto=Math.max(0,Math.min(2,Math.round(num)));
+    else if(command==="liftStep"){const steps=[5,10,25,50,100,200];state.liftStep=steps[(steps.indexOf(state.liftStep)+1)%steps.length];}
     else if(parts.length>1&&Number.isFinite(num)&&parts[0] in style)style[parts[0]]=num;
     else if(parts[0]==="seating"&&Number.isFinite(num))style.seating^=num;
     for(const listener of listeners)listener();
   }
 };
 window["cs2/ui"]={FloatingButton:"button"};
-const mod=await import("/UI/PierBuilder.mjs");
+const mod=await import("/UI/PierBuilder.mjs?v=live");
 const slots={};
 mod.default({append:(name,component)=>{slots[name]=component;}});
 const root=ReactDOM.createRoot(document.getElementById("root"));

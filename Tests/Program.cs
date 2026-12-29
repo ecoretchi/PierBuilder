@@ -140,6 +140,22 @@ var darkEnds=new Style{color=1,tone=-40,shade=0,shadePercent=true};darkEnds.Ensu
 if(!(darkEnds.BoardWood(0).r<plainBoard.r))throw new Exception("Board tone darkens");
 splitShade.tone=10;
 if(splitShade.shade!=100||splitShade.shade2!=200)throw new Exception("Shared tone stays separate");
+var orderedShades=new Style{variation=true};orderedShades.Ensure();
+if(orderedShades.BoardSlot(0)!=0||orderedShades.BoardSlot(1)!=13%4||orderedShades.BoardSlot(3)!=(3*13+1)%4)throw new Exception("Ordered board shades");
+var randomShades=new Style{variation=true,randomShades=true,shadeSeed=17};randomShades.Ensure();
+bool shuffled=false;var seen=new bool[4];
+for(int row=0;row<24;row++){
+    int shadeSlot=randomShades.BoardSlot(row);
+    if(shadeSlot<0||shadeSlot>3||shadeSlot!=randomShades.BoardSlot(row))throw new Exception("Random board shade");
+    seen[shadeSlot]=true;
+    if(shadeSlot!=orderedShades.BoardSlot(row))shuffled=true;
+}
+if(!shuffled||Array.IndexOf(seen,false)>=0)throw new Exception("Random shade order");
+var pairShades=new Style{color=1,color2=4,twoBoards=true,variation=true,randomShades=true,shadeSeed=9};pairShades.Ensure();
+for(int row=0;row<12;row++){
+    int shadeSlot=pairShades.BoardSlot(row);
+    if((row%2==0&&shadeSlot>1)||(row%2==1&&shadeSlot<2))throw new Exception("Random shade keeps board color");
+}
 var railTint=new Style{railColor=99};railTint.Ensure();
 if(railTint.railColorSet||railTint.railColor!=Style.LastColor)throw new Exception("Default rail color");
 for(int i=0;i<Style.Colors.Length;i++){

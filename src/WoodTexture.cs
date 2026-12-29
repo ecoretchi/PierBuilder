@@ -5,10 +5,28 @@ namespace PierBuilder
 {
     internal static class WoodTexture
     {
-        static Texture2D albedo,normal;
-        internal static void Apply(Material mat){
+        static readonly System.Collections.Generic.Dictionary<int,Texture2D> albedos=new System.Collections.Generic.Dictionary<int,Texture2D>();
+        static readonly System.Collections.Generic.Dictionary<int,Texture2D> normals=new System.Collections.Generic.Dictionary<int,Texture2D>();
+        static readonly string[] Photos={"","woodFine.jpg","woodOak.jpg"};
+        static readonly float[] GrainHz={22f,30f,38f,46f,58f,74f,88f,102f,118f};
+        static readonly float[] NoiseAmp={.2f,.55f,1f,1.7f,2.5f,3.4f};
+        static readonly float[] WaveAmp={.35f,.65f,1f,1.4f,1.85f,2.3f};
+        internal static void Apply(Material mat)=>Apply(mat,4,5,3,3);
+        internal static void Apply(Material mat,int grain,int knots)=>Apply(mat,grain,knots,3,3);
+        internal static void Apply(Material mat,int grain,int knots,int noise)=>Apply(mat,grain,knots,noise,3);
+        internal static void Apply(Material mat,int grain,int knots,int noise,int wave)=>Apply(mat,grain,knots,noise,wave,0);
+        internal static void Apply(Material mat,int grain,int knots,int noise,int wave,int photo){
             if(mat==null)return;
-            Ensure();
+            grain=Mathf.Clamp(grain,4,9);knots=Mathf.Clamp(knots,0,5);noise=Mathf.Clamp(noise,1,6);wave=Mathf.Clamp(wave,1,6);photo=Mathf.Clamp(photo,0,Photos.Length-1);
+            Texture2D albedo=null,normal=null;
+            if(photo>0)LoadPhoto(photo,out albedo,out normal);
+            if(albedo==null||normal==null){
+                int key=grain*1000+knots*100+noise*10+wave;
+                if(!albedos.TryGetValue(key,out albedo)||!normals.TryGetValue(key,out normal)){
+                    Build(grain,knots,noise,wave,out albedo,out normal);
+                    albedos[key]=albedo;normals[key]=normal;
+                }
+            }
             if(mat.HasProperty("_BaseColorMap"))mat.SetTexture("_BaseColorMap",albedo);
             if(mat.HasProperty("_MainTex"))mat.SetTexture("_MainTex",albedo);
             if(mat.HasProperty("_NormalMap")){
@@ -21,21 +39,21 @@ namespace PierBuilder
             if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",.18f);
             if(mat.shader!=null&&mat.shader.name.StartsWith("HDRP/"))HDMaterial.ValidateMaterial(mat);
         }
-        static void Ensure(){
-            if(albedo!=null&&normal!=null)return;
+        static void Build(int grainStep,int knots,int noiseStep,int waveStep,out Texture2D albedo,out Texture2D normal){
             const int size=512;
+            float grainHz=GrainHz[grainStep-1],fineHz=grainHz*(118f/46f),fiberHz=grainHz*(28f/46f),chaos=NoiseAmp[noiseStep-1],wave=WaveAmp[waveStep-1];
             var height=new float[size*size];
             albedo=new Texture2D(size,size,TextureFormat.RGBA32,true){name="PierBuilderWood",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=4,hideFlags=HideFlags.HideAndDontSave};
             normal=new Texture2D(size,size,TextureFormat.RGBA32,true){name="PierBuilderWoodNormal",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,hideFlags=HideFlags.HideAndDontSave};
             var pixels=new Color[size*size];
             for(int y=0;y<size;y++)for(int x=0;x<size;x++){
                 float u=x/(float)size,v=y/(float)size;
-                float warp=Noise(u*3.1f,v*1.7f)*.045f+Noise(u*9.4f,v*4.2f)*.012f;
-                float grain=.5f+.5f*Mathf.Sin((v+warp)*Mathf.PI*46f);
-                float fine=.5f+.5f*Mathf.Sin((v+warp*1.8f)*Mathf.PI*118f+Noise(u*18f,v*18f)*2.4f);
-                float fiber=Noise(u*2.2f,v*28f);
-                float knot=Knot(u,v);
-                float tone=.78f+.16f*grain+.05f*fine+.04f*fiber-.22f*knot;
+                float warp=(Noise(u*3.1f,v*1.7f)*.045f+Noise(u*9.4f,v*4.2f)*.012f)*chaos;
+                float grain=.5f+.5f*wave*Mathf.Sin((v+warp)*Mathf.PI*grainHz);
+                float fine=.5f+.5f*Mathf.Sin((v+warp*1.8f)*Mathf.PI*fineHz+Noise(u*18f,v*18f)*2.4f*chaos);
+                float fiber=Noise(u*2.2f,v*fiberHz);
+                float knot=Knot(u,v,knots);
+                float tone=Mathf.Clamp01(.78f+.16f*grain+.05f*fine+.04f*fiber-.22f*knot);
                 height[y*size+x]=grain*.55f+fine*.2f+fiber*.15f-knot*.7f;
                 pixels[y*size+x]=new Color(tone,tone*.97f,tone*.92f,1);
             }
@@ -49,9 +67,41 @@ namespace PierBuilder
             }
             normal.SetPixels(bumps);normal.Apply(true,true);
         }
-        static float Knot(float u,float v){
+        static void LoadPhoto(int photo,out Texture2D albedo,out Texture2D normal){
+            albedo=null;normal=null;
+            int key=-photo;
+            if(albedos.TryGetValue(key,out albedo)&&normals.TryGetValue(key,out normal))return;
+            string path=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(WoodTexture).Assembly.Location)??"","images","pierbuilder",Photos[photo]);
+            if(!System.IO.File.Exists(path))return;
+            var loaded=new Texture2D(2,2,TextureFormat.RGBA32,false){hideFlags=HideFlags.HideAndDontSave};
+            if(!loaded.LoadImage(System.IO.File.ReadAllBytes(path))){UnityEngine.Object.Destroy(loaded);return;}
+            int width=loaded.height,height=loaded.width;
+            var source=loaded.GetPixels();
+            var pixels=new Color[width*height];
+            var relief=new float[width*height];
+            for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+                var sample=source[x*loaded.width+(loaded.width-1-y)];
+                float tone=sample.grayscale;
+                pixels[y*width+x]=new Color(tone,tone*.97f,tone*.92f,1);
+                relief[y*width+x]=tone;
+            }
+            UnityEngine.Object.Destroy(loaded);
+            albedo=new Texture2D(width,height,TextureFormat.RGBA32,true){name="PierBuilderPhoto",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=4,hideFlags=HideFlags.HideAndDontSave};
+            normal=new Texture2D(width,height,TextureFormat.RGBA32,true){name="PierBuilderPhotoNormal",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,hideFlags=HideFlags.HideAndDontSave};
+            albedo.SetPixels(pixels);albedo.Apply(true,true);
+            var bumps=new Color[width*height];
+            for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+                float dx=relief[y*width+(x+1)%width]-relief[y*width+(x+width-1)%width];
+                float dy=relief[((y+1)%height)*width+x]-relief[((y+height-1)%height)*width+x];
+                var n=new Vector3(-dx*3.2f,-dy*3.2f,1f).normalized;
+                bumps[y*width+x]=new Color(n.x*.5f+.5f,n.y*.5f+.5f,n.z*.5f+.5f,1);
+            }
+            normal.SetPixels(bumps);normal.Apply(true,true);
+            albedos[key]=albedo;normals[key]=normal;
+        }
+        static float Knot(float u,float v,int knots){
             float best=0;
-            for(int i=0;i<5;i++){
+            for(int i=0;i<knots;i++){
                 float cx=Hash(i,3),cy=Hash(i,9);
                 float dx=Mathf.Abs(u-cx);dx=Mathf.Min(dx,1-dx);
                 float dy=Mathf.Abs(v-cy);dy=Mathf.Min(dy,1-dy);
