@@ -296,6 +296,8 @@ if(LayoutTypes().Length!=0)throw new Exception("Full skip");
 mix.skipChance=25;
 var snapSkip=new Style{skipChance=37,skipChanceSet=true};snapSkip.Ensure();
 if(snapSkip.skipChance!=35)throw new Exception("Skip chance snaps to 5 percent");
+var keepSkip=new Style{skipChance=99,skipChanceSet=true};keepSkip.Ensure();
+if(keepSkip.skipChance!=99)throw new Exception("Skip chance keeps 99");
 Console.WriteLine("PASS spawn gaps, enabled types, repeatability and quote for 96 layouts");
 
 foreach(int mask in new[]{1,4,8,13,15,2}){

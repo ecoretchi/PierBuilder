@@ -510,7 +510,7 @@ function Panel(){
    railPostStep:[.8,1.2,1.6,2,2.2,2.4,3],
    entryWidth:[1,2,3,4,6,8,12],
    seatSpacing:[2.5,4,5,7,10,15],
-   skipChance:[0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100],
+   skipChance:[5,15,25,50,75,99],
    walkWidth:[1,2,3,5,7,10],
    pathWidth:[1,2,2.4,3,4,6,8],
    tileSize:tileSteps
@@ -547,7 +547,11 @@ function Panel(){
  const liftTitle="Шаг подъёма "+meters(liftStep)+" · нажмите для смены";
  const lengthStep=Math.max(1,Math.min(6,t.lengthStep||1));
  const lengthTitle="Шаг длины "+lengthStep+" м · нажмите для смены";
- const stepBars=(step,levels)=>levels.map((v,i)=>h("div",{key:v,style:{width:"3rem",height:(4+i*3)+"rem",marginRight:"1rem",backgroundColor:v<=step?"#4dc9fa":"#516371"}}));
+ const stepBars=(step,levels)=>{
+  const top=4+Math.max(0,levels.length-1)*3;
+  const scale=top>22?22/top:1;
+  return levels.map((v,i)=>h("div",{key:v,style:{width:"3rem",height:((4+i*3)*scale)+"rem",marginRight:"1rem",backgroundColor:v<=step?"#4dc9fa":"#516371"}}));
+ };
  const heading=div("pb-toolbar",div("pb-toolleft",
       div("pb-strip",icon("pier",18),label,
       div("pb-count","Узлов: "+t.count),

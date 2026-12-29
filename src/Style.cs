@@ -89,7 +89,7 @@ namespace PierBuilder
                 parkScale=true;
             }
             if(!skipChanceSet){skipChance=25;skipChanceSet=true;}
-            skipChance=Math.Max(0,Math.Min(100,(int)Math.Round(skipChance/5.0)*5));
+            skipChance=FitSkipChance(skipChance);
             if(!textureGen){textureGrain=4;textureKnots=5;textureKnotSize=3;textureScale=1f;textureNoise=3;textureWave=3;textureSharp=3;textureSharpSet=true;textureGen=true;}
             textureGrain=Math.Max(1,Math.Min(4,textureGrain));
             textureKnots=Math.Max(0,Math.Min(5,textureKnots));
@@ -378,6 +378,10 @@ namespace PierBuilder
         internal void FitRim(List<Vector2> p){
             if(p==null||Deck.Check(p)!=null)return;
             while(rim>0f&&Error(p)!=null)rim=Mathf.Max(0f,rim-.05f);
+        }
+        internal static int FitSkipChance(int value){
+            if(value==99)return 99;
+            return Math.Max(0,Math.Min(100,(int)Math.Round(value/5.0)*5));
         }
     }
 }
