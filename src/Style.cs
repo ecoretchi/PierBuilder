@@ -70,15 +70,36 @@ namespace PierBuilder
             }
             if(!skipChanceSet){skipChance=25;skipChanceSet=true;}
             skipChance=Math.Max(0,Math.Min(100,skipChance));
-            if(!textureGen){textureGrain=4;textureKnots=5;textureScale=1f;textureNoise=3;textureWave=3;textureGen=true;}
-            textureGrain=Math.Max(4,Math.Min(9,textureGrain));
+            if(!textureGen){textureGrain=4;textureKnots=5;textureScale=1f;textureNoise=3;textureWave=3;textureSharp=3;textureSharpSet=true;textureGen=true;}
+            textureGrain=Math.Max(1,Math.Min(4,textureGrain));
             textureKnots=Math.Max(0,Math.Min(5,textureKnots));
-            textureScale=textureScale<=0?1f:Math.Max(.5f,Math.Min(3f,textureScale));
+            textureScale=SnapTextureScale(textureScale);
             if(textureNoise<=0)textureNoise=3;
             textureNoise=Math.Max(1,Math.Min(6,textureNoise));
             if(textureWave<=0)textureWave=3;
             textureWave=Math.Max(1,Math.Min(6,textureWave));
+            if(!textureSharpSet){
+                textureSharp=textureWave>=4?textureWave:3;
+                if(textureWave>=4)textureWave=3;
+                textureSharpSet=true;
+            }
+            if(textureSharp<=0)textureSharp=3;
+            textureSharp=Math.Max(1,Math.Min(6,textureSharp));
             texturePhoto=Math.Max(0,Math.Min(2,texturePhoto));
+        }
+        internal static int SnapTileSize(float value){
+            int[] steps={10,16,26,42,50,68,100};
+            int next=Mathf.Clamp(Mathf.RoundToInt(value),10,100);
+            int best=steps[0];
+            foreach(int step in steps)if(Math.Abs(step-next)<Math.Abs(best-next))best=step;
+            return best;
+        }
+        static float SnapTextureScale(float value){
+            float[] steps={.1f,.2f,.25f,.5f,.75f,1f};
+            if(value<=0)return 1f;
+            float best=steps[0];
+            for(int i=1;i<steps.Length;i++)if(Math.Abs(steps[i]-value)<Math.Abs(best-value))best=steps[i];
+            return best;
         }
         internal float Center(float length)=>Center(length,entries!=null&&entries.Count>0?entries[0].t:entryT);
         internal float Center(float length,float t){
@@ -208,8 +229,8 @@ namespace PierBuilder
         public int railColor=1;
         public bool railColorSet;
         public bool posts=true,braces=true,variation=true,boardTurn,textureTurn,randomShades;
-        public bool textureGen;
-        public int textureGrain=4,textureKnots=5,textureNoise=3,textureWave=3,texturePhoto;
+        public bool textureGen,textureSharpSet;
+        public int textureGrain=4,textureKnots=5,textureNoise=3,textureWave=3,textureSharp=3,texturePhoto;
         public float textureScale=1f;
         public int shadeSeed;
         internal int BoardSlot(int row){

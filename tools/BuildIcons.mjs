@@ -57,11 +57,20 @@ Object.assign(paths,{
  textureKnots:"M8 8a3.2 4.2 0 1 0 .01 0M16.5 15a2.6 3.4 0 1 0 .01 0M6.2 8h3.6M14.4 15h4.2",
  textureNoise:"M5 6l1.4 1.4M11 5l1.4 1.4M17 7l1.4 1.4M7 12l1.4 1.4M14 11l1.4 1.4M19 13l1.4 1.4M6 17l1.4 1.4M12 16l1.4 1.4M18 18l1.4 1.4",
  textureWave:"M3 12c2.2-6 4.2-6 6.4 0s4.2 6 6.4 0 4.2-6 6.2 0",
+ textureSharp:"M3 16c2.2-7 4.4-7 6.6 0M14 18V8h3v10h3V6",
+ textureScale:"M4 18V6h6v12H4zM14 18V10h6v8h-6zM4 21h16",
  walkway:"M4 8h16M4 16h16",
  up:"M3 20h18M12 16V3M6 9l6-6 6 6",down:"M3 20h18M12 3v13m-6-6 6 6 6-6",
  back:"M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2",
  area:"M3 3h18v18H3zM3 10l7-7M3 17 17 3M8 21 21 8m-7 13 7-7",
- info:"M12 2a10 10 0 1 0 .01 0M12 11v6m0-10v1"
+ info:"M12 2a10 10 0 1 0 .01 0M12 11v6m0-10v1",
+ viewDetail:"M3 6h18M3 12h18M3 18h18M8 4v4M15 10v4M11 16v4",
+ viewCompact:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+ attraction:"M12 3l2.4 5.4L20 9.2l-4.2 3.8L17 19l-5-2.8L7 19l1.2-6L4 9.2l5.6-.8z",
+ leisure:"M4 16h16M7 16v-5h10v5M9 11V8h6v3M8 16v4m8-4v4",
+ wellbeing:"M12 20s-7-4.4-7-9.2A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.8C19 15.6 12 20 12 20z",
+ coverage:"M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 12m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0M12 3v2m0 14v2M3 12h2m14 0h2",
+ capacity:"M8 8a2.2 2.2 0 1 0 .01 0M16 8a2.2 2.2 0 1 0 .01 0M4 19c.4-3 2.2-5 4-5s3.6 2 4 5M12 19c.4-3 2.2-5 4-5s3.6 2 4 5"
 });
 const dir=join(root,"images/pierbuilder")+"/";
 mkdirSync(dir,{recursive:true});

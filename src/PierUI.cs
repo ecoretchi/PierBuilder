@@ -30,7 +30,7 @@ namespace PierBuilder
     public partial class PierTool
     {
         [System.Serializable] class UiState {
-            public bool placing,confirming,fromBulldozer,drawing,ready=true,active,editing,editNodes,right,grid,magnet,guides,angle45;
+            public bool placing,confirming,confirmReset,fromBulldozer,drawing,ready=true,active,editing,editNodes,right,grid,magnet,guides,angle45;
             public bool edge,road,objectSide,zone;
             public int liftCm,liftStep,lengthStep,selected,count,price,due,upkeep,attraction,leisure,appealMax,coverage,capacity;
             public int attractionSuggested,leisureSuggested,coverageSuggested,capacitySuggested;
@@ -115,7 +115,7 @@ namespace PierBuilder
                 service=ServiceStatus(),price=quote.price,due=UnityEngine.Mathf.Max(0,quote.price-Paid()),upkeep=quote.upkeep,leisure=quote.leisure,attraction=quote.attraction,appealMax=quote.attractionMax,wellbeing=quote.wellbeing,coverage=quote.coverage,capacity=quote.capacity,unlimited=FreePlay(),
                 attractionSuggested=quote.attractionSuggested,leisureSuggested=quote.leisureSuggested,wellbeingSuggested=quote.wellbeingSuggested,coverageSuggested=quote.coverageSuggested,capacitySuggested=quote.capacitySuggested,
                 attractionMin=quote.attractionMin,attractionMax=quote.attractionMax,leisureMin=quote.leisureMin,leisureMax=quote.leisureMax,wellbeingMin=quote.wellbeingMin,wellbeingMax=quote.wellbeingMax,coverageMin=quote.coverageMin,coverageMax=quote.coverageMax,capacityMin=quote.capacityMin,capacityMax=quote.capacityMax,
-                liftCm=liftCm,liftStep=LiftSteps[liftIndex],lengthStep=lengthStep,placing=placing,confirming=confirming,fromBulldozer=bulldozer!=null,drawing=DrawingEnabled,active=Active,editing=Editing,editNodes=EditNodes,right=right,grid=grid,magnet=magnet,guides=guides,angle45=angle45,
+                liftCm=liftCm,liftStep=LiftSteps[liftIndex],lengthStep=lengthStep,placing=placing,confirming=confirming,confirmReset=confirmReset,fromBulldozer=bulldozer!=null,drawing=DrawingEnabled,active=Active,editing=Editing,editNodes=EditNodes,right=right,grid=grid,magnet=magnet,guides=guides,angle45=angle45,
                 edge=EnabledSnap(Game.Tools.Snap.ExistingGeometry),road=EnabledSnap(Game.Tools.Snap.NetSide),
                 objectSide=EnabledSnap(Game.Tools.Snap.ObjectSide),zone=EnabledSnap(Game.Tools.Snap.ZoneGrid),
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
@@ -242,7 +242,7 @@ namespace PierBuilder
                 case "liftStep":liftIndex=(liftIndex+1)%LiftSteps.Length;break;
                 case "up":Raise(1);break;
                 case "down":Raise(-1);break;
-                case "reset":style.Ensure();style=new Style{park=style.park,walkWidth=style.walkWidth,tileSize=style.tileSize,entryEdge=style.entryEdge,entryT=style.entryT,openEntry=style.openEntry,entries=style.Copy().entries};break;
+                case "reset":AskReset();break;
                 case "attraction":
                 case "leisure":
                 case "coverage":
@@ -255,7 +255,7 @@ namespace PierBuilder
                 case "rail":style.rail=!style.rail;break;
                 case "openEntry":style.openEntry=!style.openEntry;break;
                 case "walkWidth":style.walkWidth=Mathf.Clamp(Mathf.Round(v*2f)/2f,1,10);SyncPark(style);PreviewZones();return;
-                case "tileSize":style.tileSize=Mathf.Clamp(Mathf.Round(v),10,100);SyncPark(style);PreviewZones();return;
+                case "tileSize":style.tileSize=Style.SnapTileSize(v);SyncPark(style);PreviewZones();return;
                 case "entryWidth":style.entryWidth=Mathf.Clamp(v,1,12);break;
                 case "seating":if(v==1||v==2||v==4||v==8)style.seating^=(int)v;break;
                 case "randomSeats":
@@ -293,12 +293,13 @@ namespace PierBuilder
                     break;
                 case "boardTurn":style.boardTurn=!style.boardTurn;break;
                 case "textureTurn":style.textureTurn=!style.textureTurn;break;
-                case "textureGrain":style.Ensure();style.textureGrain=Mathf.Clamp(Mathf.RoundToInt(v),4,9);break;
+                case "textureGrain":style.Ensure();style.textureGrain=Mathf.Clamp(Mathf.RoundToInt(v),1,4);break;
                 case "textureKnots":style.Ensure();style.textureKnots=Mathf.Clamp(Mathf.RoundToInt(v),0,5);break;
                 case "textureNoise":style.Ensure();style.textureNoise=Mathf.Clamp(Mathf.RoundToInt(v),1,6);break;
                 case "textureWave":style.Ensure();style.textureWave=Mathf.Clamp(Mathf.RoundToInt(v),1,6);break;
+                case "textureSharp":style.Ensure();style.textureSharp=Mathf.Clamp(Mathf.RoundToInt(v),1,6);break;
                 case "texturePhoto":style.Ensure();style.texturePhoto=Mathf.Clamp(Mathf.RoundToInt(v),0,2);break;
-                case "textureScale":style.Ensure();style.textureScale=Mathf.Clamp(v,.5f,3f);break;
+                case "textureScale":style.textureScale=v;style.Ensure();break;
                 case "edge":ChangeSnap(Game.Tools.Snap.ExistingGeometry);break;
                 case "road":ChangeSnap(Game.Tools.Snap.NetSide);break;
                 case "objectSide":ChangeSnap(Game.Tools.Snap.ObjectSide);break;

@@ -109,7 +109,7 @@ namespace PierBuilder
         }
         void ResetDraft(){
             zonePreview=null;
-            removingContour=-1;confirming=false;removeNow=false;bulldozer=null;placing=false;candidate=-1;
+            removingContour=-1;confirming=false;confirmReset=false;removeNow=false;bulldozer=null;placing=false;candidate=-1;
             if(preview!=null){preview.Dispose();preview=null;}
             if(pathTrail!=null){pathTrail.Dispose();pathTrail=null;}
             ClearPreviewRails();

@@ -435,6 +435,8 @@ Console.WriteLine("PASS deck ray hits the pier plane");
     if(InZone(cells.parks,25,25)||InZone(cells.walks,25,25))throw new Exception("Outside pier");
     Console.WriteLine("PASS 50m tiles, adjustable gaps, perimeter, park cells, joined and concave decks");
 }
+if(Style.SnapTileSize(0)!=10||Style.SnapTileSize(30)!=26||Style.SnapTileSize(50)!=50||Style.SnapTileSize(90)!=100||Style.SnapTileSize(100)!=100)throw new Exception("Park zone steps");
+Console.WriteLine("PASS park zone snaps to growing steps");
 foreach(float pathWide in new[]{1f,2.4f,3.9f,8f}){
     var pathAxisCheck=new List<Vector2>{new(0,0),new(12,0),new(12,8)};
     var pathRing=WalkPath.Outline(pathAxisCheck,pathWide);

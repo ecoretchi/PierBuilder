@@ -11,12 +11,20 @@ namespace PierBuilder
     }
     public partial class PierTool
     {
-        bool confirming,removeNow;
+        bool confirming,removeNow,confirmReset;
         internal int removingContour=-1;
         void AskContourRemoval(int index){
             if(index<0||index>=shapes.Count||selected!=null)return;
             AskRemoval();
             removingContour=index;
+        }
+        void AskReset(){
+            confirmReset=true;removingContour=-1;confirming=true;removeNow=false;requestFinish=false;drag=-1;shown=false;
+            Controller.hover=false;
+        }
+        void ApplyStyleReset(){
+            style.Ensure();
+            style=new Style{park=style.park,walkWidth=style.walkWidth,tileSize=style.tileSize,entryEdge=style.entryEdge,entryT=style.entryT,openEntry=style.openEntry,entries=style.Copy().entries};
         }
         BulldozeToolSystem bulldozer;
         internal bool Removing=>confirming||m_ToolSystem.activeTool is BulldozeToolSystem;
@@ -34,14 +42,19 @@ namespace PierBuilder
         }
         void AskRemoval(){
             if(selected==null&&!Editing&&!HasDraft)return;
-            removingContour=-1;confirming=true;removeNow=false;requestFinish=false;drag=-1;shown=false;
+            confirmReset=false;removingContour=-1;confirming=true;removeNow=false;requestFinish=false;drag=-1;shown=false;
             Controller.hover=false;
         }
         void ResolveRemoval(bool remove){
             var previous=bulldozer;
-            confirming=false;removeNow=false;bulldozer=null;Controller.hover=false;
+            bool reset=confirmReset;
+            confirming=false;removeNow=false;confirmReset=false;bulldozer=null;Controller.hover=false;
             int index=removingContour;
             removingContour=-1;
+            if(reset){
+                if(remove)ApplyStyleReset();
+                return;
+            }
             if(index>=0){
                 if(remove)DropContour(index);
                 return;
