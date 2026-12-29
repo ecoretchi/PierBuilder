@@ -9,7 +9,7 @@ namespace PierBuilder
         internal static void Layout(List<Vector2> border,Style s,
             Action<Vector2,Vector2,float,float,float,float> box, Action<bool> placed=null, Func<int,Vector2,Vector2,bool> native=null,
             Action<Vector2,Vector2,float,float,float,float> railBox=null,List<Vector2>[] shared=null,
-            Action<Vector2,Vector2,float,float> railDiag=null)
+            Action<Vector2,Vector2,float,float> railDiag=null,List<List<Vector2>> keep=null,List<Vector2>[] railCuts=null)
         {
             s.Ensure(border.Count);
             if(!s.rail && s.seating==0)return;
@@ -65,7 +65,7 @@ namespace PierBuilder
                 var cuts=shared!=null&&i<shared.Length?shared[i]:null;
                 bool entrance=gaps.Count>0;
                 bool passage=cuts!=null&&cuts.Count>0;
-                foreach(var span in RailPath.Intervals(s,i,length,cuts))
+                foreach(var span in RailPath.Intervals(s,i,length,railCuts!=null&&i<railCuts.Length?railCuts[i]:cuts))
                     Rail(Math.Max(span.x,.08f),Math.Min(span.y,length-.08f));
                 if(models.Count==0 || entrance || passage)continue;
 
@@ -85,6 +85,10 @@ namespace PierBuilder
                     foreach(int side in new[]{-1,0,1})
                         foreach(float d in new[]{-.35f,.35f,1.35f})
                             if(!Picking.Contains(border,center+u*(side*width*.5f)+v*d))fits=false;
+                    if(fits&&keep!=null&&keep.Count>0){
+                        var half=u*(width*.5f);
+                        fits=!Passage.Meets(new[]{center-half-v*.35f,center+half-v*.35f,center+half+v*.35f,center-half+v*.35f},keep);
+                    }
                     if(!fits||seats.Exists(q=>(q-center).sqrMagnitude<4))continue;
                     seats.Add(center);placed?.Invoke(bench);
                     if(bench&&native!=null&&native(model,center,v))continue;

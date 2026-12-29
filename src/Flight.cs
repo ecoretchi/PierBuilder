@@ -1,0 +1,186 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace PierBuilder
+{
+    internal enum Way { Auto, Steps, Ramp }
+    internal enum FlightKind { Flat, SmallSteps, Stairs, Ramp }
+
+    // The way from the lower deck to the upper one. It is cut into the upper deck and its foot lies on the upper edge.
+    internal sealed class Flight
+    {
+        internal const float FlatRise=.15f,SmallRise=.6f,StairRise=1.8f,MaxRise=12f;
+        internal const float SmallRiser=.15f,SmallTread=.35f,Riser=.18f,Tread=.3f;
+        internal const int StepsBetweenPads=12;
+        internal const float RampRun=9f,Pad=1.2f,Clear=.9f,MinWidth=1f;
+        static readonly int[] Slopes={8,7,6,5};
+        static readonly float[] Seats={.5f,.25f,.75f,0,1};
+        const float Tiny=.0001f;
+
+        // Depths are metres from the edge into the upper deck. A step and a pad are level, a ramp piece rises.
+        internal struct Piece
+        {
+            internal float near,far,low,high;
+            internal bool pad;
+        }
+
+        internal Contact contact;
+        internal FlightKind kind;
+        internal float width,low,high,run;
+        // Middle of the foot as a share of the upper contour's own edge.
+        internal float seat;
+        internal Vector2 foot,along,inward;
+        // Metres of run per metre of rise, zero for steps.
+        internal int slope;
+        internal readonly List<Piece> pieces=new List<Piece>();
+        // Hole in the upper deck, null for a flat passage.
+        internal List<Vector2> cut;
+        // The hole with the free floor before and after it: no rails, furniture or other flights here.
+        internal List<Vector2> zone;
+        // Free floor on the lower deck. Its first two points lie on the lower deck's own edge, which may stand apart from the foot.
+        internal List<Vector2> landing;
+        // Strip between the two edges to be closed at the lower height, null when the decks meet. A level joint closes the whole contact.
+        internal List<Vector2> sill;
+        // The lower edge may lean, so its distance from the upper one changes along the foot.
+        float apart,lean;
+        internal float Gap(float side)=>Math.Max(0,apart+lean*side);
+        internal bool UpperIsB=>contact.upper==Upper.B;
+
+        internal Vector2 At(float side,float depth)=>foot+along*side+inward*depth;
+        internal List<Vector2> Box(float near,float far)=>new List<Vector2>{
+            At(-width*.5f,near),At(width*.5f,near),At(width*.5f,far),At(-width*.5f,far)};
+        // Ends of the gap in the rails, on the upper edge.
+        internal void Opening(out Vector2 from,out Vector2 to){
+            if(kind==FlightKind.Flat){from=contact.from;to=contact.to;}
+            else{from=At(-width*.5f,0);to=At(width*.5f,0);}
+        }
+        // The zone with room for the rails on both sides of it.
+        internal List<Vector2> Room(){
+            var edge=along*Walkway.Side;
+            return new List<Vector2>{zone[0]-edge,zone[1]+edge,zone[2]+edge,zone[3]-edge};
+        }
+        // Walking height at a depth from the edge.
+        internal float Height(float depth){
+            if(depth<0)return low;
+            foreach(var p in pieces)if(depth<p.far)return Mathf.Lerp(p.low,p.high,(depth-p.near)/(p.far-p.near));
+            return high;
+        }
+
+        // seat keeps the place chosen by the player; without it the middle of the contact is tried first.
+        internal static Flight Create(List<Vector2> a,int edgeA,float heightA,List<Vector2> b,int edgeB,float heightB,
+            Way way,float width,out string reason,List<Flight> others=null,float? seat=null){
+            reason=null;
+            if(!Contact.Find(a,edgeA,heightA,b,edgeB,heightB,out var contact)){reason="Настилы не соприкасаются сторонами";return null;}
+            float rise=Math.Abs(contact.delta);
+            bool flat=contact.upper==Upper.Level||way!=Way.Ramp&&rise<=FlatRise+Tiny;
+            bool upperB=contact.upper==Upper.B;
+            var ring=upperB?b:a;var floor=upperB?a:b;
+            int edge=upperB?edgeB:edgeA,floorEdge=upperB?edgeA:edgeB;
+            float from=upperB?contact.b0:contact.a0,to=upperB?contact.b1:contact.a1;
+            var start=ring[edge];var span=ring[(edge+1)%ring.Count]-start;
+            float length=span.magnitude,reach=(to-from)*length;
+            if(float.IsNaN(width)||width<MinWidth-Tiny){reason="Ширина прохода меньше "+Metres(MinWidth);return null;}
+            if(flat)width=Math.Min(width,reach);
+            else if(width>reach+.001f){reason="Общая сторона "+Metres(reach)+", для прохода нужно "+Metres(width);return null;}
+            if(rise>MaxRise){reason="Перепад больше "+Metres(MaxRise);return null;}
+
+            var along=span/length;
+            var inward=Turn(ring)>0?new Vector2(-along.y,along.x):new Vector2(along.y,-along.x);
+            float first=(from*length+width*.5f)/length,last=(to*length-width*.5f)/length;
+            if(last<first)first=last=(from+to)*.5f;
+            int worst=0;
+            foreach(var option in Options(flat,way,rise)){
+                worst=0;
+                var next=new Flight{contact=contact,kind=option.kind,slope=option.slope,width=width,along=along,inward=inward,
+                    low=Math.Min(heightA,heightB),high=Math.Max(heightA,heightB)};
+                next.Lay();
+                for(int i=0;i<(seat.HasValue?1:Seats.Length);i++){
+                    next.seat=seat.HasValue?Mathf.Clamp(seat.Value,first,last):Mathf.Lerp(first,last,Seats[i]);
+                    next.foot=start+span*next.seat;
+                    next.cut=flat?null:next.Box(0,next.run);
+                    next.lean=(next.Apart(1,floor,floorEdge)-next.Apart(-1,floor,floorEdge))*.5f;
+                    next.apart=next.Apart(0,floor,floorEdge);
+                    float left=next.apart-next.lean*width*.5f,right=next.apart+next.lean*width*.5f;
+                    next.landing=new List<Vector2>{next.At(-width*.5f,-left),next.At(width*.5f,-right),
+                        next.At(width*.5f,-right-Clear),next.At(-width*.5f,-left-Clear)};
+                    next.zone=new List<Vector2>{next.landing[3],next.landing[2],
+                        next.At(width*.5f,next.run+Clear),next.At(-width*.5f,next.run+Clear)};
+                    int fault=next.Fault(ring,floor,others);
+                    if(fault==0){next.Close();reason=null;return next;}
+                    worst=Math.Max(worst,fault);
+                }
+                reason=worst==3?"Проход пересекается с соседним":
+                    worst==2?"Перед "+(next.slope>0?"трапом":"лестницей")+" на нижнем настиле нужно "+Metres(Clear)+" свободного места":
+                    (next.slope>0?"Трапу":"Лестнице")+" нужно "+Metres(next.run+Clear)+" вглубь верхнего настила при ширине "+Metres(width);
+            }
+            return null;
+        }
+        // The last option is the shortest one, so its reason tells the least space that would do.
+        static IEnumerable<(FlightKind kind,int slope)> Options(bool flat,Way way,float rise){
+            if(flat){yield return (FlightKind.Flat,0);yield break;}
+            if(way==Way.Ramp||way==Way.Auto&&rise>StairRise+Tiny)
+                foreach(int slope in Slopes)yield return (FlightKind.Ramp,slope);
+            if(way!=Way.Ramp)yield return (rise<=SmallRise+Tiny?FlightKind.SmallSteps:FlightKind.Stairs,0);
+        }
+        void Lay(){
+            float rise=high-low,at=0;
+            if(kind==FlightKind.Ramp){
+                float total=rise*slope;
+                int parts=Math.Max(1,(int)Math.Ceiling(total/RampRun-.001f));
+                for(int i=0;i<parts;i++){
+                    float bottom=low+rise*i/parts,top=low+rise*(i+1)/parts;
+                    if(i>0){pieces.Add(new Piece{near=at,far=at+Pad,low=bottom,high=bottom,pad=true});at+=Pad;}
+                    pieces.Add(new Piece{near=at,far=at+total/parts,low=bottom,high=top});at+=total/parts;
+                }
+            }else if(kind!=FlightKind.Flat){
+                bool small=kind==FlightKind.SmallSteps;
+                // The last riser ends on the deck itself, so there is one step fewer than risers.
+                int risers=Math.Max(2,(int)Math.Ceiling(rise/(small?SmallRiser:Riser)-.001f));
+                // Pads split the risers evenly, a pad never ends up right below the deck.
+                int groups=(risers+StepsBetweenPads-1)/StepsBetweenPads;
+                for(int i=1,group=1;i<risers;i++){
+                    bool pad=group<groups&&i==(risers*group+groups-1)/groups;
+                    if(pad)group++;
+                    float deep=pad?Pad:small?SmallTread:Tread,top=low+rise*i/risers;
+                    pieces.Add(new Piece{near=at,far=at+deep,low=top,high=top,pad=pad});at+=deep;
+                }
+            }
+            run=at;
+        }
+        // 1: no room in the upper deck, 2: no room on the lower deck, 3: another flight is in the way.
+        int Fault(List<Vector2> ring,List<Vector2> floor,List<Flight> others){
+            if(cut!=null){
+                if(!Join.Covers(ring,Box(0,run+Clear)))return 1;
+                if(!Join.Covers(floor,landing))return 2;
+            }
+            if(others!=null)foreach(var other in others){
+                if(other==null)continue;
+                if(cut!=null&&Join.InteriorsOverlap(cut,other.zone)||other.cut!=null&&Join.InteriorsOverlap(zone,other.cut))return 3;
+            }
+            return 0;
+        }
+        void Close(){
+            Opening(out var a,out var b);
+            float x=Vector2.Dot(a-foot,along),y=Vector2.Dot(b-foot,along);
+            float left=Gap(x),right=Gap(y);
+            if(Math.Max(left,right)>=Join.Depth)
+                sill=new List<Vector2>{At(x,0),At(y,0),At(y,-right),At(x,-left)};
+        }
+        // Distance from the upper edge out to the line of the lower one. The edges are nearly parallel, Join.Overlap has checked that.
+        float Apart(float side,List<Vector2> floor,int edge){
+            var p=floor[edge];var d=floor[(edge+1)%floor.Count]-p;var o=At(side,0);
+            return (d.x*(p.y-o.y)-d.y*(p.x-o.x))/(d.y*inward.x-d.x*inward.y);
+        }
+        static float Turn(List<Vector2> ring){
+            float twice=0;
+            for(int i=1;i<ring.Count-1;i++){
+                var a=ring[i]-ring[0];var b=ring[i+1]-ring[0];
+                twice+=a.x*b.y-a.y*b.x;
+            }
+            return twice;
+        }
+        internal static string Metres(float value)=>value.ToString("0.0#",CultureInfo.InvariantCulture)+" м";
+    }
+}

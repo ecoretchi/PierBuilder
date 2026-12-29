@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PierBuilder
+{
+    // A flight between two parts of one plan. Deck, rails, furniture and later boats all read their gaps from here.
+    internal struct Link
+    {
+        internal int partA,partB;
+        internal Flight flight;
+        internal int Upper=>flight.UpperIsB?partB:partA;
+    }
+
+    internal static class Passage
+    {
+        const float Slack=.002f;
+        // Rails end in a post centred on the end, so they stop half a post earlier and leave the opening to the handrail.
+        const float Beside=FlightShape.Post*.5f;
+
+        internal static List<List<Vector2>> Holes(List<Link> links,int part){
+            var holes=new List<List<Vector2>>();
+            if(links!=null)foreach(var link in links)
+                if(link.flight!=null&&link.flight.cut!=null&&link.Upper==part)holes.Add(link.flight.cut);
+            return holes;
+        }
+        // Floor that has to stay free on either side of a passage.
+        internal static List<List<Vector2>> Zones(List<Link> links,int part=-1){
+            var zones=new List<List<Vector2>>();
+            if(links!=null)foreach(var link in links)
+                if(link.flight!=null&&(part<0||link.partA==part||link.partB==part))zones.Add(link.flight.Room());
+            return zones;
+        }
+        // Zones of every flight but one.
+        internal static List<List<Vector2>> Others(List<Link> links,Flight flight)=>
+            Zones(links?.FindAll(link=>link.flight!=flight));
+        // Openings together with the stretches where the rail of another side would hang over a cut that runs along it.
+        // The handrail of the flight guards those stretches instead.
+        internal static List<Vector2>[] Cuts(List<List<Vector2>> rings,int part,List<Vector2> border,List<Link> links){
+            var cuts=Openings(rings,part,border,links);
+            var holes=Holes(links,part);
+            var points=rings[part];
+            if(holes.Count==0||cuts.Length==0||points.Count!=cuts.Length)return cuts;
+            float turn=0;
+            for(int i=1;i<points.Count-1;i++){
+                var a=points[i]-points[0];var b=points[i+1]-points[0];
+                turn+=a.x*b.y-a.y*b.x;
+            }
+            for(int i=0;i<points.Count;i++){
+                var a=points[i];var b=points[(i+1)%points.Count];
+                float length=(b-a).magnitude;
+                if(length<.05f)continue;
+                var u=(b-a)/length;var inset=new Vector2(-u.y,u.x)*(Math.Sign(turn)*FlightShape.RailInset*2);
+                float scale=(border[(i+1)%points.Count]-border[i]).magnitude/length;
+                var spans=new List<Vector2>(cuts[i]);
+                foreach(var link in links){
+                    if(link.flight==null||link.flight.cut==null||link.Upper!=part)continue;
+                    if((link.flight.UpperIsB?link.flight.contact.edgeB:link.flight.contact.edgeA)==i)continue;
+                    var shared=Deck.Common(new[]{a,b,b+inset,a+inset},link.flight.cut);
+                    if(shared==null)continue;
+                    float low=length,high=0;
+                    foreach(var q in shared){float at=Along(a,b,q);low=Math.Min(low,at);high=Math.Max(high,at);}
+                    spans.Add(new Vector2(Math.Max(0,low-Beside),Math.Min(length,high+Beside))*scale);
+                }
+                if(spans.Count>cuts[i].Count)cuts[i]=Join.Merge(spans);
+            }
+            return cuts;
+        }
+        // Openings in the rails of one part, by border edge. A side joined by a flight opens only as wide as the flight,
+        // a level joint and a side without a flight stay open along the whole contact.
+        internal static List<Vector2>[] Openings(List<List<Vector2>> rings,int part,List<Vector2> border,List<Link> links){
+            var points=rings[part];
+            var others=new List<List<Vector2>>();
+            for(int j=0;j<rings.Count;j++)if(j!=part)others.Add(rings[j]);
+            bool any=false;
+            if(links!=null)foreach(var link in links)any|=link.flight!=null&&(link.partA==part||link.partB==part);
+            if(!any)return Join.Cuts(points,border,others);
+            int n=border==null?0:border.Count;
+            var cuts=new List<Vector2>[n];
+            if(points==null||points.Count!=n)return cuts;
+            for(int i=0;i<n;i++){
+                var a=points[i];var b=points[(i+1)%n];
+                float length=(b-a).magnitude;
+                cuts[i]=new List<Vector2>();
+                if(length<.05f)continue;
+                var spans=new List<Vector2>();
+                var joined=new HashSet<(int,int)>();
+                foreach(var link in links){
+                    if(link.flight==null)continue;
+                    var contact=link.flight.contact;
+                    bool first=link.partA==part&&contact.edgeA==i,second=link.partB==part&&contact.edgeB==i;
+                    if(!first&&!second)continue;
+                    joined.Add(first?(link.partB,contact.edgeB):(link.partA,contact.edgeA));
+                    link.flight.Opening(out var from,out var to);
+                    float x=Along(a,b,from),y=Along(a,b,to);
+                    float beside=link.flight.cut==null?0:Beside;
+                    spans.Add(new Vector2(Math.Max(0,Math.Min(x,y)-beside),Math.Min(length,Math.Max(x,y)+beside)));
+                }
+                for(int j=0;j<rings.Count;j++){
+                    if(j==part)continue;
+                    var ring=rings[j];
+                    for(int k=0;k<ring.Count;k++)
+                        if(!joined.Contains((j,k))&&Join.Overlap(a,b,ring[k],ring[(k+1)%ring.Count],out float t0,out float t1))
+                            spans.Add(new Vector2(t0*length,t1*length));
+                }
+                float scale=(border[(i+1)%n]-border[i]).magnitude/length;
+                foreach(var span in Join.Merge(spans))cuts[i].Add(span*scale);
+            }
+            return cuts;
+        }
+        static float Along(Vector2 a,Vector2 b,Vector2 point){
+            var span=b-a;float length=span.magnitude;
+            return Mathf.Clamp(Vector2.Dot(point-a,span)/length,0,length);
+        }
+
+        // A pile reaches up to the deck, so inside the outline of a flight it would stand in the steps.
+        internal static bool Stands(Vector2 center,float radius,List<List<Vector2>> holes){
+            if(holes!=null)foreach(var hole in holes){
+                if(Picking.Contains(hole,center))return false;
+                for(int i=0;i<hole.Count;i++){
+                    var a=hole[i];var span=hole[(i+1)%hole.Count]-a;
+                    float t=Mathf.Clamp01(Vector2.Dot(center-a,span)/span.sqrMagnitude);
+                    if((center-(a+span*t)).magnitude<radius-Slack)return false;
+                }
+            }
+            return true;
+        }
+        // The beam lies right under the deck, above any flight below it, so an overlap in plan is a collision.
+        // Without the beam or one of its piles the braces would hang, so the bay goes as a whole.
+        internal static bool Spans(Vector2 a,Vector2 b,Style style,List<List<Vector2>> holes){
+            if(holes==null||holes.Count==0)return true;
+            if(!Stands(a,style.diameter*.5f,holes)||!Stands(b,style.diameter*.5f,holes))return false;
+            var side=(b-a).normalized;side=new Vector2(-side.y,side.x)*(TimberFrame.Width(style)*.5f);
+            return !Meets(new[]{a-side,a+side,b+side,b-side},holes);
+        }
+        internal static bool Meets(Vector2[] shape,List<List<Vector2>> areas){
+            if(areas!=null)foreach(var area in areas)if(Deck.Common(shape,area)!=null)return true;
+            return false;
+        }
+    }
+}

@@ -30,6 +30,73 @@ namespace PierBuilder
             return Math.Abs(area)<2 ? "Площадь меньше 1 м²" : null;
         }
 
+        // Thinner leftovers are float noise along the cut, not boards.
+        internal const float Sliver=.002f;
+        // What is left of one board after the holes: convex pieces wound like the board. The board itself comes back untouched when no hole reaches it.
+        internal static List<Vector2[]> Rest(Vector2[] board,List<List<Vector2>> holes){
+            var left=new List<Vector2[]>{board};
+            if(holes==null)return left;
+            var length=board[board.Length-1]-board[0];
+            if(board.Length>3&&(board[2]-board[1]).sqrMagnitude>length.sqrMagnitude)length=board[2]-board[1];
+            foreach(var hole in holes){
+                if(hole==null||hole.Count<3)continue;
+                float turn=Math.Sign(Twice(hole));
+                if(turn==0)continue;
+                // Cuts across the board go first, so both ends stay whole boards.
+                var order=new List<int>();
+                for(int i=0;i<hole.Count;i++)order.Add(i);
+                float Lean(int i){var side=(hole[(i+1)%hole.Count]-hole[i]).normalized;return Math.Abs(Vector2.Dot(side,length));}
+                order.Sort((a,b)=>{int by=Lean(a).CompareTo(Lean(b));return by!=0?by:a.CompareTo(b);});
+                var next=new List<Vector2[]>();
+                foreach(var piece in left){
+                    var inside=piece;var outside=new List<Vector2[]>();
+                    foreach(int i in order){
+                        var a=hole[i];var side=(hole[(i+1)%hole.Count]-a).normalized*turn;
+                        if(side==Vector2.zero)continue;
+                        var away=Half(inside,a,side,-1);
+                        if(away!=null)outside.Add(away);
+                        inside=Half(inside,a,side,1);
+                        if(inside==null)break;
+                    }
+                    if(inside==null)next.Add(piece);else next.AddRange(outside);
+                }
+                left=next;
+            }
+            return left;
+        }
+        // What a convex piece and a convex hole share, null when they only touch.
+        internal static Vector2[] Common(Vector2[] piece,List<Vector2> hole){
+            if(hole==null||hole.Count<3)return null;
+            float turn=Math.Sign(Twice(hole));
+            if(turn==0)return null;
+            for(int i=0;i<hole.Count&&piece!=null;i++){
+                var side=(hole[(i+1)%hole.Count]-hole[i]).normalized*turn;
+                if(side!=Vector2.zero)piece=Half(piece,hole[i],side,1);
+            }
+            return piece;
+        }
+        // Part of a convex piece on one side of a line, null when nothing but a sliver is there.
+        static Vector2[] Half(Vector2[] piece,Vector2 origin,Vector2 side,int sign){
+            var kept=new List<Vector2>();
+            void Add(Vector2 q){if(kept.Count==0||(q-kept[kept.Count-1]).sqrMagnitude>1e-8f)kept.Add(q);}
+            for(int i=0;i<piece.Length;i++){
+                var a=piece[i];var b=piece[(i+1)%piece.Length];
+                float da=Cross(side,a-origin)*sign,db=Cross(side,b-origin)*sign;
+                if(da>=0)Add(a);
+                if(da>0&&db<0||da<0&&db>0)Add(a+(b-a)*(da/(da-db)));
+            }
+            if(kept.Count>1&&(kept[0]-kept[kept.Count-1]).sqrMagnitude<=1e-8f)kept.RemoveAt(kept.Count-1);
+            if(kept.Count<3)return null;
+            float longest=0;
+            for(int i=0;i<kept.Count;i++)longest=Math.Max(longest,(kept[(i+1)%kept.Count]-kept[i]).magnitude);
+            return Math.Abs(Twice(kept))*.5f<longest*Sliver?null:kept.ToArray();
+        }
+        static float Twice(List<Vector2> ring){
+            float sum=0;
+            for(int i=1;i<ring.Count-1;i++)sum+=Cross(ring[i]-ring[0],ring[i+1]-ring[0]);
+            return sum;
+        }
+
         // Slice at each corner as well as each board edge. Within a slice,
         // ordered pairs of crossings give all interior spans, including concave bays.
         internal static void Generate(List<Vector2> world, Action<Vector2,Vector2,Vector2,Vector2,int> plank, Action<Vector2> pile, Style style=null, Action<Vector2,Vector2> span=null)

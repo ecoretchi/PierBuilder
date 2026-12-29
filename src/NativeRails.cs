@@ -285,14 +285,14 @@ namespace PierBuilder
                 }
             }
         }
-        bool SpawnRails(Entity area,Plan plan){
+        bool SpawnRails(Entity area,Plan plan,List<Link> passages=null){
             plan.Ensure();
             bool any=false;
             foreach(var part in plan.parts)if(part.style.rail&&!RailPath.CustomFenceType(part.style.railFence))any=true;
             if(!any){if(RailsLive(area))ClearRails(area,true);return false;}
-            return SpawnRails(area,plan,plan.parts[0].style);
+            return SpawnRails(area,plan,plan.parts[0].style,passages);
         }
-        bool SpawnRails(Entity area,Plan plan,Style s){
+        bool SpawnRails(Entity area,Plan plan,Style s,List<Link> passages=null){
             plan.Ensure();
             s=plan.parts[0].style;
             s.Ensure(plan.points.Count);
@@ -322,7 +322,7 @@ namespace PierBuilder
                     PierLog.Warn("missing fence "+name);
                 return false;
             }
-            if(RailsLive(area)&&!RailsFlatten(area)&&RailsUse(area,prefab)&&PaintRails(area,plan,prefab))return true;
+            if(RailsLive(area)&&!RailsFlatten(area)&&RailsUse(area,prefab)&&PaintRails(area,plan,prefab,passages))return true;
             ClearRails(area,true);
             var created=new List<Entity>();
             try{
@@ -380,9 +380,7 @@ namespace PierBuilder
                     if(!part.style.rail||RailPath.CustomFenceType(part.style.railFence))continue;
                     railLook=part.style;
                     var border=part.style.Border(part.points);
-                    var others=new List<List<Vector2>>();
-                    for(int j=0;j<rings.Count;j++)if(j!=partIndex)others.Add(rings[j]);
-                    var cuts=Join.Cuts(part.points,border,others);
+                    var cuts=Passage.Cuts(rings,partIndex,border,passages);
                     foreach(var run in RailPath.Runs(border,part.style,cuts)){
                         for(int i=0;i<run.Count-1;i++){
                             var a=run[i];var b=run[i+1];
@@ -514,7 +512,7 @@ namespace PierBuilder
             }
             if(previewRails!=Entity.Null&&RailsLive(previewRails))PaintRails(previewRails,LivePlan(true),Entity.Null);
         }
-        bool PaintRails(Entity area,Plan plan,Entity prefab){
+        bool PaintRails(Entity area,Plan plan,Entity prefab,List<Link> passages=null){
             if(plan==null||!RailsLive(area))return false;
             plan.Ensure();
             var catalog=World.GetExistingSystemManaged<PrefabSystem>();
@@ -547,9 +545,7 @@ namespace PierBuilder
                 var part=plan.parts[partIndex];
                 if(!part.style.rail||RailPath.CustomFenceType(part.style.railFence))continue;
                 var border=part.style.Border(part.points);
-                var others=new List<List<Vector2>>();
-                for(int j=0;j<rings.Count;j++)if(j!=partIndex)others.Add(rings[j]);
-                var cuts=Join.Cuts(part.points,border,others);
+                var cuts=Passage.Cuts(rings,partIndex,border,passages);
                 foreach(var run in RailPath.Runs(border,part.style,cuts)){
                     for(int i=0;i<run.Count-1;i++){
                         var a=run[i];var b=run[i+1];

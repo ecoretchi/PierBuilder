@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using Clipper2Lib;
 using UnityEngine;
 
 namespace PierBuilder
@@ -19,6 +21,9 @@ namespace PierBuilder
                     spans.Add(new Vector2(t0*length,t1*length));
                 }
             }
+            return Merge(spans);
+        }
+        internal static List<Vector2> Merge(List<Vector2> spans){
             spans.Sort((x,y)=>x.x.CompareTo(y.x));
             var merged=new List<Vector2>();
             foreach(var span in spans){
@@ -40,42 +45,37 @@ namespace PierBuilder
             if(hi-lo<.05f)return false;
             t0=lo/length;t1=hi/length;return true;
         }
+        // Two contours overlap when one goes deeper than this into the other. Less is float noise on turned edges.
+        internal const float Depth=.005f;
+        const double Scale=10000;
         internal static bool InteriorsOverlap(List<Vector2> a,List<Vector2> b){
             if(a==null||b==null||a.Count<3||b.Count<3)return false;
-            for(int i=0;i<a.Count;i++){
-                var a0=a[i];var a1=a[(i+1)%a.Count];
-                for(int j=0;j<b.Count;j++){
-                    var b0=b[j];var b1=b[(j+1)%b.Count];
-                    if(Overlap(a0,a1,b0,b1,out _,out _))continue;
-                    if(Deck.Touch(a0,a1,b0,b1)&&Crosses(a0,a1,b0,b1))return true;
-                }
-            }
-            return Inside(a,b)||Inside(b,a);
+            Bounds(a,out var lowA,out var highA);Bounds(b,out var lowB,out var highB);
+            if(lowA.x>=highB.x||lowB.x>=highA.x||lowA.y>=highB.y||lowB.y>=highA.y)return false;
+            // Both contours shrink by half and share an origin, so the order of the arguments does not matter.
+            var origin=Vector2.Min(lowA,lowB);
+            return Clipper.Intersect(Core(a,origin),Core(b,origin),FillRule.NonZero).Count>0;
         }
-        static bool Inside(List<Vector2> ring,List<Vector2> other){
-            for(int i=0;i<ring.Count;i++){
-                var mid=(ring[i]+ring[(i+1)%ring.Count])*.5f;
-                if(OnEdge(other,mid))continue;
-                if(Picking.Contains(other,mid))return true;
-            }
-            var center=Vector2.zero;
-            foreach(var q in ring)center+=q;
-            center/=ring.Count;
-            return !OnEdge(other,center)&&Picking.Contains(other,center);
+        // The whole area lies inside the contour, bays and notches included.
+        internal static bool Covers(List<Vector2> ring,List<Vector2> area){
+            if(ring==null||area==null||ring.Count<3||area.Count<3)return false;
+            var core=Core(area,ring[0]);
+            return core.Count>0&&Clipper.Difference(core,new Paths64{Local(ring,ring[0])},FillRule.NonZero).Count==0;
         }
-        internal static bool OnEdge(List<Vector2> ring,Vector2 point){
-            for(int i=0;i<ring.Count;i++){
-                var a=ring[i];var span=ring[(i+1)%ring.Count]-a;
-                float length=span.sqrMagnitude;
-                if(length<.0001f)continue;
-                float t=Mathf.Clamp01(Vector2.Dot(point-a,span)/length);
-                if((point-(a+span*t)).sqrMagnitude<=Touch*Touch)return true;
+        static Paths64 Core(List<Vector2> ring,Vector2 origin)=>
+            Clipper.InflatePaths(new Paths64{Local(ring,origin)},-Depth*.5*Scale,JoinType.Miter,EndType.Polygon);
+        static Path64 Local(List<Vector2> ring,Vector2 origin){
+            var loop=new Path64();
+            foreach(var point in ring){
+                var d=point-origin;
+                loop.Add(new Point64((long)Math.Round(d.x*Scale),(long)Math.Round(d.y*Scale)));
             }
-            return false;
+            if(!Clipper.IsPositive(loop))loop.Reverse();
+            return loop;
         }
-        static bool Crosses(Vector2 a,Vector2 b,Vector2 c,Vector2 d){
-            float ab1=Cross(b-a,c-a),ab2=Cross(b-a,d-a),cd1=Cross(d-c,a-c),cd2=Cross(d-c,b-c);
-            return ab1*ab2<0&&cd1*cd2<0;
+        static void Bounds(List<Vector2> ring,out Vector2 low,out Vector2 high){
+            low=high=ring[0];
+            foreach(var point in ring){low=Vector2.Min(low,point);high=Vector2.Max(high,point);}
         }
         static float Cross(Vector2 a,Vector2 b)=>a.x*b.y-a.y*b.x;
         internal static List<Vector2>[] Cuts(List<Vector2> points,List<Vector2> border,List<List<Vector2>> others){

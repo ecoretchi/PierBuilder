@@ -4,6 +4,8 @@ namespace PierBuilder
 {
     internal static class TimberFrame
     {
+        internal static float Width(Style s)=>Math.Min(.34f,Math.Max(.14f,s.diameter*.76f));
+        internal static float Depth(Style s)=>Math.Max(.19f,Width(s)*1.15f);
         // Heights refer to the upper edge at each vertical end cut.
         internal static void Span(Vector2 a,Vector2 b,float deck,Style s,Func<Vector2,float> ground,
             Action<Vector2,Vector2,float,float,float,float> beam){
@@ -13,8 +15,8 @@ namespace PierBuilder
             float da=ground(a),db=ground(b);
             float top=deck-s.thickness+.012f;
             if(Math.Max(da,db)>top+.55f)return;
-            float width=Math.Min(.34f,Math.Max(.14f,s.diameter*.76f));
-            float depth=Math.Max(.19f,width*1.15f);
+            float width=Width(s);
+            float depth=Depth(s);
             beam(a,b,top,top,width,depth);
             if(!s.braces)return;
             float timber=Math.Min(.22f,width*.76f);
