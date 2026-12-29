@@ -108,13 +108,13 @@ namespace PierBuilder
                 bool focus=!open&&ring==(t.removingContour>=0?t.removingContour:t.activeContour);
                 var stroke=focus?(t.removingContour>=0?Red:new Color(.12f,.92f,1,1)):Blue;
                 float strokeWidth=focus?width*2.4f:width;
-                bool cursor=open&&(!t.Editing||t.EditNodes)&&t.shown&&!t.closing&&nodes.Count<EdgePick.Limit&&t.segment>=.3f;
+                bool cursor=open&&t.PointsOn&&t.shown&&!t.closing&&nodes.Count<EdgePick.Limit&&t.segment>=.3f;
                 var first=new Vector3(nodes[0].x,t.draftHeight,nodes[0].y)+Vector3.up*.055f;
                 var prev=first;
                 for(int i=0;i<nodes.Count;i++){
                     var p=new Vector3(nodes[i].x,t.draftHeight,nodes[i].y)+Vector3.up*.055f;
                     if(i>0)Line(prev,p,stroke,strokeWidth);
-                    if(t.Editing?t.EditNodes:i==0||t.EditNodes){
+                    if(t.PointsOn||i==0){
                         bool ready=t.branchHover&&ring==t.branchRing&&i==t.branchIndex;
                         Point(p,ready?Color.green:Blue,width*(ready||i==0?6:5));
                     }
@@ -141,19 +141,9 @@ namespace PierBuilder
                 var strip=t.PathOutline();
                 if(strip!=null)Border(strip,t.draftHeight,Blue,2);
             }
-            if(t.EditNodes&&t.branchRing>=0&&t.branchIndex>=0&&t.shown&&!t.branchHover&&t.Count==0){
-                var nodes=t.Ring(t.branchRing);
-                if(t.branchIndex<nodes.Count){
-                    var from=new Vector3(nodes[t.branchIndex].x,t.draftHeight,nodes[t.branchIndex].y)+Vector3.up*.055f;
-                    var tip=t.top+Vector3.up*.055f;
-                    float width=Width(from);
-                    Line(from,tip,Blue,width);
-                    Point(tip,Color.cyan,width*5);
-                }
-            }
-            if(t.EditNodes&&t.InsertionMark.HasValue)
+            if(t.PointsOn&&t.InsertionMark.HasValue)
                 Point(t.InsertionMark.Value+Vector3.up*.06f,Color.cyan,Width(t.InsertionMark.Value)*7);
-            if(t.Editing&&t.drag>=0&&t.dragRing>=0&&(t.diagA>=0||t.diagB>=0)){
+            if(t.PointsOn&&t.drag>=0&&t.dragRing>=0&&(t.diagA>=0||t.diagB>=0)){
                 var nodes=t.Ring(t.dragRing);
                 if(t.drag<nodes.Count){
                     var tip=new Vector3(nodes[t.drag].x,t.draftHeight,nodes[t.drag].y);
@@ -161,7 +151,7 @@ namespace PierBuilder
                     GuideRing(t,t.dragRing,t.diagA,tip,guide);GuideRing(t,t.dragRing,t.diagB,tip,guide);
                 }
             }
-            if((t.Editing&&!(t.EditNodes&&t.Count>0))||!t.shown||hovered!=null)return;
+            if((!t.PointsOn&&t.Editing)||!t.shown||hovered!=null)return;
             float w=Width(t.top);
             Axis(t,t.along,w);Axis(t,t.across,w);
             if(t.diagA>=0)Axis(t,t.diagA,w);

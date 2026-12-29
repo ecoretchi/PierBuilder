@@ -69,7 +69,7 @@ namespace PierBuilder
         }
         void ChooseContour(int index){
             if(index<0||index>=shapes.Count)return;
-            ClearBranch();drag=dragRing=-1;InsertionMark=null;candidate=hoverEntry=-1;
+            ClearHold();ClearBranch();drag=dragRing=-1;InsertionMark=null;candidate=hoverEntry=-1;
             if(Count==0&&pathAxis.Count==0){DrawingEnabled=false;shown=false;pathMode=false;if(pathTrail!=null)pathTrail.Hide();}
             SelectContour(index);
         }
@@ -78,7 +78,7 @@ namespace PierBuilder
             RememberActive();
             bool drawing=Count>0||pathAxis.Count>0;
             shapes.RemoveAt(index);
-            ClearBranch();drag=dragRing=-1;InsertionMark=null;
+            ClearHold();ClearBranch();drag=dragRing=-1;InsertionMark=null;
             candidate=hoverEntry=-1;placing=false;dirty=true;last=null;shown=false;
             nextGateCheck=0;zonePreview=null;
             ClearPreviewRails();
@@ -169,15 +169,16 @@ namespace PierBuilder
                 draft.points.Clear();
             }
             ClearStartAxis();
-            DrawingEnabled=false;
-            if(Editing)EditNodes=false;
+            DrawingEnabled=true;
+            if(Editing)EditNodes=true;
+            ClearHold();
             last=null;dirty=true;closing=false;shown=false;
             SelectContour(shapes.Count-1);
-            Status="Контур выбран. Можно менять цвет или включить Точки для следующего";
+            Status="Контур выбран. Клик по точке начинает следующий контур";
             return true;
         }
         void ClearShapes(){
-            shapes.Clear();activeContour=0;dragRing=-1;pathAxis.Clear();ClearBranch();
+            shapes.Clear();activeContour=0;dragRing=-1;pathAxis.Clear();ClearHold();ClearBranch();
         }
         internal const float ContourSnap=.45f;
         Vector2 SnapContour(Vector2 raw){

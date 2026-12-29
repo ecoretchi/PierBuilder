@@ -89,8 +89,10 @@ namespace PierBuilder
             if(!blocked&&mouse.leftButton.wasPressedThisFrame&&!pathMode&&
                (Editing?!EditNodes:!DrawingEnabled)&&PickContour(pos))return deps;
             if(Editing){
-                if(EditNodes&&Count>0&&!pathMode&&!blocked){
-                    PointInput(mouse,pos);
+                if(EditNodes&&!pathMode&&shapes.Count>0&&Count>0){
+                    shapeTaken=!blocked&&ShapeHold(mouse,pos,blocked);
+                    if(!blocked)PointInput(mouse,pos);
+                    shapeTaken=false;
                     if(preview==null)preview=new Structure(mats);
                     if(dirty){DrawPreview(null,draft.height);dirty=false;}
                     if(editing!=null)store.Visible(editing,false);
@@ -109,12 +111,21 @@ namespace PierBuilder
                 }
                 dirty=false;return deps;
             }
+            if(shapes.Count>0){
+                if(Count>0){
+                    shapeTaken=ShapeHold(mouse,pos,blocked);
+                    if(!blocked)PointInput(mouse,pos);
+                    shapeTaken=false;
+                    return deps;
+                }
+                EditInput(mouse,pos,blocked);return deps;
+            }
             PointInput(mouse,pos);
             return deps;
         }
         void PointInput(Mouse mouse,Vector2 pos){
             if(dirty){last=null;dirty=false;}
-            if(mouse.rightButton.wasPressedThisFrame)Undo();
+            if(mouse.rightButton.wasPressedThisFrame&&!shapeTaken)Undo();
             var p=draft.points;
             Vector2 q;
             shown=false;closing=false;along=across=-1;diagA=diagB=-1;
@@ -157,7 +168,7 @@ namespace PierBuilder
             var data=terrain.GetHeightData(true);
             foot=new Vector3(q.x,TerrainUtils.SampleHeight(ref data,new float3(q.x,draft.height,q.y)),q.y);
             shown=true;
-            if(mouse.leftButton.wasPressedThisFrame){
+            if(mouse.leftButton.wasPressedThisFrame&&!shapeTaken){
                 if(closing){CommitOpen();return;}
                 if(Count>=PointLimit){Status="Максимум "+PointLimit+" точек";return;}
                 if(Count>0 && segment<.3f){Status="Слишком близко к последней точке";return;}

@@ -21,8 +21,11 @@ const state={
     posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
     color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,rail:true,railFence:"FenceCityParkHigh01",
     railHeight:1.05,railStep:2.2,openEntry:true,entryWidth:4,seating:1,randomSeats:true,seatSpacing:5,
-    skipChance:25,park:false,walkWidth:5,tileSize:50,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0
-  }
+    skipChance:25,park:false,walkWidth:5,tileSize:50,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0,
+    textureSlot:2,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0
+  },
+  textures:[{name:"Мелкое",preset:true,photo:1,grain:4,knots:5,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:2,grain:4,knots:5,noise:3,wave:3,sharp:3,scale:1},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:0,grain:3,knots:4,noise:4,wave:3,sharp:4,scale:1},{name:"Кедр",preset:true,photo:0,grain:2,knots:2,noise:2,wave:4,sharp:3,scale:1},{name:"Тик",preset:true,photo:0,grain:3,knots:1,noise:5,wave:2,sharp:5,scale:1},{name:"Ясень",preset:true,photo:0,grain:1,knots:0,noise:2,wave:5,sharp:4,scale:1}],
+  textureEdit:-1
 };
 const rawCreate=React.createElement;
 React.createElement=(tag,props,...children)=>{
@@ -66,6 +69,37 @@ window["cs2/api"]={
     else if(command==="randomShades")style.randomShades=!style.randomShades;
     else if(command==="boardTurn")style.boardTurn=!style.boardTurn;
     else if(command==="textureTurn")style.textureTurn=!style.textureTurn;
+    else if(command==="postTextureTurn")style.postTextureTurn=!style.postTextureTurn;
+    else if(command==="closeTexture"){state.textureEdit=-1;state.textureSide=null;}
+    else if(parts[0]==="pickTexture"&&parts.length>2){
+      const posts=parts[1]==="post", slot=Number(parts[2]), card=state.textures[slot];
+      if(card){
+        const prefix=posts?"postT":"t";
+        if(posts){style.postTextureSlot=slot;style.postTexturePhoto=card.photo;style.postTextureGrain=card.grain;style.postTextureKnots=card.knots;style.postTextureNoise=card.noise;style.postTextureWave=card.wave;style.postTextureSharp=card.sharp;style.postTextureScale=card.scale;}
+        else {style.textureSlot=slot;style.texturePhoto=card.photo;style.textureGrain=card.grain;style.textureKnots=card.knots;style.textureNoise=card.noise;style.textureWave=card.wave;style.textureSharp=card.sharp;style.textureScale=card.scale;}
+      }
+    }
+    else if(parts[0]==="editTexture"&&parts.length>2){
+      const posts=parts[1]==="post", slot=Number(parts[2]);
+      if(slot>=7){state.textureEdit=slot-7;state.textureSide="deck";style.textureSlot=slot;}
+    }
+    else if(parts[0]==="addTexture"){
+      const posts=parts[1]==="post";
+      const card={name:"Текстура "+(state.textures.length-6),preset:false,photo:0,grain:style.textureGrain,knots:style.textureKnots,noise:style.textureNoise,wave:style.textureWave,sharp:style.textureSharp,scale:style.textureScale};
+      state.textures.push(card);
+      const slot=state.textures.length-1;
+      state.textureEdit=slot-7;state.textureSide="deck";
+      style.textureSlot=slot;
+    }
+    else if(parts[0]==="dropTexture"){
+      const posts=parts[1]==="post", slot=posts?style.postTextureSlot:style.textureSlot;
+      if(slot>=7){
+        state.textures.splice(slot,1);
+        if(style.textureSlot===slot)style.textureSlot=0;else if(style.textureSlot>slot)style.textureSlot--;
+        if(style.postTextureSlot===slot)style.postTextureSlot=0;else if(style.postTextureSlot>slot)style.postTextureSlot--;
+        state.textureEdit=-1;
+      }
+    }
     else if(command==="rail")style.rail=!style.rail;
     else if(command==="posts")style.posts=!style.posts;
     else if(command==="braces")style.braces=!style.braces;
@@ -75,12 +109,12 @@ window["cs2/api"]={
     else if(command==="nodes")state.editNodes=!state.editNodes;
     else if(command==="grid")state.grid=!state.grid;
     else if(parts[0]==="lengthStep"&&Number.isFinite(num)){state.lengthStep=Math.max(1,Math.min(6,Math.round(num)));state.grid=true;}
-    else if(parts[0]==="textureGrain"&&Number.isFinite(num))style.textureGrain=Math.max(1,Math.min(4,Math.round(num)));
-    else if(parts[0]==="textureScale"&&Number.isFinite(num)){const steps=[.1,.2,.25,.5,.75,1];style.textureScale=steps.reduce((best,step)=>Math.abs(step-num)<Math.abs(best-num)?step:best,1);}
-    else if(parts[0]==="textureNoise"&&Number.isFinite(num))style.textureNoise=Math.max(1,Math.min(6,Math.round(num)));
-    else if(parts[0]==="textureWave"&&Number.isFinite(num))style.textureWave=Math.max(1,Math.min(6,Math.round(num)));
-    else if(parts[0]==="textureSharp"&&Number.isFinite(num))style.textureSharp=Math.max(1,Math.min(6,Math.round(num)));
-    else if(parts[0]==="texturePhoto"&&Number.isFinite(num))style.texturePhoto=Math.max(0,Math.min(2,Math.round(num)));
+    else if(parts[0]==="textureGrain"&&Number.isFinite(num)&&state.textureEdit>=0){const card=state.textures[7+state.textureEdit];card.grain=Math.max(1,Math.min(4,Math.round(num)));if(style.textureSlot===7+state.textureEdit)style.textureGrain=card.grain;}
+    else if(parts[0]==="textureKnots"&&Number.isFinite(num)&&state.textureEdit>=0){const card=state.textures[7+state.textureEdit];card.knots=Math.max(0,Math.min(5,Math.round(num)));}
+    else if(parts[0]==="textureScale"&&Number.isFinite(num)&&state.textureEdit>=0){const steps=[.1,.2,.25,.5,.75,1];const card=state.textures[7+state.textureEdit];card.scale=steps.reduce((best,step)=>Math.abs(step-num)<Math.abs(best-num)?step:best,1);}
+    else if(parts[0]==="textureNoise"&&Number.isFinite(num)&&state.textureEdit>=0){const card=state.textures[7+state.textureEdit];card.noise=Math.max(1,Math.min(6,Math.round(num)));}
+    else if(parts[0]==="textureWave"&&Number.isFinite(num)&&state.textureEdit>=0){const card=state.textures[7+state.textureEdit];card.wave=Math.max(1,Math.min(6,Math.round(num)));}
+    else if(parts[0]==="textureSharp"&&Number.isFinite(num)&&state.textureEdit>=0){const card=state.textures[7+state.textureEdit];card.sharp=Math.max(1,Math.min(6,Math.round(num)));}
     else if(parts[0]==="tileSize"&&Number.isFinite(num)){const steps=[10,16,26,42,50,68,100];style.tileSize=steps.reduce((best,step)=>Math.abs(step-num)<Math.abs(best-num)?step:best,steps[0]);}
     else if(command==="liftStep"){const steps=[5,10,25,50,100,200];state.liftStep=steps[(steps.indexOf(state.liftStep)+1)%steps.length];}
     else if(parts.length>1&&Number.isFinite(num)&&parts[0] in style){style[parts[0]]=num;if(parts[0] in state)state[parts[0]]=num;}
@@ -89,7 +123,7 @@ window["cs2/api"]={
   }
 };
 window["cs2/ui"]={FloatingButton:"button"};
-const mod=await import("/UI/PierBuilder.mjs?v=scalex");
+const mod=await import("/UI/PierBuilder.mjs?v=texlib");
 const slots={};
 mod.default({append:(name,component)=>{slots[name]=component;}});
 const root=ReactDOM.createRoot(document.getElementById("root"));

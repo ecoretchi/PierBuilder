@@ -54,6 +54,9 @@ namespace PierBuilder
             public int readyWood=1;
             public string namingKind;
             public int namingIndex=-1;
+            public TextureCard[] textures;
+            public int textureEdit=-1;
+            public string textureSide;
         }
         List<WoodPair> woodStyles;
         string[] woodNames;
@@ -63,12 +66,75 @@ namespace PierBuilder
         bool makingStyle;
         string namingKind;
         int namingIndex=-1;
+        List<TextureCard> customTextures;
+        int textureEdit=-1;
+        string textureSide;
         void ReadyStyles(){
             if(woodStyles==null)woodStyles=WoodStyles.Load(WoodStyles.DefaultPath,out woodNames,out woodTemplates);
             if(woodNames==null)woodNames=WoodStyles.DefaultWoodNames();
             if(woodTemplates==null)woodTemplates=WoodStyles.FreshTemplates();
         }
         void SaveStyles()=>WoodStyles.Save(WoodStyles.DefaultPath,woodStyles,woodNames,woodTemplates);
+        void ReadyTextures(){if(customTextures==null)customTextures=TextureStyles.Load(TextureStyles.DefaultPath);}
+        void SaveTextures()=>TextureStyles.Save(TextureStyles.DefaultPath,customTextures);
+        TextureCard[] TextureCards(){ReadyTextures();return TextureStyles.Cards(customTextures);}
+        TextureCard TextureAt(int slot){
+            var cards=TextureCards();
+            if(slot<0||slot>=cards.Length)return cards[0];
+            return cards[slot];
+        }
+        void ApplyTextureSlot(Style target,int slot,bool posts){
+            if(target==null)return;
+            TextureStyles.Apply(target,TextureAt(slot),slot,posts);
+        }
+        void TouchTextureUsers(int slot){
+            ReadyTextures();
+            var card=TextureAt(slot);
+            void Paint(Style target){
+                if(target==null)return;
+                target.Ensure();
+                if(target.textureSlot==slot)TextureStyles.Apply(target,card,slot,false);
+            }
+            Paint(style);
+            if(store!=null)foreach(var pier in store.Items){
+                Paint(pier.Style);
+                if(pier.Plan?.parts!=null)foreach(var part in pier.Plan.parts)Paint(part.style);
+                RedrawPier(pier);
+            }
+            ReadyStyles();
+            if(woodStyles!=null)foreach(var item in woodStyles)Paint(item?.style);
+            if(woodTemplates!=null)foreach(var item in woodTemplates)Paint(item);
+        }
+        void RedrawPier(Pier item){
+            if(item==null||store==null||mats==null)return;
+            try{
+                var view=store.View(item);
+                var heights=terrain.GetHeightData(true);
+                bool network=item.Style!=null&&item.Style.rail&&!RailPath.CustomFenceType(item.Style.railFence);
+                System.Func<int,UnityEngine.Vector2,UnityEngine.Vector2,bool> benches=null;
+                if(surfaces!=null&&surfaces.TryGetValue(item.Id,out var area))benches=BenchFactory(area,item.Plan.height);
+                view.Draw(item.Plan,q=>Game.Simulation.TerrainUtils.SampleHeight(ref heights,new Unity.Mathematics.float3(q.x,item.Plan.height,q.y)),benches,!network);
+            }catch(System.Exception error){PierLog.Warn("texture redraw: "+error.Message);}
+        }
+        void ShiftTextureUsers(int removed){
+            void Shift(Style target){
+                if(target==null)return;
+                target.Ensure();
+                bool deck=target.textureSlot==removed;
+                TextureStyles.ShiftSlot(ref target.textureSlot,removed);
+                TextureStyles.ShiftSlot(ref target.postTextureSlot,removed);
+                if(deck)ApplyTextureSlot(target,0,false);
+            }
+            Shift(style);
+            if(store!=null)foreach(var pier in store.Items){
+                Shift(pier.Style);
+                if(pier.Plan?.parts!=null)foreach(var part in pier.Plan.parts)Shift(part.style);
+                RedrawPier(pier);
+            }
+            ReadyStyles();
+            if(woodStyles!=null)foreach(var item in woodStyles)Shift(item?.style);
+            if(woodTemplates!=null)foreach(var item in woodTemplates)Shift(item);
+        }
         void MatchCard(){
             ReadyStyles();
             style.Ensure();
@@ -105,6 +171,7 @@ namespace PierBuilder
             var current=selected?.Style??style;
             current.Ensure();
             ReadyStyles();
+            ReadyTextures();
             var quote=ParkQuote.Calculate(plan,current);
             var marks=new ContourMark[selected!=null?selected.Plan.parts.Count:shapes.Count];
             for(int i=0;i<marks.Length;i++)marks[i]=new ContourMark{name=(i+1).ToString(),on=selected==null&&i==activeContour};
@@ -121,7 +188,8 @@ namespace PierBuilder
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
                 area=selected?.Area??quote.area,height=selected?.Plan.height??draft.height,
                 status=Status,surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
-                deleteContour=removingContour+1,contours=marks,pathMode=pathMode,pathWidth=pathWidth
+                deleteContour=removingContour+1,contours=marks,pathMode=pathMode,pathWidth=pathWidth,
+                textures=TextureCards(),textureEdit=textureEdit,textureSide=textureSide
             });
         }
         internal void Command(string command){
@@ -221,6 +289,47 @@ namespace PierBuilder
             if(parts[0]=="pathWidth"&&parts.Length>1&&float.TryParse(parts[1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float wide)){
                 pathWidth=Mathf.Clamp(wide,1f,8f);dirty=true;return;
             }
+            if(command=="closeTexture"){textureEdit=-1;textureSide=null;dirty=true;return;}
+            if((parts[0]=="pickTexture"||parts[0]=="addTexture"||parts[0]=="dropTexture"||parts[0]=="editTexture")&&parts.Length>1){
+                bool posts=false;
+                style.Ensure();
+                ReadyTextures();
+                if(parts[0]=="pickTexture"&&parts.Length>2&&int.TryParse(parts[2],out int pick)){
+                    var cards=TextureCards();
+                    if(pick<0||pick>=cards.Length)return;
+                    ApplyTextureSlot(style,pick,posts);
+                    textureSide=posts?"post":"deck";
+                    RememberStyle();RememberActive();dirty=true;return;
+                }
+                if(parts[0]=="addTexture"){
+                    var created=TextureStyles.Capture(style,posts);
+                    created.preset=false;created.photo=0;created.name=TextureStyles.NextName(customTextures);
+                    TextureStyles.Clamp(created);
+                    customTextures.Add(created);
+                    int textureSlot=TextureStyles.PresetCount+customTextures.Count-1;
+                    ApplyTextureSlot(style,textureSlot,posts);
+                    textureEdit=customTextures.Count-1;textureSide=posts?"post":"deck";
+                    SaveTextures();RememberStyle();RememberActive();dirty=true;return;
+                }
+                if(parts[0]=="dropTexture"){
+                    int dropSlot=posts?style.postTextureSlot:style.textureSlot;
+                    int custom=dropSlot-TextureStyles.PresetCount;
+                    if(custom<0||custom>=customTextures.Count)return;
+                    customTextures.RemoveAt(custom);
+                    ShiftTextureUsers(dropSlot);
+                    if(textureEdit==custom){textureEdit=-1;textureSide=null;}
+                    else if(textureEdit>custom)textureEdit--;
+                    SaveTextures();RememberStyle();RememberActive();dirty=true;return;
+                }
+                if(parts[0]=="editTexture"&&parts.Length>2&&int.TryParse(parts[2],out int edit)){
+                    int custom=edit-TextureStyles.PresetCount;
+                    if(custom<0||custom>=customTextures.Count)return;
+                    ApplyTextureSlot(style,edit,posts);
+                    textureEdit=custom;textureSide=posts?"post":"deck";
+                    RememberStyle();RememberActive();dirty=true;return;
+                }
+                return;
+            }
             if(parts[0]=="railType"&&parts.Length>1&&RailPath.SelectableFence(parts[1])){
                 style.rail=true;style.railFence=parts[1];
                 if(RailPath.BalusterFence(style.railFence)){if(style.railStep>.4f)style.railStep=.16f;}
@@ -293,13 +402,26 @@ namespace PierBuilder
                     break;
                 case "boardTurn":style.boardTurn=!style.boardTurn;break;
                 case "textureTurn":style.textureTurn=!style.textureTurn;break;
-                case "textureGrain":style.Ensure();style.textureGrain=Mathf.Clamp(Mathf.RoundToInt(v),1,4);break;
-                case "textureKnots":style.Ensure();style.textureKnots=Mathf.Clamp(Mathf.RoundToInt(v),0,5);break;
-                case "textureNoise":style.Ensure();style.textureNoise=Mathf.Clamp(Mathf.RoundToInt(v),1,6);break;
-                case "textureWave":style.Ensure();style.textureWave=Mathf.Clamp(Mathf.RoundToInt(v),1,6);break;
-                case "textureSharp":style.Ensure();style.textureSharp=Mathf.Clamp(Mathf.RoundToInt(v),1,6);break;
-                case "texturePhoto":style.Ensure();style.texturePhoto=Mathf.Clamp(Mathf.RoundToInt(v),0,2);break;
-                case "textureScale":style.textureScale=v;style.Ensure();break;
+                case "postTextureTurn":style.Ensure();style.postTextureTurn=!style.postTextureTurn;break;
+                case "textureGrain":
+                case "textureKnots":
+                case "textureNoise":
+                case "textureWave":
+                case "textureSharp":
+                case "textureScale":
+                    ReadyTextures();
+                    if(textureEdit<0||textureEdit>=customTextures.Count)break;
+                    var edited=customTextures[textureEdit];
+                    if(parts[0]=="textureGrain")edited.grain=Mathf.Clamp(Mathf.RoundToInt(v),1,4);
+                    else if(parts[0]=="textureKnots")edited.knots=Mathf.Clamp(Mathf.RoundToInt(v),0,5);
+                    else if(parts[0]=="textureNoise")edited.noise=Mathf.Clamp(Mathf.RoundToInt(v),1,6);
+                    else if(parts[0]=="textureWave")edited.wave=Mathf.Clamp(Mathf.RoundToInt(v),1,6);
+                    else if(parts[0]=="textureSharp")edited.sharp=Mathf.Clamp(Mathf.RoundToInt(v),1,6);
+                    else edited.scale=v;
+                    TextureStyles.Clamp(edited);
+                    TouchTextureUsers(TextureStyles.PresetCount+textureEdit);
+                    SaveTextures();
+                    break;
                 case "edge":ChangeSnap(Game.Tools.Snap.ExistingGeometry);break;
                 case "road":ChangeSnap(Game.Tools.Snap.NetSide);break;
                 case "objectSide":ChangeSnap(Game.Tools.Snap.ObjectSide);break;

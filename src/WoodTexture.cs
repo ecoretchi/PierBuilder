@@ -23,7 +23,10 @@ namespace PierBuilder
             if(mat==null)return;
             grain=Mathf.Clamp(grain,1,4);knots=Mathf.Clamp(knots,0,5);noise=Mathf.Clamp(noise,1,6);wave=Mathf.Clamp(wave,1,6);photo=Mathf.Clamp(photo,0,Photos.Length-1);sharp=Mathf.Clamp(sharp,1,6);
             Texture2D albedo=null,normal=null;
-            if(photo>0)LoadPhoto(photo,sharp,out albedo,out normal);
+            if(photo>0){
+                try{LoadPhoto(photo,sharp,out albedo,out normal);}
+                catch(System.Exception error){albedo=null;normal=null;PierLog.Error(error);}
+            }
             if(albedo==null||normal==null){
                 int key=((grain*10+knots)*10+noise)*100+wave*10+sharp;
                 if(!albedos.TryGetValue(key,out albedo)||!normals.TryGetValue(key,out normal)){
@@ -112,7 +115,7 @@ namespace PierBuilder
             }
         }
         static string PhotoFile(string file){
-            foreach(var root in new[]{AssemblyFolder(),System.IO.Path.GetDirectoryName(WoodStyles.DefaultPath)}){
+            foreach(var root in new[]{ModFolder(),AssemblyFolder()}){
                 if(string.IsNullOrEmpty(root))continue;
                 try{
                     string path=System.IO.Path.Combine(root,"images","pierbuilder",file);
@@ -120,6 +123,12 @@ namespace PierBuilder
                 }catch(System.Exception){}
             }
             return null;
+        }
+        static string ModFolder(){
+            try{
+                string folder=System.IO.Path.GetDirectoryName(WoodStyles.DefaultPath);
+                return !string.IsNullOrEmpty(folder)&&System.IO.Directory.Exists(folder)?folder:null;
+            }catch(System.Exception){return null;}
         }
         static string AssemblyFolder(){
             try{

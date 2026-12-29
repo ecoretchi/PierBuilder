@@ -15,8 +15,8 @@ namespace PierBuilder
         List<int>[] faces=new List<int>[6];
         Material[] seeds;
         static Vector3 At(Vector2 p,float h)=>new Vector3(p.x,h,p.y);
-        bool textureTurn;
-        float textureScale=1f;
+        bool textureTurn,postTextureTurn;
+        float textureScale=1f,postTextureScale=1f;
         static Vector2 BoardUv(Vector3 point,Vector3 origin,Vector3 along,Vector3 across,bool turn,float scale){
             var flat=new Vector3(point.x-origin.x,0,point.z-origin.z);
             float length=Mathf.Max(.05f,new Vector2(along.x,along.z).magnitude);
@@ -39,8 +39,9 @@ namespace PierBuilder
                 double angle=i*Math.PI*2/sides;
                 var rim=At(center,top)+new Vector3((float)Math.Cos(angle),0,(float)Math.Sin(angle))*radius;
                 vertices.Add(rim);vertices.Add(rim+down);
-                float u=i/(float)sides;
-                uv.Add(new Vector2(u,1));uv.Add(new Vector2(u,0));
+                float u=i/(float)sides*postTextureScale,v=postTextureScale;
+                uv.Add(postTextureTurn?new Vector2(v,u):new Vector2(u,v));
+                uv.Add(postTextureTurn?new Vector2(0,u):new Vector2(u,0));
             }
             for(int i=0;i<sides;i++){
                 int a=start+i*2,b=start+(i+1)*2;
@@ -103,6 +104,8 @@ namespace PierBuilder
                 var style=part.style;style.Ensure(part.points.Count);
                 textureTurn=style.textureTurn;
                 textureScale=style.textureScale<=0?1f:style.textureScale;
+                postTextureTurn=false;
+                postTextureScale=1f;
                 int tint=partIndex*span;brace=tint+span-1;
                 var first=style.BoardWood(0);
                 int boards=style.Boards();
@@ -118,7 +121,8 @@ namespace PierBuilder
                     else c=(i<2?first:second)*(style.variation&&(i%2)==1?.92f:1f);
                     c.a=1;
                     foreach(var key in new[]{"_BaseColor","_Color","_UnlitColor"})if(palette[tint+i].HasProperty(key))palette[tint+i].SetColor(key,c);
-                    WoodTexture.Apply(palette[tint+i],style.textureGrain,style.textureKnots,style.textureNoise,style.textureWave,style.texturePhoto,style.textureSharp);
+                    if(i==span-1)WoodTexture.Apply(palette[tint+i],4,5,3,3,0,3);
+                    else WoodTexture.Apply(palette[tint+i],style.textureGrain,style.textureKnots,style.textureNoise,style.textureWave,style.texturePhoto,style.textureSharp);
                 }
                 if(style.Error(part.points)==null)
                     Deck.Generate(part.points,(a,b,c,d,row)=>{
@@ -130,7 +134,13 @@ namespace PierBuilder
                         if(depth<=style.thickness)return;
                         Piles++;
                         Cylinder(q,h-style.thickness*.5f,style.diameter*.5f,depth,10,tint+span-1);
-                    },style,(a,b)=>TimberFrame.Span(a,b,h,style,ground,Beam));
+                    },style,(a,b)=>{
+                        textureTurn=false;
+                        textureScale=1f;
+                        TimberFrame.Span(a,b,h,style,ground,Beam);
+                        textureTurn=style.textureTurn;
+                        textureScale=style.textureScale<=0?1f:style.textureScale;
+                    });
                 void Piece(Vector2 center,Vector2 u,float width,float depth,float bottom,float height,int material){
                     var x=u*(width*.5f);var z=new Vector2(-u.y,u.x)*(depth*.5f);
                     float y=h+bottom+height;

@@ -86,6 +86,45 @@ namespace PierBuilder
             if(textureSharp<=0)textureSharp=3;
             textureSharp=Math.Max(1,Math.Min(6,textureSharp));
             texturePhoto=Math.Max(0,Math.Min(2,texturePhoto));
+            if(!texturePick){
+                textureSlot=texturePhoto==1?1:texturePhoto==2?2:texturePhoto==0&&textureGrain==4&&textureKnots==5&&textureNoise==3&&textureWave==3&&textureSharp==3&&Math.Abs(textureScale-1f)<.001f?0:-1;
+                texturePick=true;
+            }
+            if(textureRev<1){
+                textureSlot=ShiftPresetSlot(textureSlot,texturePhoto);
+                postTextureSlot=ShiftPresetSlot(postTextureSlot,postTexturePhoto);
+                textureRev=1;
+            }
+            if(textureRev<2){
+                textureSlot=ShiftFileSlot(textureSlot,texturePhoto);
+                postTextureSlot=ShiftFileSlot(postTextureSlot,postTexturePhoto);
+                textureRev=2;
+            }
+            if(textureSlot< -1)textureSlot=-1;
+            if(!postTextureSet){
+                postTextureGrain=textureGrain;postTextureKnots=textureKnots;postTextureNoise=textureNoise;postTextureWave=textureWave;postTextureSharp=textureSharp;postTexturePhoto=texturePhoto;postTextureScale=textureScale;postTextureTurn=textureTurn;postTextureSlot=textureSlot;
+                postTextureSet=true;
+            }
+            postTextureGrain=Math.Max(1,Math.Min(4,postTextureGrain<=0?4:postTextureGrain));
+            postTextureKnots=Math.Max(0,Math.Min(5,postTextureKnots));
+            postTextureNoise=Math.Max(1,Math.Min(6,postTextureNoise<=0?3:postTextureNoise));
+            postTextureWave=Math.Max(1,Math.Min(6,postTextureWave<=0?3:postTextureWave));
+            postTextureSharp=Math.Max(1,Math.Min(6,postTextureSharp<=0?3:postTextureSharp));
+            postTextureScale=SnapTextureScale(postTextureScale);
+            postTexturePhoto=Math.Max(0,Math.Min(2,postTexturePhoto));
+            if(postTextureSlot< -1)postTextureSlot=-1;
+        }
+        internal static int ShiftPresetSlot(int slot,int photo){
+            if(photo==1||photo==2)return -1;
+            if(slot>=3)return slot+2;
+            if(slot==1||slot==2)return -1;
+            return slot;
+        }
+        internal static int ShiftFileSlot(int slot,int photo){
+            if(photo==1)return 0;
+            if(photo==2)return 1;
+            if(slot>=0)return slot+2;
+            return slot;
         }
         internal static int SnapTileSize(float value){
             int[] steps={10,16,26,42,50,68,100};
@@ -94,7 +133,7 @@ namespace PierBuilder
             foreach(int step in steps)if(Math.Abs(step-next)<Math.Abs(best-next))best=step;
             return best;
         }
-        static float SnapTextureScale(float value){
+        internal static float SnapTextureScale(float value){
             float[] steps={.1f,.2f,.25f,.5f,.75f,1f};
             if(value<=0)return 1f;
             float best=steps[0];
@@ -229,9 +268,11 @@ namespace PierBuilder
         public int railColor=1;
         public bool railColorSet;
         public bool posts=true,braces=true,variation=true,boardTurn,textureTurn,randomShades;
-        public bool textureGen,textureSharpSet;
-        public int textureGrain=4,textureKnots=5,textureNoise=3,textureWave=3,textureSharp=3,texturePhoto;
+        public bool textureGen,textureSharpSet,texturePick,postTextureSet,postTextureTurn;
+        public int textureGrain=4,textureKnots=5,textureNoise=3,textureWave=3,textureSharp=3,texturePhoto,textureSlot,textureRev;
         public float textureScale=1f;
+        public int postTextureGrain=4,postTextureKnots=5,postTextureNoise=3,postTextureWave=3,postTextureSharp=3,postTexturePhoto,postTextureSlot;
+        public float postTextureScale=1f;
         public int shadeSeed;
         internal int BoardSlot(int row){
             int boards=Boards();
