@@ -75,44 +75,95 @@ namespace PierBuilder
                 if(loop.Count>=3)result.Add(loop);
             }
         }
-        // People do not cross from one area to another, even side by side. So a walk around a hole stays in one piece
-        // and gets a slit no wider than a finger, which opens the hole to the outside.
-        Paths64 Slit(Paths64 paths){
-            for(int guard=0;guard<4096;guard++){
-                var hole=paths.Find(p=>!Clipper.IsPositive(p));
-                if(hole==null)return paths;
-                Path64 best=null;double least=double.MaxValue;
-                for(int i=0;i<hole.Count;i++){
-                    var a=hole[i];var b=hole[(i+1)%hole.Count];
-                    double dx=b.X-a.X,dy=b.Y-a.Y,length=Math.Sqrt(dx*dx+dy*dy);
-                    if(length<20)continue;
-                    dx/=length;dy/=length;
-                    // The walk lies to the left of its outline, around a hole too.
-                    double nx=-dy,ny=dx;
-                    foreach(double share in new[]{.5,.3,.7}){
-                        double x=a.X+(b.X-a.X)*share,y=a.Y+(b.Y-a.Y)*share,far=double.MaxValue;
-                        bool own=false;
-                        foreach(var other in paths)for(int k=0;k<other.Count;k++){
-                            if(other==hole&&k==i)continue;
+        // People do not cross from one area to another, even side by side. So a walk around holes stays in one piece: a cut opens
+        // every hole to the next one or to the outside. Its two sides are laid on each other again, so no floor is lost.
+        // Null when a hole cannot be opened.
+        List<List<Vector2>> Whole(Paths64 paths){
+            var walks=new List<List<Vector2>>();
+            var cuts=new List<(Vector2 from,Vector2 to)>();
+            if(paths.Exists(p=>!Clipper.IsPositive(p))){
+                var root=new int[paths.Count];for(int i=0;i<root.Length;i++)root[i]=i;
+                int Top(int i){while(root[i]!=i)i=root[i];return i;}
+                var slits=new Paths64();
+                for(int h=0;h<paths.Count;h++){
+                    if(Clipper.IsPositive(paths[h]))continue;
+                    if(!Cut(paths,h,j=>Top(j)!=Top(h),cuts,out var cut,out int target))return null;
+                    // A cut leads out of the tree of its own hole, so no two of them ever close a ring.
+                    root[Top(h)]=Top(target);
+                    cuts.Add(cut);
+                    var way=(cut.to-cut.from).normalized;var side=new Vector2(-way.y,way.x)*Half;
+                    var from=cut.from-way*2;var to=cut.to+way*2;
+                    slits.Add(new Path64{Round(from-side),Round(from+side),Round(to+side),Round(to-side)});
+                    if(!Clipper.IsPositive(slits[slits.Count-1]))slits[slits.Count-1].Reverse();
+                }
+                int outside=0,pieces=0;foreach(var p in paths)if(Clipper.IsPositive(p))outside++;
+                paths=Clipper.Difference(paths,slits,FillRule.NonZero);
+                foreach(var p in paths){if(!Clipper.IsPositive(p))return null;pieces++;}
+                if(pieces!=outside)return null;
+            }
+            foreach(var path in paths){
+                if(Clipper.Area(path)<.05*Scale*Scale)continue;
+                var loop=new List<Vector2>();
+                foreach(var p in Clipper.TrimCollinear(path)){
+                    var q=new Vector2(p.X,p.Y);
+                    foreach(var (from,to) in cuts){
+                        var way=to-from;float length=way.magnitude;way/=length;
+                        float at=Vector2.Dot(q-from,way),off=Math.Abs((q.x-from.x)*way.y-(q.y-from.y)*way.x);
+                        if(off<Half+1.5f&&at>-4&&at<length+4){q=from+way*Mathf.Clamp(at,0,length);break;}
+                    }
+                    loop.Add(origin+u*(q.x/Scale)+v*(q.y/Scale));
+                }
+                if(loop.Count>=3)walks.Add(loop);
+            }
+            return walks;
+        }
+        // Millimetres to either side of a cut while it is made.
+        const float Half=3;
+        static Point64 Round(Vector2 p)=>new Point64((long)Math.Round(p.x),(long)Math.Round(p.y));
+        // The shortest way from a hole across the floor to another outline, away from the stairs and from the other cuts.
+        bool Cut(Paths64 paths,int hole,Func<int,bool> allowed,List<(Vector2 from,Vector2 to)> cuts,out (Vector2 from,Vector2 to) best,out int target){
+            best=default;target=-1;double least=double.MaxValue;var ring=paths[hole];
+            for(int i=0;i<ring.Count;i++){
+                var a=ring[i];var b=ring[(i+1)%ring.Count];
+                double dx=b.X-a.X,dy=b.Y-a.Y,length=Math.Sqrt(dx*dx+dy*dy);
+                if(length<60)continue;
+                dx/=length;dy/=length;
+                // The walk lies to the left of its outline, around a hole too.
+                double nx=-dy,ny=dx;
+                foreach(double share in new[]{.5,.3,.7,.12,.88}){
+                    double x=a.X+(b.X-a.X)*share,y=a.Y+(b.Y-a.Y)*share,far=double.MaxValue,rest=0;int hit=-1;
+                    for(int j=0;j<paths.Count;j++){
+                        var other=paths[j];
+                        for(int k=0;k<other.Count;k++){
+                            if(j==hole&&k==i)continue;
                             var c=other[k];var d=other[(k+1)%other.Count];
                             double ex=d.X-c.X,ey=d.Y-c.Y,cross=nx*ey-ny*ex;
                             if(Math.Abs(cross)<1e-6)continue;
                             double t=((c.X-x)*ey-(c.Y-y)*ex)/cross,s=((c.X-x)*ny-(c.Y-y)*nx)/cross;
-                            // A cut that ends at its own hole would tear a piece off.
-                            if(t>1&&s>=-1e-6&&s<=1+1e-6&&t<far){far=t;own=other==hole;}
+                            if(t>1&&s>=-1e-6&&s<=1+1e-6&&t<far){far=t;hit=j;rest=Math.Min(s,1-s)*Math.Sqrt(ex*ex+ey*ey);}
                         }
-                        if(own||far==double.MaxValue)continue;
-                        Point64 At(double along,double out_)=>new Point64((long)Math.Round(x+dx*along+nx*out_),(long)Math.Round(y+dy*along+ny*out_));
-                        var cut=new Path64{At(-3,-2),At(3,-2),At(3,far+2),At(-3,far+2)};
-                        double cost=far;
-                        foreach(var strip in strips)if(Clipper.Intersect(strip.path,new Paths64{cut},FillRule.NonZero).Count>0)cost+=1e9;
-                        if(cost<least){least=cost;best=cut;}
                     }
+                    // Not into a corner, and never back to where it came from.
+                    if(hit<0||rest<20||far>=least||!allowed(hit))continue;
+                    var from=new Vector2((float)x,(float)y);var to=new Vector2((float)(x+nx*far),(float)(y+ny*far));
+                    if(cuts.Exists(cut=>Close(from,to,cut.from,cut.to)))continue;
+                    double cost=far;
+                    if(cost<least&&strips.Count>0){
+                        var way=new Vector2((float)dx,(float)dy)*Half;
+                        var slit=new Path64{Round(from-way),Round(from+way),Round(to+way),Round(to-way)};if(!Clipper.IsPositive(slit))slit.Reverse();
+                        foreach(var strip in strips)if(Clipper.Intersect(strip.path,new Paths64{slit},FillRule.NonZero).Count>0)cost+=1e9;
+                    }
+                    if(cost<least){least=cost;best=(from,to);target=hit;}
                 }
-                if(best==null)throw new InvalidOperationException("Area hole without a way out");
-                paths=Clipper.Difference(paths,new Paths64{best},FillRule.NonZero);
             }
-            throw new InvalidOperationException("Invalid area subdivision");
+            return target>=0;
+        }
+        // Two cuts that cross or come nearer than a few steps would leave a sliver between them.
+        static bool Close(Vector2 a,Vector2 b,Vector2 c,Vector2 d){
+            float Turn(Vector2 p,Vector2 q,Vector2 r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+            if(Turn(a,b,c)>0!=Turn(a,b,d)>0&&Turn(c,d,a)>0!=Turn(c,d,b)>0)return true;
+            float Far(Vector2 p,Vector2 q,Vector2 r)=>(q+(r-q)*Mathf.Clamp01(Vector2.Dot(p-q,r-q)/Math.Max(1,(r-q).sqrMagnitude))-p).magnitude;
+            return Math.Min(Math.Min(Far(a,c,d),Far(b,c,d)),Math.Min(Far(c,a,b),Far(d,a,b)))<250;
         }
         // Cut a regular lattice out of the usable interior. Only the tiles at
         // the outside are clipped; a full tile never includes the gap.
@@ -167,10 +218,10 @@ namespace PierBuilder
                 if(walk.Count==0)continue;
                 foreach(var strip in layout.strips)if(home[Of(links,strip.flight)].net==net)walk.AddRange(strip.path);
                 int before=layout.walks.Count;
-                // Only decks joined by stairs are kept in one piece, all the others are divided as they always were.
-                bool joined=links!=null&&links.Exists(link=>link.flight?.cut!=null&&home[link.partA].net==net);
-                if(joined)layout.Emit(layout.Slit(Clipper.Union(walk,FillRule.NonZero)),layout.walks);
-                else layout.Halve(walk,layout.walks);
+                // Everything that hangs together is one area, whether by stairs or side by side. Decks that stand apart stay apart.
+                walk=Clipper.Union(walk,FillRule.NonZero);
+                var whole=layout.Whole(walk);
+                if(whole!=null)layout.walks.AddRange(whole);else layout.Halve(walk,layout.walks);
                 for(int i=before;i<layout.walks.Count;i++)layout.Raise(layout.walks[i],floors);
             }
             return layout.walks.Count==0?null:layout;
@@ -185,15 +236,22 @@ namespace PierBuilder
             float early=(knots.Count>0?-knots[0].x:0)+.1f,half=flight.width*.5f;
             float gap=Math.Max(flight.Gap(-half),flight.Gap(half));
             var strip=new Strip{flight=flight,knots=knots,half=half-Walkway.Side,start=-gap-Past,end=flight.run+Past};
-            // On to the path at the outer end.
-            if(lower==null)strip.start-=flight.beyond;
-            if(upper==null)strip.end+=flight.beyond;
             var stands=flight.outside?lower:upper;
             var closed=flight.outside?Box(flight,half+Aside,-early,flight.run+Past):Box(flight,half+Aside,-Past,flight.run+early);
             var around=Box(flight,half+Aside+Apron,-gap-Onto,flight.run+Onto);
             foreach(var floor in new[]{upper,lower})if(floor!=null)floor.core=Clipper.Difference(floor.core,around,FillRule.NonZero);
             if(stands!=null)stands.safe=Clipper.Difference(stands.safe,closed,FillRule.NonZero);
             var path=Box(flight,strip.half,strip.start,strip.end);
+            if(flight.tip!=null){
+                // On to the path at the outer end, along its side and not square.
+                bool down=lower==null;
+                var ring=new List<Vector2>(flight.tip);
+                float inner=down?strip.end:strip.start,most=down?0:flight.run;
+                foreach(var p in ring){float depth=Vector2.Dot(p-flight.foot,flight.inward);most=down?Math.Min(most,depth):Math.Max(most,depth);}
+                ring.Add(flight.At(strip.half,inner));ring.Add(flight.At(-strip.half,inner));
+                path=new Paths64{Local(ring)};
+                if(down)strip.start=most;else strip.end=most;
+            }
             var ends=new List<(Floor floor,float near,float far)>{(upper,flight.run,flight.run+Onto),(lower,-gap-Onto,-gap)};
             foreach(var (floor,near,far) in ends)if(floor!=null)
                 path.AddRange(Clipper.Intersect(Box(flight,strip.half,near,far),floor.bare,FillRule.NonZero));
@@ -211,7 +269,9 @@ namespace PierBuilder
                     float s0=Vector2.Dot(a-f.foot,f.along),s1=Vector2.Dot(b-f.foot,f.along);
                     if(Math.Abs(Math.Abs(s0)-strip.half)>.005f||Math.Abs(s0-s1)>.005f)continue;
                     float d0=Vector2.Dot(a-f.foot,f.inward),d1=Vector2.Dot(b-f.foot,f.inward),low=Math.Min(d0,d1),high=Math.Max(d0,d1);
-                    var more=strip.knots.FindAll(k=>k.x>low+.02f&&k.x<high-.02f);
+                    // Right before the end of the walk a point is left out when the floor is level from there on, the game cannot divide such a stub.
+                    bool Stub(float x,float end)=>Math.Abs(x-end)<.15f&&Math.Abs(Walkway.Level(strip.knots,x,f)-Walkway.Level(strip.knots,end,f))<.02f;
+                    var more=strip.knots.FindAll(k=>k.x>low+.02f&&k.x<high-.02f&&!Stub(k.x,low)&&!Stub(k.x,high));
                     // Two slopes may meet in one place, it is one point all the same.
                     for(int k=more.Count-1;k>0;k--)if(more[k].x-more[k-1].x<.02f)more.RemoveAt(k);
                     if(d1<d0)more.Reverse();
@@ -251,6 +311,12 @@ namespace PierBuilder
                 if(part.style.seating!=0)furniture.Add(path);
             }
             deck=Clipper.Union(deck,FillRule.NonZero);
+            // Sides this close are one side for the exits and the rails, so they are for the walk.
+            if(parts.Count>1&&deck.Count>1){
+                double touch=Join.Touch*Scale*.5+1;
+                deck.AddRange(Clipper.InflatePaths(Clipper.InflatePaths(deck,touch,JoinType.Miter,EndType.Polygon),-touch,JoinType.Miter,EndType.Polygon));
+                deck=Clipper.Union(deck,FillRule.NonZero);
+            }
             var bare=Clipper.InflatePaths(deck,-420,JoinType.Miter,EndType.Polygon);
             var safe=bare;
             if(furniture.Count>0){

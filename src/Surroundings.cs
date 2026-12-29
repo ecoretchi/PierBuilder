@@ -36,7 +36,7 @@ namespace PierBuilder
                 if(!Usable(owner)||!em.HasBuffer<Game.Net.SubLane>(owner))return;
                 foreach(var item in em.GetBuffer<Game.Net.SubLane>(owner,true))lanes.Add(item.m_SubLane);
             }
-            foreach(var e in nets)Collect(e);
+            foreach(var e in nets)if(!Own(e))Collect(e);
             foreach(var e in hits){Collect(e);Thing(e,lowest,highest,site);}
             foreach(var e in lanes)Way(e,regions,highest,ground,site);
         }
@@ -64,6 +64,8 @@ namespace PierBuilder
             if(walk)site.lanes.AddRange(pieces);
             else foreach(var piece in pieces)site.roads.Add(piece.Outline());
         }
+        // The net along the walkways of a pier is no path of the city.
+        bool Own(Entity e)=>em.HasComponent<PierWalk>(e)&&em.GetComponentData<PierWalk>(e).pier is var pier&&pier!=Entity.Null&&em.Exists(pier);
         internal static ulong Id(Entity e)=>(ulong)(uint)e.Index<<32|(uint)e.Version;
         internal static Entity Of(ulong id)=>new Entity{Index=(int)(uint)(id>>32),Version=(int)(uint)id};
         internal bool Alive(Entity e)=>e!=Entity.Null&&Usable(e);
@@ -218,6 +220,7 @@ namespace PierBuilder
                 return;
             }
             watch.Forget(item.Id);
+            LayAxis(item,area,links,aims);
             if(TieExits(item,area,aims)){tries.Remove(item.Id);return;}
             // The lanes of a new area appear a frame or two after it.
             tries.TryGetValue(item.Id,out int count);tries[item.Id]=++count;

@@ -74,8 +74,9 @@ namespace PierBuilder
         internal float Steps=>run-approach;
         // A flight that leaves the deck may end short of a path. Level floor covers the rest of the way, it is a part of the run.
         internal float approach;
-        // From the end of the floor to the middle of the exit's meeting with a path that runs aslant.
-        internal float beyond;
+        // Where the walk ends outside: a line across the exit, past the boards and the rails, on the path or on the land.
+        // Null when the way ends on a deck.
+        internal List<Vector2> tip;
         // The path already touches the deck: people walk here, nothing is built.
         internal bool bare;
         // The corner between the end of the floor and such a path, at the height of the outer end.

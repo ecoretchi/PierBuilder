@@ -614,7 +614,7 @@ Console.WriteLine("PASS deck ray hits the pier plane");
         var aim=Only(Of10(Deck10(home,0,(1,.5f))),Land(level),out var made);
         Is(aim.kind==AimKind.Ground&&made.Count==1&&Near(made[0].flight.low,level)&&Near(made[0].flight.high,3)&&Near(aim.free,made[0].flight.run),"down to "+level);
     }
-    Is(Only(Of10(Deck10(home,0,(1,.5f))),Land(2.95f),out var stepless).kind==AimKind.Ground&&stepless.Count==0,"land level with the deck");
+    Is(Only(Of10(Deck10(home,0,(1,.5f))),Land(2.95f),out var stepless).kind==AimKind.Ground&&stepless.Count==1&&stepless[0].flight.bare,"land level with the deck");
 
     // Shapes at their limits, down and up: level, one step, small steps, steps, a ramp of one to five, and steps again where it is too long.
     foreach(bool up in new[]{false,true})foreach(var (rise,free,kind,parts) in new[]{(.15f,8f,FlightKind.Flat,0),(.16f,8f,FlightKind.SmallSteps,1),(.18f,8f,FlightKind.SmallSteps,1),(.19f,8f,FlightKind.SmallSteps,1),(.3f,8f,FlightKind.SmallSteps,1),(.31f,8f,FlightKind.SmallSteps,2),
@@ -666,7 +666,7 @@ Console.WriteLine("PASS deck ray hits the pier plane");
             var q10=zone10.walks[0][k];if(q10.x>end){end=q10.x;at=zone10.walkLevels[0][k];}
             if(q10.x<9.6f)edge10=zone10.walkLevels[0][k];
         }
-        Is(end>15.4f&&end<15.6f&&Near(at,level)&&Near(edge10,3),"walk to the path "+end+" "+at);
+        Is(end>15.98f&&end<16.02f&&Near(at,level)&&Near(edge10,3),"walk to the path "+end+" "+at);
     }
 
     // What is built on the way to a path: a floor without gaps from the deck to the path, down, up and level, nothing over the path itself.
@@ -717,7 +717,7 @@ Console.WriteLine("PASS deck ray hits the pier plane");
         Is(holes10<=f.run/.05f*.12f,name+"holes in the floor "+holes10);
         if(aslant&&f.wedge!=null){
             foreach(var q10 in f.wedge)Is(!Picking.Contains(lane10,new Vector2(q10.x-(f.run<.11f?.15f:.01f),q10.y)),name+"corner over the path");
-            Is(f.beyond>.1f,name+"way beyond the floor");
+            Is(f.tip!=null,name+"way beyond the floor");
         }
         // The walk: no two points in one place, and the slope only where the steps are.
         var zone10=ZoneLayout.Create(pier10,false,made);Is(zone10.walks.Count==1,name+"walk");
@@ -808,6 +808,238 @@ Console.WriteLine("PASS deck ray hits the pier plane");
         Is(renewal.Run(2,0,true,()=>ZoneSync.Same,()=>shows++,_=>reports++)&&shows==2,"same areas, other stairs");
         renewal.Need(3);renewal.Forget(3);Is(!renewal.Waits(3)&&!renewal.Due(3,99),"a pier that is gone");
     }
+    // The walkers' line of a walkway: on the axis at the height of its deck, down the stairs by their profile, and only through marked exits.
+    {
+        int nets=0,ends10=0;float steepest=0;
+        Part Walk10(List<Vector2> axis,float wide,float up,params (int edge,float t)[] exits){
+            var part=Deck10(WalkPath.Outline(axis,wide),up,exits);part.axis=new List<Vector2>(axis);part.pathWidth=wide;return part;
+        }
+        // A walkway of n points has the outline left 0..n-1, right n-1..0: edge n-1 is the far end, 2n-1 the near one.
+        WalkNet Net(Plan plan,Site site,out List<Aim> aims,out List<Link> made,float longest=32){
+            made=Stairs.Of(plan,site,out aims);var net=WalkNet.Create(plan,made,aims,site?.ground,longest);nets++;
+            Is(net.Text()==WalkNet.Create(plan.Copy(),Stairs.Of(plan.Copy(),site,out var again),again,site?.ground,longest).Text(),"line counted twice");
+            foreach(var span in net.spans){
+                var a=net.spots[span.from].at;var b=net.spots[span.to].at;float run=new Vector2(b.x-a.x,b.z-a.z).magnitude;
+                Is(run>.05f&&run<=longest+.01f,"length of a span "+run);
+                steepest=Math.Max(steepest,Math.Abs(b.y-a.y)/run);
+                // Heights in between, not only at the nodes.
+                for(int k=0;k<=8;k++){
+                    var p=Vector3.Lerp(a,b,k/8f);float want=net.Height(new Vector2(p.x,p.z),out _);
+                    Is(Math.Abs(want-p.y)<.12f,"line off the floor by "+(want-p.y)+" at "+p);
+                    if(site?.ground!=null){float over=p.y-site.ground(new Vector2(p.x,p.z));Is(over>span.low-.6f&&over<span.high+.6f,"height over the land");}
+                }
+            }
+            foreach(var spot in net.spots)Is(!float.IsNaN(spot.at.x+spot.at.y+spot.at.z)&&net.spans.Exists(s=>net.spots[s.from].Equals(spot)||net.spots[s.to].Equals(spot)),"node without a span");
+            return net;
+        }
+        // Loose ends lie inside the walking area, where the game joins them by itself.
+        void Ends(WalkNet net,Plan plan,List<Link> made,string what){
+            var zones=ZoneLayout.Create(plan,false,made);
+            for(int n=0;n<net.spots.Count;n++){
+                if(net.spans.FindAll(s=>s.from==n||s.to==n).Count!=1)continue;
+                var p=net.spots[n].at;var q10=new Vector2(p.x,p.z);
+                Is(zones.walks.Exists(zone=>Picking.Contains(zone,q10)),what+" end outside the walking area "+p);ends10++;
+            }
+        }
+        var straight=new List<Vector2>{new(0,0),new(30,0)};var bent10=new List<Vector2>{new(0,0),new(20,0),new(20,15),new(40,25)};
+        // Hills, a river and a slope below change nothing but the height over the land.
+        var lands=new List<Func<Vector2,float>>{_=>1,q=>1+(float)Math.Sin(q.x*.4f)*1.5f,q=>q.x>10&&q.x<25?-8:2.5f,q=>q.x*.1f-2};
+        string line0=null;
+        foreach(var land in lands)foreach(float up in new[]{0f,-2.5f,4f}){
+            var pier10=Of10(Walk10(bent10,4,up));
+            var net=Net(pier10,new Site{ground=land,dry=_=>true},out _,out var made);
+            Is(net.Groups()==1&&net.spans.Count==3&&net.gaps.Count==0&&made.Count==0,"plain walkway "+net.spans.Count);
+            foreach(var spot in net.spots)Is(Near(spot.at.y,3+up)&&spot.part==0,"height of the axis "+spot.at.y);
+            Ends(net,pier10,made,"plain");
+            if(up==0){line0=line0??net.Text();Is(line0==net.Text(),"the land moved the line");}
+            if(land==lands[2]){float deepest=float.MinValue;foreach(var s in net.spans)deepest=Math.Max(deepest,s.high);Is(Near(deepest,11+up),"over the river "+deepest);}
+        }
+        Is(Net(Of10(Walk10(bent10,4,0)),Land(),out _,out _,8).spans.TrueForAll(s=>s.Axis),"cut spans");
+        // A contour without an axis has no line, whatever its exits.
+        Is(Net(Of10(Deck10(home,0,(1,.5f))),rich,out _,out _).spans.Count==0,"line on a plain contour");
+        // One marked end: the line goes down there, the other end stays inside. Nothing leaves through an unmarked side.
+        foreach(int side in new[]{0,1,2,3}){
+            var pier10=Of10(Walk10(straight,4,0,(side,.5f)));
+            var net=Net(pier10,Land(),out var aims,out var made);
+            Is(made.Count==1&&aims[0].kind==AimKind.Ground&&net.Groups()==1,"exit on side "+side+" "+net.Groups()+" "+string.Join(",",net.gaps));
+            float lowest=99;int beyond=0;
+            foreach(var spot in net.spots){
+                lowest=Math.Min(lowest,spot.at.y);var q10=new Vector2(spot.at.x,spot.at.z);
+                if(Picking.Contains(pier10.parts[0].points,q10))continue;
+                beyond++;Is(Math.Abs(Vector2.Dot(q10-aims[0].center,aims[0].Along))<.05f&&Vector2.Dot(q10-aims[0].center,aims[0].outward)>-.05f,"left the pier beside the exit "+spot.at);
+            }
+            Is(beyond>0&&Near(lowest,1)&&net.spans.Exists(s=>!s.Axis),"foot of the stairs "+lowest);
+            Ends(net,pier10,made,"side "+side);
+        }
+        // To a path and to a sidewalk: the line ends where the join of the exit starts, at the height of the path.
+        foreach(float level in new[]{1f,3,4.5f})foreach(bool aslant in new[]{false,true}){
+            var pier10=Of10(Walk10(straight,4,0,(1,.5f)));float slip=aslant?3:0;
+            var net=Net(pier10,new Site{lanes=new List<Lane>{new Lane{from=new Vector3(36-slip,level,-10),to=new Vector3(36+slip,level,10),width=2}}},out var aims,out var made);
+            Is(aims[0].kind==AimKind.Path&&net.Groups()==1&&net.spots.Exists(s=>(s.at-new Vector3(aims[0].target.x,level,aims[0].target.y)).magnitude<.03f),"line to the path "+level+" "+aslant);
+            Ends(net,pier10,made,"path");
+        }
+        // Two walkways end to end, at every height and with the exit on either: one line that climbs.
+        foreach(float up in new[]{0f,.1f,.5f,1.5f,-1.5f,3.2f,-4.8f})foreach(bool later10 in new[]{false,true}){
+            var pier10=Of10(later10?Walk10(straight,4,0):Walk10(straight,4,0,(1,.5f)),
+                later10?Walk10(new List<Vector2>{new(30,0),new(60,0)},4,up,(3,.5f)):Walk10(new List<Vector2>{new(30,0),new(60,0)},4,up));
+            var net=Net(pier10,Land(-20),out var aims,out var made);
+            Is(aims[0].kind==AimKind.Deck&&aims[0].reason==null,"walkways meet "+aims[0].reason);
+            Is(net.Groups()==1&&net.gaps.Count==0,"one line over "+up+": "+net.Groups()+" "+string.Join(",",net.gaps));
+            Is(net.spots.Exists(s=>s.at.x<1&&Near(s.at.y,3))&&net.spots.Exists(s=>s.at.x>59&&Near(s.at.y,3+up)),"both ends at their decks");
+            Ends(net,pier10,made,"two walkways "+up);
+        }
+        // Without an exit they stay apart, even at one height.
+        Is(Net(Of10(Walk10(straight,4,0),Walk10(new List<Vector2>{new(30,0),new(60,0)},4,0)),Land(),out _,out _).Groups()==2,"joined without an exit");
+        // Off a wide deck: the line starts on the deck and goes along the walkway. The stairs may be cut into either.
+        foreach(float up in new[]{1.5f,-1.5f}){
+            var pier10=Of10(Deck10(home,0,(1,.5f)),Walk10(new List<Vector2>{new(10,5),new(40,5)},4,up));
+            var net=Net(pier10,Land(-20),out _,out var made);
+            Is(net.Groups()==1&&net.spots.Exists(s=>s.part==0&&Near(s.at.y,3))&&net.spots.Exists(s=>s.at.x>39),"from a deck to a walkway "+up);
+            Ends(net,pier10,made,"deck and walkway");
+        }
+        // Stairs cut into the walkway from its side leave a hole across the axis. The line stops there and says so.
+        {
+            var pier10=Of10(Walk10(straight,5,1.5f,(0,.5f)),Deck10(Square(10,2.5f,20,12),0));
+            var net=Net(pier10,Land(-20),out var aims,out var made);
+            Is(made.Count==1&&!made[0].flight.outside&&net.gaps.Count>0,"hole across the axis "+made.Count+" "+net.gaps.Count);
+            foreach(var span in net.spans)if(span.Axis){
+                var p=(net.spots[span.from].at+net.spots[span.to].at)*.5f;
+                Is(!Picking.Contains(made[0].flight.cut,new Vector2(p.x,p.z)),"line over the hole");
+            }
+        }
+        // An exit beside a long ramp cannot be reached straight from the axis: two pieces, and it is said.
+        {
+            var pier10=Of10(Walk10(bent10,4,0,(0,.3f)),Walk10(new List<Vector2>{new(-20,0),new(0,0)},4,-2.2f,(1,.5f)));
+            var net=Net(pier10,Land(),out _,out _);Is(net.Groups()==2&&net.gaps.Count==1,"exit beside a ramp "+net.Groups()+" "+net.gaps.Count);
+        }
+        // Too high for stairs: the exit is marked but refused, so nothing goes out there. An exit taken away leaves the plain line.
+        {
+            var high10=Of10(Walk10(straight,4,-4,(1,.5f)),Walk10(new List<Vector2>{new(30,0),new(60,0)},4,4));
+            var net=Net(high10,Land(-20),out var aims,out _);
+            Is(aims[0].reason!=null&&net.Groups()==2&&net.spans.TrueForAll(s=>s.Axis),"line through a refused exit "+aims[0].reason+" "+net.Groups());
+            var pier10=Of10(Walk10(straight,4,0,(0,.4f)));string with=Net(pier10,Land(),out _,out _).Text();
+            pier10.parts[0].style.entries.Clear();
+            string without=Net(pier10,Land(),out _,out _).Text();
+            Is(with!=without&&without==Net(Of10(Walk10(straight,4,0)),Land(),out _,out _).Text(),"exit taken away");
+        }
+        // A turned pier gives the same line turned.
+        for(int n=0;n<60;n++){
+            float angle=n*.37f,cos=(float)Math.Cos(angle),sin=(float)Math.Sin(angle);
+            Vector2 Spin(Vector2 p)=>new Vector2(700+p.x*cos-p.y*sin,-900+p.x*sin+p.y*cos);
+            float up=(n%5-2)*1.1f;
+            var flat10=Of10(Walk10(bent10,4,0,(3,.5f),(0,.8f)),Walk10(new List<Vector2>{new(-20,0),new(0,0)},4,up,(1,.5f)));
+            var round=Of10(Walk10(bent10.ConvertAll(Spin),4,0,(3,.5f),(0,.8f)),Walk10(new List<Vector2>{Spin(new(-20,0)),Spin(new(0,0))},4,up,(1,.5f)));
+            var a=Net(flat10,Land(),out _,out _);var b=Net(round,Land(),out _,out var made);
+            Is(a.spots.Count==b.spots.Count&&a.spans.Count==b.spans.Count&&a.Groups()==1,"turned line "+n+" "+a.spots.Count+" "+b.spots.Count+" "+a.Groups()+" "+string.Join(",",a.gaps)+" | "+string.Join(" ",a.spots.ConvertAll(s=>s.at.ToString()))+" | "+string.Join(" ",a.spans.ConvertAll(s=>s.from+"-"+s.to+(s.Axis?"":"e"))));
+            for(int k=0;k<a.spots.Count;k++){
+                var p=Spin(new Vector2(a.spots[k].at.x,a.spots[k].at.z));var q10=b.spots[k].at;
+                Is((p-new Vector2(q10.x,q10.z)).magnitude<.05f&&Math.Abs(q10.y-a.spots[k].at.y)<.05f,"turned node "+n);
+            }
+            Ends(b,round,made,"turned");
+        }
+        // On a walkway wide enough for a field in the middle the axis leaves the walking area, its ends do not.
+        {
+            var pier10=Of10(Walk10(straight,14,0));var net=Net(pier10,Land(),out _,out var made);Ends(net,pier10,made,"wide");
+            Is(!ZoneLayout.Create(pier10,false,made).walks.Exists(zone=>Picking.Contains(zone,new Vector2(15,0))),"the middle of a wide walkway is walked now");
+        }
+        // With a park the lawn may take the middle, but the ends of the axis stay in the walking area around it.
+        foreach(float broad10 in new[]{2f,4,8,14,20,30}){
+            var pier10=Of10(Walk10(straight,broad10,0));var net=Net(pier10,Land(),out _,out var made);var zones=ZoneLayout.Create(pier10,true,made);
+            Is(zones!=null&&net.spots.TrueForAll(s=>zones.walks.Exists(z=>Picking.Contains(z,new Vector2(s.at.x,s.at.z)))),"end on the lawn, width "+broad10);
+            Is(broad10<14||zones.parks.Count>0,"no lawn at width "+broad10);
+        }
+        Is(steepest<.75f,"steep line "+steepest);
+        Console.WriteLine($"PASS walkers' line: {nets} lines, {ends10} loose ends inside walking areas, steepest {steepest:F2}");
+    }
+    // The net along the axes: what there is becomes what there should be, and whatever the player has joined to it stays.
+    {
+        // Everything a pier has, the way the game would hold it. Paths of the player are only marked at the nodes.
+        var spots10=new List<AxisMatch.Node>();var laid10=new List<AxisPlan.Edge>();int changes=0;
+        AxisMatch Step10(AxisPlan plan){
+            var match=AxisMatch.Of(plan,spots10,laid10);changes++;
+            var next=new List<AxisMatch.Node>();var edges=new List<AxisPlan.Edge>();
+            for(int i=0;i<plan.nodes.Count;i++){
+                int from=match.nodes[i];var old=from<0?default:spots10[from];
+                next.Add(new AxisMatch.Node{at=from>=0&&old.foreign?old.at:plan.nodes[i],shared=old.shared,foreign=old.foreign});
+            }
+            foreach(var edge in plan.edges)edges.Add(edge);
+            foreach(int i in match.freeNodes)next.Add(new AxisMatch.Node{at=spots10[i].at,shared=true,loose=true});
+            for(int i=0;i<spots10.Count;i++){
+                bool used=match.nodes.Contains(i),dropped=match.dropNodes.Contains(i),freed=match.freeNodes.Contains(i);
+                Is((used?1:0)+(dropped?1:0)+(freed?1:0)<=1,"node used twice");
+                Is(!dropped||!spots10[i].shared,"somebody's node taken away");
+                if(!used&&!dropped&&!freed){Is(spots10[i].loose||spots10[i].foreign,"forgotten node");if(spots10[i].loose)next.Add(spots10[i]);}
+            }
+            for(int e=0;e<laid10.Count;e++)Is(match.edges.Contains(e)!=match.dropEdges.Contains(e),"edge neither kept nor dropped");
+            spots10=next;laid10=edges;
+            Is(AxisMatch.Of(plan,spots10,laid10).Same,"not at rest after a change");
+            return match;
+        }
+        Part Way20(List<Vector2> axis,float up,params (int edge,float t)[] exits){
+            var part=Deck10(WalkPath.Outline(axis,4),up,exits);part.axis=new List<Vector2>(axis);part.pathWidth=4;return part;
+        }
+        AxisPlan Axis10(Plan plan,Site site,Func<Vector2,float> land=null){
+            var made=Stairs.Of(plan,site,out var aims);var axis=AxisPlan.Of(plan,made,aims,land??site?.ground);
+            var zones=ZoneLayout.Create(plan,false,made);
+            for(int n=0;n<axis.nodes.Count;n++){
+                var p=axis.nodes[n];var q10=new Vector2(p.x,p.z);
+                // Ends lie in the area, there the game joins the two.
+                if(axis.edges.FindAll(e=>e.from==n||e.to==n).Count==1)Is(zones.walks.Exists(z=>Picking.Contains(z,q10)),"end of the net outside the area "+p);
+                float off10=99;foreach(var part in plan.parts)for(int k=1;k<part.axis.Count;k++){var s=part.axis[k]-part.axis[k-1];off10=Math.Min(off10,(part.axis[k-1]+s*Mathf.Clamp01(Vector2.Dot(q10-part.axis[k-1],s)/s.sqrMagnitude)-q10).magnitude);}
+                Is(off10<.05f,"net off the axis "+p);
+            }
+            foreach(var e in axis.edges)Is((axis.nodes[e.from]-axis.nodes[e.to]).magnitude<8.1f,"long edge");
+            return axis;
+        }
+        var line=new List<Vector2>{new(0,0),new(40,0),new(40,30)};
+        foreach(float up in new[]{-2.5f,0,4}){
+            foreach(var land in new Func<Vector2,float>[]{_=>1,q=>q.x>10&&q.x<30?-6:2.4f,q=>q.x*.2f-4}){
+                spots10.Clear();laid10.Clear();
+                var axis=Axis10(Of10(Way20(line,up)),new Site{ground=land,dry=_=>true});
+                Is(axis.nodes.TrueForAll(p=>Near(p.y,3+up)),"net leaves the deck");
+                foreach(var e in axis.edges){var a=axis.nodes[e.from];var b=axis.nodes[e.to];Is(Near(e.over,3+up-land(new Vector2((a.x+b.x)*.5f,(a.z+b.z)*.5f))),"height over the land "+e.over);}
+                var first=Step10(axis);Is(first.nodes.TrueForAll(i=>i<0)&&first.edges.Count>=9&&!first.Same,"first net");
+                Is(Step10(Axis10(Of10(Way20(line,up)),new Site{ground=land,dry=_=>true})).Same,"counted again after loading");
+            }
+        }
+        // An exit in the side adds a node of its own and nothing outside. Taken away, the net is the old one.
+        {
+            spots10.Clear();laid10.Clear();
+            var bare10=Axis10(Of10(Way20(line,0)),Land());Step10(bare10);
+            var exit=Axis10(Of10(Way20(line,0,(0,.33f))),Land());
+            Is(exit.nodes.TrueForAll(p=>Near(p.y,3)),"net goes out through the exit");
+            var match=Step10(exit);Is(!match.Same&&match.edges.FindAll(i=>i>=0).Count>=3,"most of the net stays "+match.edges.FindAll(i=>i>=0).Count);
+            match=Step10(bare10);Is(spots10.Count==bare10.nodes.Count&&laid10.Count==bare10.edges.Count,"exit taken away");
+            // The land is dug away under the deck: the same edges at another height.
+            var dug=Axis10(Of10(Way20(line,0)),Land(-3));match=AxisMatch.Of(dug,spots10,laid10);
+            Is(match.raise.Count==dug.edges.Count&&match.dropEdges.Count==0&&!match.edges.Contains(-1),"land changed");
+        }
+        // A path of the player at a node: it stays when the pier goes, and the next pier in the same place takes it again.
+        {
+            spots10.Clear();laid10.Clear();
+            var bare10=Axis10(Of10(Way20(line,0)),Land());Step10(bare10);
+            int at10=bare10.nodes.FindIndex(p=>p.x>10&&p.x<20);var node=spots10[at10];node.shared=true;spots10[at10]=node;
+            var gone=Step10(new AxisPlan());
+            Is(gone.freeNodes.Count==1&&gone.dropNodes.Count==bare10.nodes.Count-1&&gone.dropEdges.Count==bare10.edges.Count&&spots10.Count==1&&spots10[0].loose,"pier taken away");
+            Is(Step10(new AxisPlan()).Same&&spots10.Count==1,"a node of nobody is left alone");
+            var back=Step10(bare10);Is(back.nodes[at10]==0&&!back.Same&&spots10.Count==bare10.nodes.Count&&spots10[at10].shared&&!spots10[at10].loose,"node taken again");
+            // Another pier elsewhere does not touch it.
+            node=spots10[at10];spots10.Clear();laid10.Clear();node.loose=true;spots10.Add(node);
+            Step10(Axis10(Of10(Way20(line.ConvertAll(p=>p+new Vector2(0,100)),0)),Land()));Is(spots10.Exists(s=>s.loose&&s.at==node.at),"somebody else's node taken");
+            // The game has merged a node with the player's one: nothing to do, and it is not ours to take away.
+            spots10.Clear();laid10.Clear();Step10(bare10);node=spots10[at10];node.foreign=node.shared=true;spots10[at10]=node;
+            Is(Step10(bare10).Same,"merged node laid again and again");
+            var last=AxisMatch.Of(new AxisPlan(),spots10,laid10);Is(!last.dropNodes.Contains(at10)&&!last.freeNodes.Contains(at10)&&last.dropEdges.Count==bare10.edges.Count,"merged node taken away");
+        }
+        // No axis, no net. Two walkways joined by an exit: both have theirs, the stairs between them belong to the area.
+        Is(AxisPlan.Of(Of10(Deck10(home,0,(1,.5f))),new List<Link>(),new List<Aim>(),_=>1).edges.Count==0,"net on a plain contour");
+        {
+            spots10.Clear();laid10.Clear();
+            var two=Axis10(Of10(Way20(new List<Vector2>{new(0,0),new(30,0)},0,(1,.5f)),Way20(new List<Vector2>{new(30,0),new(60,0)},1.5f)),Land(-20));
+            Step10(two);Is(two.nodes.Exists(p=>Near(p.y,3))&&two.nodes.Exists(p=>Near(p.y,4.5f)),"two walkways");
+        }
+        Console.WriteLine($"PASS net along the axes: {changes} changes");
+    }
     // Areas are used again in order, of the same kind only, and none is left over or used twice.
     {
         var use=ZoneMatch.Reuse(new List<bool>{false,true,false,false},new List<bool>{false,false,true,true},out var spare);
@@ -831,7 +1063,7 @@ Console.WriteLine("PASS deck ray hits the pier plane");
                     for(int k=0;k<ring.Count;k++)spots.Add(new Vector3(ring[k].x,zones.walkLevels[z][k],ring[k].y));
                     most10=Math.Max(most10,ring.Count);
                     var cut=GameArea.Triangles(spots);
-                    Is(cut.Count==ring.Count-2,what+" zone "+z+" of "+ring.Count+" points gives "+cut.Count+" triangles");
+                    Is(cut.Count==ring.Count-2,what+" zone "+z+" of "+ring.Count+" points gives "+cut.Count+" triangles "+string.Join(" ",spots));
                     var lanes=GameArea.Lanes(spots,cut,out int groups);
                     Is(groups==1,what+" zone falls into "+groups);
                     graphs.Add(lanes);areas++;
@@ -895,6 +1127,130 @@ Console.WriteLine("PASS deck ray hits the pier plane");
         Is(joins>150,"few joins "+joins);
         Console.WriteLine($"PASS walk network: {areas} areas cut the way the game does, up to {most10} points, {joins} joins to paths");
     }
+    // The walk goes on for a metre past an exit, but not over the far side of a sidewalk. An area that only touches a sidewalk leads nobody anywhere, as was seen in the game.
+    {
+        int laps=0;float least=99,widest=0;
+        // The finished area against the path itself. Every sidewalk has its road right behind it.
+        void Lap(Plan plan,Site site,string what,bool free10=true){
+            var made=Stairs.Of(plan,site,out var aims);var zones=ZoneLayout.Create(plan,false,made);
+            foreach(var aim in aims){
+                if(aim.kind!=AimKind.Path&&aim.kind!=AimKind.Sidewalk){Is(false,what+" leads to no path: "+aim.reason);continue;}
+                var spot=aim.At(0,Vector2.Dot(aim.target-aim.center,aim.outward));var lane=site.lanes.Find(l=>Picking.Contains(l.Outline(),spot+aim.outward*.01f));
+                // Along the axis: from the near side of the path to the end of the area.
+                float over=0;
+                for(float d=.005f;d<3;d+=.005f){if(!zones.walks.Exists(z=>Picking.Contains(z,spot+aim.outward*d)))break;over=d;}
+                for(int z=0;z<zones.walks.Count;z++){
+                    var spots=new List<Vector3>();for(int k=0;k<zones.walks[z].Count;k++)spots.Add(new Vector3(zones.walks[z][k].x,zones.walkLevels[z][k],zones.walks[z][k].y));
+                    var cut=GameArea.Triangles(spots);Is(cut.Count==spots.Count-2,what+" cannot be divided: "+string.Join(" ",spots));
+                    var inner=GameArea.Lanes(spots,cut,out int groups);Is(groups==1&&Tie.Find(aim,plan.Level(aim.part),zones.walks[z],inner,out _),what+" is not joined");
+                }
+                least=Math.Min(least,over);widest=Math.Max(widest,over);
+                Is(over>(free10?Math.Min(.18f,lane.width*.45f):.01f)&&over<1.02f,what+" lies on the path by "+over+" at "+aim.center+" to "+aim.target+" run "+aim.flight.run+" tip "+string.Join(" ",aim.flight.tip));
+                // Nothing beside the exit, nothing past a metre from the floor or a hand's breadth from the near side, nothing on the road.
+                foreach(var zone in zones.walks){
+                    var beyond10=zone.FindAll(p=>p.x>9.99f);if(site.roads!=null)foreach(var road10 in site.roads)Is(!Join.InteriorsOverlap(beyond10,road10),what+" walks on the road");
+                    foreach(var p in zone){
+                        float depth=Vector2.Dot(p-aim.center,aim.outward),side=Math.Abs(Vector2.Dot(p-aim.center,aim.Along));
+                        if(depth<.05f)continue;
+                        Is(side<aim.width*.5f-.09f,what+" beside the exit "+p);
+                        Is(depth<Math.Max(aim.flight.bare?0:aim.flight.run,Vector2.Dot(aim.target-aim.center,aim.outward)+side*3)+1.02f,what+" too far out "+p);
+                    }
+                }
+                laps++;
+            }
+            // The boards and the rails do not follow the area.
+            foreach(var link in made)if(!link.flight.bare&&site.lanes[0].id==0)FlightShape.Build(link.flight,new Style{rail=true,railBar=true,rim=0},item=>{
+                foreach(var tip in item.top)foreach(var l in site.lanes)
+                    Is(link.flight.run<.11f||!Join.InteriorsOverlap(l.Outline(),new List<Vector2>{new(tip.x-.11f,tip.z-.01f),new(tip.x-.09f,tip.z-.01f),new(tip.x-.09f,tip.z+.01f),new(tip.x-.11f,tip.z+.01f)}),what+" built over the path "+tip);
+            });
+        }
+        foreach(float gapTo in new[]{0f,.02f,.1f,.6f,4f})foreach(float level in new[]{1.8f,2.4f,2.9f,3,3.1f,3.6f,4.2f})foreach(float slip in new[]{0f,1.5f,-3,5})
+            foreach(float broad10 in new[]{.5f,1,2,4})foreach(float door in new[]{1f,2.6f,5}){
+            var pier10=Of10(Deck10(home,0,(1,.5f)));pier10.parts[0].style.entryWidth=door;pier10.parts[0].style.Ensure(4);
+            // The near side of the sidewalk stands gapTo off the deck where it comes closest to the exit.
+            var u=new Vector2(slip,10).normalized;var n=new Vector2(u.y,-u.x);
+            float reach=Math.Abs(u.x/u.y)*door*.5f;var near=new Vector2(10+gapTo+reach,5);
+            var axis10=near+n*(broad10*.5f);var back=near+n*(broad10+.001f);
+            Lane walk10=new Lane{from=new Vector3(axis10.x-u.x*12,level,axis10.y-u.y*12),to=new Vector3(axis10.x+u.x*12,level,axis10.y+u.y*12),width=broad10,sidewalk=true};
+            var site=new Site{lanes=new List<Lane>{walk10},roads=new List<List<Vector2>>{new(){back-u*12,back-u*12+n*7,back+u*12+n*7,back+u*12}}};
+            string what=$"sidewalk {gapTo} {level} {slip} {broad10} {door}";
+            if(Stairs.Of(pier10,site,out var tried).Count==0){Is(tried[0].reason!=null&&Math.Abs(level-3)>.15f,what+" refused: "+tried[0].reason);continue;}
+            Lap(pier10,site,what);
+        }
+        Is(laps>800,"few overlaps "+laps);
+        // Around a corner: a bend cut into pieces, the exit looks at it anywhere.
+        foreach(float at10 in new[]{.15f,.3f,.5f,.7f,.85f})foreach(float turn10 in new[]{2.5f,4,8}){
+            var bend=Lane.Pieces(t=>{double g=t*Math.PI/2;return new Vector3(13+turn10-turn10*(float)Math.Cos(g),2.4f,3+turn10*(float)Math.Sin(g));},1.5f,true,7);
+            var pier10=Of10(Deck10(home,0,(1,.35f+at10*.4f)));
+            if(Stairs.Of(pier10,new Site{lanes=bend},out _).Count==0)continue;
+            Lap(pier10,new Site{lanes=bend},$"bend {at10} {turn10}");
+        }
+        // A path that ends at the exit: the game joins its end by itself, so the end has to lie in the area.
+        foreach(float broad10 in new[]{1f,2,4})foreach(float level in new[]{2.2f,3,3.7f}){
+            var pier10=Of10(Deck10(home,0,(1,.5f)));var site=new Site{lanes=new List<Lane>{Way10(13,5,25,5,level,width:broad10)}};
+            Lap(pier10,site,"path head on "+broad10+" "+level);
+            var zones=ZoneLayout.Create(pier10,false,Stairs.Of(pier10,site,out var aims));
+            Is(zones.walks.Exists(z=>Picking.Contains(z,new Vector2(13.01f,5)))&&Tie.Stock(aims[0],site.lanes[0].from)&&!Tie.Stock(aims[0],site.lanes[0].to),"end of the path outside the area");
+        }
+        // A road that covers most of a sidewalk leaves less of it, one that covers all of it closes the way.
+        foreach(var (kerb,ok) in new[]{(.3f,true),(.12f,true),(.06f,true),(-.1f,false)}){
+            var pier10=Of10(Deck10(home,0,(1,.5f)));
+            var site=new Site{lanes=new List<Lane>{Way10(14,-5,14,15,2.4f,true)},roads=new List<List<Vector2>>{Square(13+kerb,-5,20,15)}};
+            if(ok)Lap(pier10,site,"kerb "+kerb,false);else Is(Stairs.Of(pier10,site,out var aims).Count==0&&aims[0].reason!=null,"way onto the road");
+        }
+        // The land: a metre of the walk past the stairs, and past the edge itself where the land is as high as the deck.
+        float Out10(Plan plan,Site site,out Aim aim){
+            var made=Stairs.Of(plan,site,out var aims);aim=aims[0];float far10=0;
+            foreach(var zone in ZoneLayout.Create(plan,false,made).walks)foreach(var p in zone)far10=Math.Max(far10,Vector2.Dot(p-aim.center,aim.outward));
+            return far10;
+        }
+        foreach(float land in new[]{1f,2,2.95f,3}){
+            var pier10=Of10(Deck10(home,0,(1,.5f)));
+            float out10=Out10(pier10,Land(land),out var aim);float end10=aim.flight.bare?0:aim.flight.run;
+            Is(aim.kind==AimKind.Ground&&Near(out10,end10+1),"walk on the land "+land+" "+out10);
+            // Water or a drop beyond the free floor cuts it short.
+            float edge10=10+aim.flight.run+.95f;
+            Is(Out10(pier10,Land(land,q=>q.x<edge10),out aim) is float wet&&(aim.flight.bare||wet>end10+.4f)&&wet<end10+(aim.flight.bare?1.02f:.95f),"walk into the water "+wet);
+            float bank=10+aim.flight.run+.4f;
+            float fall10=Out10(pier10,new Site{ground=q=>q.x<bank?land:land-3,dry=_=>true},out aim);
+            Is(fall10>=end10-.01f&&fall10<end10+.41f,"walk over a drop "+fall10);
+            pier10.parts[0].style.entries.Clear();Is(ZoneLayout.Create(pier10,false,Stairs.Of(pier10,Land(land))).walks.TrueForAll(w=>w.TrueForAll(p=>p.x<9.6f)),"walk without an exit");
+        }
+        foreach(var site in new[]{Land(1,_=>false),Land(1,_=>null),Land(8),new Site()})Is(Out10(Of10(Deck10(home,0,(1,.5f))),site,out var aim)<.01f&&aim.kind==AimKind.None,"walk out to nothing");
+        Console.WriteLine($"PASS overlap: {laps} walks lie on their paths by {least*100:F0} to {widest*100:F0} cm");
+    }
+    // One area for all that hangs together, with stairs or without, around holes and parks. The number of areas and what hangs together are two things.
+    {
+        int most10=0,seen10=0;
+        void One(string what,int walks,Plan plan,Site site=null){
+            var made=Stairs.Of(plan,site,out _);
+            foreach(bool park in new[]{false,true}){
+                var zones=ZoneLayout.Create(plan,park,made);seen10++;
+                Is(zones.walks.Count==walks,what+" walks "+zones.walks.Count+", park "+park);
+                for(int z=0;z<walks;z++){
+                    var ring=zones.walks[z];var spots=new List<Vector3>();
+                    for(int k=0;k<ring.Count;k++)spots.Add(new Vector3(ring[k].x,zones.walkLevels[z][k],ring[k].y));
+                    var cut=GameArea.Triangles(spots);most10=Math.Max(most10,ring.Count);
+                    Is(cut.Count==ring.Count-2,what+" "+ring.Count+" points give "+cut.Count+" triangles, park "+park);
+                    GameArea.Lanes(spots,cut,out int groups);Is(groups==1,what+" falls into "+groups);
+                }
+            }
+        }
+        One("one deck",1,Of10(Deck10(home,0)));
+        One("deck with a hole",1,Of10(Deck10(Square(0,0,40,40),0)));
+        var fields=Of10(Deck10(Square(0,0,100,80),0));fields.parts[0].style.tileSize=12;fields.parts[0].style.walkWidth=2;One("many fields",1,fields);
+        // Side by side at one height, no stairs, no exits. A gap no wider than the rails allow is no gap.
+        foreach(float slit10 in new[]{0f,.03f,.07f})foreach(float up in new[]{0f,.03f})One("flush "+slit10+" "+up,1,Of10(Deck10(home,0),Deck10(Square(10+slit10,2,30,8),up),Deck10(Square(30+slit10,0,60,30),0)));
+        One("apart",2,Of10(Deck10(home,0),Deck10(Square(10.2f,0,20,10),0)));
+        One("by a corner",2,Of10(Deck10(home,0),Deck10(Square(10,10,20,20),0)));
+        One("another height without stairs",2,Of10(Deck10(home,0),Deck10(Square(10,0,20,10),1)));
+        One("another height with stairs",1,Of10(Deck10(home,0,(1,.5f)),Deck10(Square(10,0,20,10),1)));
+        // Flush, up, flush again and down, a ring of decks around a yard, and one that stands far away.
+        One("chain",2,Of10(Deck10(Square(0,0,30,30),0),Deck10(Square(30,0,60,30),0,(1,.5f)),Deck10(Square(60,0,90,30),1.5f),Deck10(Square(90,0,120,30),1.5f,(1,.5f)),Deck10(Square(120,0,150,30),-1),Deck10(Square(200,0,230,30),0)));
+        One("ring around a yard",1,Of10(Deck10(Square(0,0,40,6),0),Deck10(Square(34,6,40,34),0),Deck10(Square(0,34,40,40),0),Deck10(Square(0,6,6,34),0)));
+        One("with an exit to the land",1,Of10(Deck10(Square(0,0,30,30),0,(1,.5f)),Deck10(Square(-30,0,0,30),0,(3,.5f))),Land());
+        Console.WriteLine($"PASS one walk: {seen10} layouts, up to {most10} points in one area");
+    }
     // The same exits give the same stairs again, without the exit there are none.
     {
         var pier10=Of10(Deck10(home,0,(1,.5f)));var site=Land();
@@ -937,8 +1293,8 @@ Console.WriteLine("PASS deck ray hits the pier plane");
         var links=Stairs.Of(mixed10);Is(links.Count==1,"mixed links");
         var apart10=ZoneLayout.Create(mixed10,park);var joined=ZoneLayout.Create(mixed10,park,links);
         string Alone(ZoneLayout z)=>string.Join("|",z.walks.FindAll(w=>w[0].x>90).ConvertAll(w=>string.Join(";",w)));
-        Is(Alone(apart10)==Alone(joined)&&Alone(joined).Split('|').Length==2,"third contour changed");
-        Is(apart10.walks.Count==6&&joined.walks.Count==3,"walks "+apart10.walks.Count+" "+joined.walks.Count);
+        Is(Alone(apart10)==Alone(joined)&&Alone(joined).Split('|').Length==1,"third contour changed");
+        Is(apart10.walks.Count==3&&joined.walks.Count==2,"walks "+apart10.walks.Count+" "+joined.walks.Count);
         int climbing=0;
         for(int i=0;i<joined.walks.Count;i++){
             var ring10=joined.walks[i];var levels=joined.walkLevels[i];
@@ -983,8 +1339,8 @@ Console.WriteLine("PASS deck ray hits the pier plane");
             if(!park&&z.parks.Count>0)throw new Exception("Park off");
             if(w>=16&&InZone(z.walks,w*.5f,w*.5f)!=(park&&w>60.84))throw new Exception("Centre "+w);
             if(w==32){
-                // Without stairs a walk around a hole is divided in two and nothing is cut out of it.
-                foreach(var links in new[]{null,new List<Link>()})if(ZoneLayout.Create(shape,park,links).walks.Count!=2)throw new Exception("Old division");
+                // A walk around a hole is one area and nothing is cut out of it.
+                foreach(var links in new[]{null,new List<Link>()})if(ZoneLayout.Create(shape,park,links).walks.Count!=1)throw new Exception("Divided walk");
                 if(!InZone(z.walks,5.41f,9)||InZone(z.walks,5.43f,9))throw new Exception("Perimeter width");
                 if(park&&!InZone(z.parks,16,16))throw new Exception("Small park must remain uncut");
             }

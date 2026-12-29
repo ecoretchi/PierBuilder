@@ -68,7 +68,7 @@ namespace PierBuilder
             var region=new Nearby{ids=hits,region=new Bounds2(entrance.xz-12,entrance.xz+12)};
             var tree=roads.GetNetSearchTree(true,out var jobs);jobs.Complete();tree.Iterate(ref region);
             foreach(var e in hits){
-                if(!Usable(e)||!em.HasComponent<Curve>(e)||!em.HasComponent<PrefabRef>(e))continue;
+                if(!Usable(e)||Own(e)||!em.HasComponent<Curve>(e)||!em.HasComponent<PrefabRef>(e))continue;
                 var prefab=em.GetComponentData<PrefabRef>(e).m_Prefab;
                 if(!em.HasComponent<NetData>(prefab))continue;
                 var net=em.GetComponentData<NetData>(prefab);
@@ -121,7 +121,7 @@ namespace PierBuilder
             if((mask&Mask.NetSide)!=0){
                 var tree=roads.GetNetSearchTree(true,out var jobs);jobs.Complete();tree.Iterate(ref nearby);
                 foreach(var e in hits){
-                    if(!Usable(e)||!em.HasComponent<EdgeGeometry>(e))continue;
+                    if(!Usable(e)||Own(e)||!em.HasComponent<EdgeGeometry>(e))continue;
                     if(em.HasComponent<Composition>(e)){
                         var c=em.GetComponentData<Composition>(e).m_Edge;
                         if(em.HasComponent<NetCompositionData>(c)&&(em.GetComponentData<NetCompositionData>(c).m_Flags.m_General&CompositionFlags.General.Tunnel)!=0)continue;

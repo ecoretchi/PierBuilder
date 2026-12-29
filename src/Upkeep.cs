@@ -110,6 +110,11 @@ namespace PierBuilder
         // How far inside the exit a lane turns when the path touches the deck itself.
         const float Inside=.3f;
 
+        // A path that ends right at the exit, inside the area, is joined to it by the game. The mod's own join would be the second one.
+        internal static bool Stock(Aim aim,Vector3 end){
+            var off=new Vector2(end.x,end.z)-aim.target;
+            return Math.Abs(Vector2.Dot(off,aim.Along))<aim.width*.5f&&Math.Abs(Vector2.Dot(off,aim.outward))<Stairs.Over+Stairs.Onto;
+        }
         // The shortest way to any lane of the area that leaves neither the area nor the exit, so it never cuts through a rail.
         internal static bool Find(Aim aim,float deck,List<Vector2> zone,List<Func<float,Vector3>> lanes,out Tie tie){
             tie=default;

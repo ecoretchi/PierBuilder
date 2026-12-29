@@ -70,7 +70,8 @@ namespace PierBuilder
                 if(aim.kind!=AimKind.Path&&aim.kind!=AimKind.Sidewalk)continue;
                 var path=SiteSnap.Of(aim.lane);
                 if(!site.Alive(path)||!EntityManager.HasComponent<Game.Net.Lane>(path)||!TiePrefab(path,out var prefab)){all=false;continue;}
-                bool joined=false;
+                bool joined=Joined(aim,path,zones);
+                if(joined)continue;
                 foreach(var zone in zones){
                     if(!EntityManager.HasBuffer<Game.Net.SubLane>(zone))continue;
                     var outline=new List<Vector2>();
@@ -93,6 +94,14 @@ namespace PierBuilder
             // Exits that are gone, and doubles.
             foreach(var e in old)EntityManager.AddComponent<Deleted>(e);
             return all;
+        }
+        // The game has joined an end of the path to one of these areas already. When it lets go, the next look lays the mod's own join.
+        bool Joined(Aim aim,Entity path,List<Entity> zones){
+            if(!EntityManager.HasComponent<LaneConnection>(path)||!EntityManager.HasComponent<Curve>(path))return false;
+            var join=EntityManager.GetComponentData<LaneConnection>(path);var curve=EntityManager.GetComponentData<Curve>(path).m_Bezier;
+            bool Ours(Entity lane,float3 end)=>site.Alive(lane)&&EntityManager.HasComponent<Owner>(lane)
+                &&zones.Contains(EntityManager.GetComponentData<Owner>(lane).m_Owner)&&Tie.Stock(aim,new Vector3(end.x,end.y,end.z));
+            return Ours(join.m_StartLane,curve.a)||Ours(join.m_EndLane,curve.d);
         }
         void Lay(List<Entity> old,Aim aim,Entity zone,Entity path,Entity prefab,Entity inner,Tie tie){
             var e=old.Find(o=>{

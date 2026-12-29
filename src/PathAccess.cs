@@ -184,7 +184,7 @@ namespace PierBuilder
             }finally{style=original;}
         }
         void InitAreas(){
-            InitTies();
+            InitTies();InitAxis();
             savedAreas=GetEntityQuery(new EntityQueryDesc{
                 All=new[]{ComponentType.ReadOnly<PierRecord>(),ComponentType.ReadOnly<Area>()},
                 None=new[]{ComponentType.ReadOnly<Deleted>(),ComponentType.ReadOnly<Game.Tools.Temp>()}
@@ -322,11 +322,11 @@ namespace PierBuilder
         }
         void Retire(int id){
             if(!surfaces.TryGetValue(id,out var entity))return;
-            ClearTies(entity);ClearBenches(entity);ClearRails(entity);ClearExtras(entity);
+            ClearTies(entity);ClearAxis(entity);ClearBenches(entity);ClearRails(entity);ClearExtras(entity);
             var gate=GateOf(id);if(gate!=Entity.Null)EntityManager.AddComponent<Deleted>(gate);
             if(EntityManager.Exists(entity)&&EntityManager.HasComponent<PierRecord>(entity))
                 EntityManager.AddComponent<Deleted>(entity);
-            surfaces.Remove(id);ForgetStairs(id);
+            surfaces.Remove(id);ForgetStairs(id);axisIdle.Remove(id);
         }
         internal void RestoreSurfaces(){
             if(!restore||!Ready||!Init())return;

@@ -216,12 +216,12 @@ namespace PierBuilder
             float deck=plan.Level(aim.part),rise=Math.Abs(level-deck);
             if(rise>Most+.001f)return High;
             if(!Room(plan,aim))return NoFloor;
-            // The strip is walked onto up to the middle of the exit, so the way is looked through that far.
-            Flight Close(Flight way){
-                way.beyond=axis-free;way.wedge=Corner(aim,lane,free);return way;
+            string Close(Flight way){
+                way.wedge=Corner(aim,lane,free);
+                return Overlap(plan,aim,site,lane,way,level);
             }
             if(rise<=Flight.FlatRise+.0001f){
-                string shut=Clear(plan,aim.Box(0,axis),site);
+                string shut=Clear(plan,aim.Box(0,Math.Max(free,Sliver)),site);
                 if(shut!=null)return shut;
                 // A strip that touches the deck all along the exit needs no floor, only the walk through the exit.
                 // One that touches it by a corner leaves a gap beside, and that is floored.
@@ -230,7 +230,8 @@ namespace PierBuilder
                 var floor=Flight.Level(edge,aim.center,aim.Along,aim.outward,aim.width,deck,level,free);
                 shut=Meets(floor,others);
                 floor.bare=bare;
-                if(shut==null){flight=Close(floor);flight.beyond=Math.Max(0,flight.beyond);}
+                shut=shut??Close(floor);
+                if(shut==null)flight=floor;
                 return shut;
             }
             string why=null;
@@ -239,11 +240,108 @@ namespace PierBuilder
                 // The steps end before the path begins, the floor after them may lie on the path.
                 float need=trial.Steps+Flight.Clear;
                 if(trial.Steps>free+.001f||need>far+.001f){why="До тропы "+Flight.Metres(free)+", для перехода нужно "+Flight.Metres(trial.Steps);continue;}
-                why=Clear(plan,aim.Box(0,Math.Max(axis,need)),site)??Meets(trial,others);
+                why=Clear(plan,aim.Box(0,Math.Max(free,need)),site)??Meets(trial,others)??Close(trial);
                 if(why!=null)continue;
-                flight=Close(trial);return null;
+                flight=trial;return null;
             }
             return why;
+        }
+        // An area that only touches a path is joined to it by nobody, so the walk goes on past the outer end of an exit:
+        // this far from the edge or from the end of the floor, and at least Onto inside a path that lies further.
+        internal const float Over=1f,Onto=.2f;
+        // A path is never walked over right up to its far side, the road starts there.
+        const float Kerb=.1f;
+        // The end of the walk outside. Where water, a road or a wall is too close it goes less far, at first aside from the axis.
+        // lane is null for an exit to the land, which always gets at least the floor it stands on.
+        static string Overlap(Plan plan,Aim aim,Site site,Lane? lane,Flight flight,float level){
+            var strips=new List<List<Vector2>>();
+            if(lane is Lane path){
+                strips.Add(path.Outline());
+                // The other pieces of a path that bends in front of the exit, and the wedges that open between them on the outer side.
+                if(path.id!=0){
+                    var pieces=site.lanes.FindAll(other=>other.id==path.id);
+                    foreach(var piece in pieces){
+                        var ring=piece.Outline();
+                        if(piece.start!=path.start||piece.end!=path.end)strips.Add(ring);
+                        foreach(var next in pieces){
+                            if(next.start!=piece.end)continue;
+                            var after=next.Outline();var joint=new Vector2(next.from.x,next.from.z);
+                            strips.Add(new List<Vector2>{joint,ring[1],after[0]});strips.Add(new List<Vector2>{joint,ring[2],after[3]});
+                        }
+                    }
+                }
+            }
+            // Dry land at the height of the floor's end.
+            bool Land(Vector2 q){
+                if(site.ground==null||site.dry==null||site.dry(q)!=true)return false;
+                return Math.Abs(site.ground(q)-level)<=Sink;
+            }
+            string why=null;float half=flight.width*.5f-Walkway.Side;
+            foreach(bool whole in new[]{true,false})foreach(float share in new[]{1,.75f,.5f,.25f,.1f,.05f}){
+                var tip=Tip(aim,strips,flight.bare?0:flight.run,half,share,whole,Land);
+                var area=new List<Vector2>(tip);
+                area.Add(aim.At(half,0));area.Add(aim.At(-half,0));
+                string shut=Clear(plan,area,site);
+                if(shut==null){flight.tip=tip;return null;}
+                why=why??shut;
+            }
+            return why;
+        }
+        // Goes across the exit from its one side to the other. Where there is neither a path nor good land it stays at the floor.
+        static List<Vector2> Tip(Aim aim,List<List<Vector2>> strips,float floor,float half,float share,bool whole,Func<Vector2,bool> land){
+            var shapes=strips.ConvertAll(ring=>ring.ConvertAll(p=>new Vector2(Vector2.Dot(p-aim.center,aim.Along),Vector2.Dot(p-aim.center,aim.outward))));
+            // The near and the far side of the nearest strip. Pieces of a bend that follow one another are one strip.
+            bool Near(float side,out float near,out float far){
+                near=far=0;
+                var spans=new List<Vector2>();
+                foreach(var shape in shapes){
+                    float low=float.MaxValue,high=float.MinValue;
+                    for(int i=0;i<shape.Count;i++){
+                        var a=shape[i];var b=shape[(i+1)%shape.Count];
+                        if(a.x>side==b.x>side)continue;
+                        float y=a.y+(b.y-a.y)*(side-a.x)/(b.x-a.x);
+                        low=Math.Min(low,y);high=Math.Max(high,y);
+                    }
+                    if(high>Math.Max(0,low))spans.Add(new Vector2(Math.Max(0,low),high));
+                }
+                if(spans.Count==0)return false;
+                spans.Sort((x,y)=>x.x.CompareTo(y.x));
+                near=spans[0].x;far=spans[0].y;
+                foreach(var span in spans)if(span.x<=far+.02f)far=Math.Max(far,span.y);
+                return true;
+            }
+            float Depth(float near,float far)=>Math.Min(near+Math.Max((far-near)*.5f,far-near-Kerb),Math.Max(near+Onto*share,floor+Over*share));
+            const float Hair=.0005f;
+            // The rest of an exit in a tight place goes no further than its axis.
+            float most=!whole&&Near(0,out float n,out float f)?Depth(n,f):float.MaxValue;
+            var stops=new List<float>{-half,half};
+            foreach(var shape in shapes)foreach(var p in shape)if(Math.Abs(p.x)<half-.02f)stops.Add(p.x);
+            stops.Sort();
+            var line=new List<Vector2>();
+            for(int i=1;i<stops.Count;i++){
+                float a=stops[i-1],b=stops[i];
+                if(b-a<.004f)continue;
+                float y0=floor,y1=floor;
+                if(Near(a+Hair,out float n0,out float f0)&Near(b-Hair,out float n1,out float f1)){y0=Depth(n0,f0);y1=Depth(n1,f1);}
+                else{
+                    // As far as all of the land is good.
+                    bool good=true;
+                    for(int m=1;m<=10&&good;m++){
+                        float end=floor+Over*share*m*.1f;
+                        for(int k=0;k<=4&&good;k++)good=land(aim.At(Mathf.Lerp(a,b,k/4f),end));
+                        if(good)y0=y1=end;
+                    }
+                }
+                y0=Math.Min(y0,most);y1=Math.Min(y1,most);
+                if(line.Count>0&&Math.Abs(line[line.Count-1].y-y0)<.15f)line[line.Count-1]=new Vector2(line[line.Count-1].x,Math.Min(line[line.Count-1].y,y0));
+                else line.Add(new Vector2(a,y0));
+                line.Add(new Vector2(b,y1));
+            }
+            for(int i=line.Count-2;i>0;i--){
+                var a=line[i-1];var span=line[i+1]-a;
+                if(Math.Abs((line[i].x-a.x)*span.y-(line[i].y-a.y)*span.x)<.01f*span.magnitude)line.RemoveAt(i);
+            }
+            return line.ConvertAll(p=>aim.At(p.x,p.y));
         }
         // What is left between the square end of the floor and a path that runs aslant. Null when they meet squarely or the path ends right here.
         static List<Vector2> Corner(Aim aim,Lane lane,float free){
@@ -325,7 +423,11 @@ namespace PierBuilder
             if(!Room(plan,aim))return NoFloor;
             if(near>deck+Flight.FlatRise)return "Берег выше настила";
             string why;
-            if(near>=deck-Flight.FlatRise)why=Stand(plan,aim,site,others,null,near);
+            if(near>=deck-Flight.FlatRise){
+                // Nothing is built, people just walk on.
+                var floor=Flight.Level(edge,aim.center,aim.Along,aim.outward,aim.width,deck,near,Sliver);floor.bare=true;
+                why=Stand(plan,aim,site,others,floor,near);
+            }
             else{
                 why=Land(aim,edge,site,deck,0,out var steps);
                 if(why!=null)return why;
@@ -359,6 +461,7 @@ namespace PierBuilder
                 if(dry==false)return "Под выходом вода";
             }
             string why=Clear(plan,aim.Box(0,run+Flight.Clear),site)??(flight==null?null:Meets(flight,others));
+            if(why==null&&flight!=null)why=Overlap(plan,aim,site,null,flight,low);
             if(why!=null)return why;
             aim.kind=AimKind.Ground;aim.flight=flight;aim.free=run;aim.delta=low-plan.Level(aim.part);aim.target=aim.At(0,run);
             aim.reason=null;aim.waiting=false;

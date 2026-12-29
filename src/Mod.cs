@@ -22,6 +22,7 @@ namespace PierBuilder
             PropSeat.Install();
             updateSystem.UpdateBefore<ParkCatalog,Game.Prefabs.PrefabInitializeSystem>(SystemUpdatePhase.PrefabUpdate);
             updateSystem.UpdateBefore<PierFenceCatalog,Game.Prefabs.PrefabInitializeSystem>(SystemUpdatePhase.PrefabUpdate);
+            updateSystem.UpdateBefore<PierWalkCatalog,Game.Prefabs.PrefabInitializeSystem>(SystemUpdatePhase.PrefabUpdate);
             updateSystem.UpdateBefore<PierBulldoze,ToolSystem>(SystemUpdatePhase.MainLoop);
             updateSystem.UpdateAt<PierTool>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAfter<PierPropLift,Game.Common.ModificationBarrier1>(SystemUpdatePhase.Modification1);
