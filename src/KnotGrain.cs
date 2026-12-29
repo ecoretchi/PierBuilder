@@ -8,29 +8,45 @@ namespace PierBuilder
         internal static void Center(int index,out float cx,out float cy){
             cx=Hash(index,3);cy=Hash(index,9);
         }
-        internal static void Warp(float u,float v,int knots,int knotSize,out float wu,out float wv){
+        internal static void Warp(float u,float v,int knots,int knotSize,out float wu,out float wv)=>Warp(u,v,knots,knotSize,1,1,out wu,out wv);
+        // Each tile of the map has knots of its own. A knot reaches half a tile, so only the tiles next to the point matter.
+        internal static void Warp(float u,float v,int knots,int knotSize,int tilesU,int tilesV,out float wu,out float wv){
             knots=Math.Max(0,Math.Min(5,knots));
-            knotSize=Math.Max(1,Math.Min(6,knotSize<=0?3:knotSize));
-            float radius=Size[knotSize-1]/4.6f*1.7f;
-            float sx=(float)Math.Sqrt(2.2),sy=(float)Math.Sqrt(7);
-            float dv=0;
-            for(int i=0;i<knots;i++){
-                Center(i,out float cx,out float cy);
-                float dx=Wrap(u-cx),dy=Wrap(v-cy);
-                float x=dx*sx,y=dy*sy;
-                float d2=x*x+y*y,r2=radius*radius;
+            float radius=Size[Step(knotSize)]/4.6f*1.7f,r2=radius*radius,dv=0;
+            Around(u,tilesU,out int fromU,out int toU);Around(v,tilesV,out int fromV,out int toV);
+            for(int a=fromU;a<=toU;a++)for(int b=fromV;b<=toV;b++)for(int i=0;i<knots;i++){
+                Offset(u,v,a,b,i,tilesU,tilesV,out float dx,out float dy);
+                if(Math.Abs(dx)>=.5f||Math.Abs(dy)>=.5f)continue;
+                float x=dx*StretchU,y=dy*StretchV,d2=x*x+y*y;
                 float fade=(float)Math.Exp(-d2/(r2*12f))*Edge(dx)*Edge(dy);
                 float block=Math.Min(r2/Math.Max(d2,1e-8f),1f);
-                float bent=y*(1f-block*fade);
-                dv+=(bent-y)/sy;
+                dv-=y*block*fade/StretchV;
             }
             wu=u;wv=v+dv;
         }
-        static float Wrap(float d){
-            if(d>.5f)d-=1f;
-            if(d<-.5f)d+=1f;
-            return d;
+        // How dark the knot is at a point, from 0 to 1.
+        internal static float Knot(float u,float v,int knots,int knotSize,int tilesU,int tilesV){
+            float best=0,fall=4.6f/Size[Step(knotSize)];
+            Around(u,tilesU,out int fromU,out int toU);Around(v,tilesV,out int fromV,out int toV);
+            for(int a=fromU;a<=toU;a++)for(int b=fromV;b<=toV;b++)for(int i=0;i<knots;i++){
+                Offset(u,v,a,b,i,tilesU,tilesV,out float dx,out float dy);
+                best=Math.Max(best,1f-(float)Math.Sqrt(dx*dx*2.2f+dy*dy*7f)*fall);
+            }
+            return best*best;
         }
+        static readonly float StretchU=(float)Math.Sqrt(2.2),StretchV=(float)Math.Sqrt(7);
+        static int Step(int knotSize)=>Math.Max(1,Math.Min(6,knotSize<=0?3:knotSize))-1;
+        static void Around(float at,int tiles,out int from,out int to){
+            from=to=0;
+            if(tiles<2)return;
+            int tile=(int)Math.Floor(at);from=tile-1;to=tiles<3?tile:tile+1;
+        }
+        static void Offset(float u,float v,int tileU,int tileV,int index,int tilesU,int tilesV,out float dx,out float dy){
+            int a=(tileU%tilesU+tilesU)%tilesU,b=(tileV%tilesV+tilesV)%tilesV;
+            Center(index+7*(a+b*tilesU),out float cx,out float cy);
+            dx=Wrap(u-a-cx,tilesU);dy=Wrap(v-b-cy,tilesV);
+        }
+        static float Wrap(float d,int tiles)=>d-tiles*(float)Math.Round(d/tiles);
         static float Edge(float d){
             float t=Math.Min(1f,Math.Abs(d)*2f);
             float w=1f-t;

@@ -75,7 +75,7 @@ namespace PierBuilder
         void GuideRing(PierTool t,int ring,int i,Vector3 tip,float w){
             var nodes=t.Ring(ring);
             if(i<0||i>=nodes.Count)return;
-            var p=new Vector3(nodes[i].x,t.draftHeight,nodes[i].y);
+            var p=new Vector3(nodes[i].x,t.RingHeight(ring),nodes[i].y);
             var delta=tip-p;
             if(delta.sqrMagnitude<.001f)return;
             var ext=delta.normalized*w*25;
@@ -109,29 +109,30 @@ namespace PierBuilder
         }
         internal void Draw(PierTool t){
             var selected=t.Selected;var hovered=t.Hovered;
-            if(selected!=null)foreach(var border in selected.Borders)Border(border,selected.Plan.height,t.Removing?Red:White,3);
+            if(selected!=null)for(int i=0;i<selected.Borders.Count;i++)Border(selected.Borders[i],selected.Plan.Level(i),t.Removing?Red:White,3);
             if(hovered!=null&&hovered!=selected)
-                foreach(var border in hovered.Borders)Border(border,hovered.Plan.height,t.Removing?Red:selected==null?White:Blue,3);
+                for(int i=0;i<hovered.Borders.Count;i++)Border(hovered.Borders[i],hovered.Plan.Level(i),t.Removing?Red:selected==null?White:Blue,3);
             if(!t.Active||selected!=null)return;
             if(t.zonePreview!=null)
-                foreach(var ring in t.zonePreview.boundaries)
-                    Border(ring,t.draftHeight+.05f,Green,1.4f);
+                for(int i=0;i<t.zonePreview.boundaries.Count;i++)
+                    Border(t.zonePreview.boundaries[i],t.zonePreview.boundaryLevels[i]+.05f,Green,1.4f);
             if(t.marina!=null)Marina(t.marina);
             if(t.Placing){t.DrawEntrance(this);return;}
             int rings=t.ShapeCount+(t.Count>0?1:0);
             for(int ring=0;ring<rings;ring++){
                 var nodes=t.Ring(ring);
                 if(nodes.Count==0)continue;
-                float width=Width(new Vector3(nodes[0].x,t.draftHeight,nodes[0].y));
+                float level=t.RingHeight(ring);
+                float width=Width(new Vector3(nodes[0].x,level,nodes[0].y));
                 bool open=ring==t.ShapeCount;
                 bool focus=!open&&ring==(t.removingContour>=0?t.removingContour:t.activeContour);
                 var stroke=focus?(t.removingContour>=0?Red:new Color(.12f,.92f,1,1)):Blue;
                 float strokeWidth=focus?width*2.4f:width;
                 bool cursor=open&&t.PointsOn&&t.shown&&!t.closing&&nodes.Count<EdgePick.Limit&&t.segment>=.3f;
-                var first=new Vector3(nodes[0].x,t.draftHeight,nodes[0].y)+Vector3.up*.055f;
+                var first=new Vector3(nodes[0].x,level,nodes[0].y)+Vector3.up*.055f;
                 var prev=first;
                 for(int i=0;i<nodes.Count;i++){
-                    var p=new Vector3(nodes[i].x,t.draftHeight,nodes[i].y)+Vector3.up*.055f;
+                    var p=new Vector3(nodes[i].x,level,nodes[i].y)+Vector3.up*.055f;
                     if(i>0)Line(prev,p,stroke,strokeWidth);
                     if(t.PointsOn||i==0){
                         bool ready=t.branchHover&&ring==t.branchRing&&i==t.branchIndex;
@@ -167,7 +168,7 @@ namespace PierBuilder
             if(t.PointsOn&&t.drag>=0&&t.dragRing>=0&&(t.diagA>=0||t.diagB>=0)){
                 var nodes=t.Ring(t.dragRing);
                 if(t.drag<nodes.Count){
-                    var tip=new Vector3(nodes[t.drag].x,t.draftHeight,nodes[t.drag].y);
+                    var tip=new Vector3(nodes[t.drag].x,t.RingHeight(t.dragRing),nodes[t.drag].y);
                     float guide=Width(tip);
                     GuideRing(t,t.dragRing,t.diagA,tip,guide);GuideRing(t,t.dragRing,t.diagB,tip,guide);
                 }

@@ -74,6 +74,7 @@ Object.assign(paths,{
  lieAlong:"M3 5h18M3 8h18M4 13h12l4 2.5-4 2.5H4z",
  berthGap:"M3 6h4v12H3zM17 6h4v12h-4zM9 12h6m-4-2-2 2 2 2m2-4 2 2-2 2",
  berthFill:"M3 5h5v14H3zM10 5h5v14h-5zM17 5h4v14h-4zM3 12h5M10 9h5",
+ level:"M3 18h8M13 9h8M11 18V9h2M6 14V5m-2.500 2.500L6 5l2.500 2.500",
  up:"M3 20h18M12 16V3M6 9l6-6 6 6",down:"M3 20h18M12 3v13m-6-6 6 6 6-6",
  back:"M9 5l-6 6 6 6M3 11h11a6 6 0 0 1 6 6v2",
  area:"M3 3h18v18H3zM3 10l7-7M3 17 17 3M8 21 21 8m-7 13 7-7",

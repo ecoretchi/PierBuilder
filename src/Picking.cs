@@ -23,11 +23,13 @@ namespace PierBuilder
             pier=null;point=default;distance=float.MaxValue;
             if(System.Math.Abs(direction.y)<.00001f)return false;
             foreach(var item in objects){
-                float t=(item.Plan.height-origin.y)/direction.y;
-                if(t<=0||t>distance)continue;
-                var hit=origin+direction*t;
-                if(!item.Contains(new Vector2(hit.x,hit.z)))continue;
-                pier=item;point=hit;distance=t;
+                for(int i=0;i<item.Borders.Count;i++){
+                    float t=(item.Plan.Level(i)-origin.y)/direction.y;
+                    if(t<=0||t>distance)continue;
+                    var hit=origin+direction*t;
+                    if(!Contains(item.Borders[i],new Vector2(hit.x,hit.z)))continue;
+                    pier=item;point=hit;distance=t;
+                }
             }
             return pier!=null;
         }

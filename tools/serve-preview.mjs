@@ -11,4 +11,4 @@ http.createServer((req,res)=>{
     res.writeHead(200,{"content-type":types[path.extname(file)]||"application/octet-stream"});
     res.end(data);
   });
-}).listen(8769,()=>console.log("ready"));
+}).listen(Number(process.argv[2])||8769,()=>console.log("ready"));

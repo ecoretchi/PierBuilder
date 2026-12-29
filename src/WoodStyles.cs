@@ -7,15 +7,6 @@ using Newtonsoft.Json.Linq;
 namespace PierBuilder
 {
     [Serializable]
-    internal sealed class WoodPair
-    {
-        public int color, color2, color3;
-        public bool twoBoards=true, threeBoards;
-        public string name;
-        public Style style;
-    }
-
-    [Serializable]
     internal sealed class WoodLibrary
     {
         public string[] woods;
@@ -59,6 +50,7 @@ namespace PierBuilder
                     saved.Ensure();
                     saved.entries=null;
                     var pair=Capture(saved);
+                    pair.id=item.id;
                     pair.name=CleanName(item.name);
                     if(pair.name.Length==0)pair.name=FallbackName(pair);
                     styles.Add(pair);
@@ -98,7 +90,7 @@ namespace PierBuilder
             for(int i=0;i<templates.Length&&i<saved.Length;i++){
                 if(saved[i]==null)continue;
                 var copy=saved[i].Copy();
-                copy.entries=null;
+                copy.entries=null;copy.level=0;
                 copy.color=i;copy.color2=i;copy.color3=i;copy.twoBoards=false;copy.threeBoards=false;
                 copy.Ensure();
                 templates[i]=copy;
@@ -109,7 +101,7 @@ namespace PierBuilder
         internal static Style ApplyWood(Style[] templates,int wood,Style current){
             wood=Math.Max(0,Math.Min(Style.Names.Length-1,wood));
             var saved=templates!=null&&wood<templates.Length&&templates[wood]!=null?templates[wood]:FreshWood(wood);
-            var next=Apply(new WoodPair{color=wood,color2=wood,color3=wood,twoBoards=false,threeBoards=false,style=saved},current);
+            var next=Apply(new WoodPair{id=CardPick.OfWood(wood),color=wood,color2=wood,color3=wood,twoBoards=false,threeBoards=false,style=saved},current);
             next.color=wood;next.color2=wood;next.color3=wood;next.twoBoards=false;next.threeBoards=false;
             next.Ensure();
             return next;
@@ -117,7 +109,7 @@ namespace PierBuilder
 
         internal static WoodPair Capture(Style style){
             var copy=style.Copy();
-            copy.entries=null;
+            copy.entries=null;copy.level=0;
             copy.Ensure();
             return new WoodPair{color=copy.color,color2=copy.color2,color3=copy.color3,twoBoards=copy.twoBoards,threeBoards=copy.threeBoards,style=copy};
         }
@@ -126,6 +118,8 @@ namespace PierBuilder
             var next=(item?.style??new Style{color=item?.color??1,color2=item?.color2??1,color3=item?.color3??1,twoBoards=item!=null&&item.twoBoards,threeBoards=item!=null&&item.threeBoards}).Copy();
             next.entries=current?.entries;
             next.openEntry=current!=null&&current.openEntry;
+            next.level=current?.level??0;
+            next.card=item?.id??"";
             next.entryEdge=current?.entryEdge??0;
             next.entryT=current?.entryT??.5f;
             next.walking=current==null||current.walking;
@@ -184,16 +178,5 @@ namespace PierBuilder
             return false;
         }
 
-        internal static int Find(List<WoodPair> styles,Style style){
-            if(styles==null||style==null)return -1;
-            for(int i=0;i<styles.Count;i++){
-                var item=styles[i];
-                if(item==null||item.color!=style.color||item.twoBoards!=style.twoBoards||item.threeBoards!=style.threeBoards)continue;
-                if(style.twoBoards&&item.color2!=style.color2)continue;
-                if(style.threeBoards&&item.color3!=style.color3)continue;
-                return i;
-            }
-            return -1;
-        }
     }
 }

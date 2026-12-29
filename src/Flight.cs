@@ -8,7 +8,8 @@ namespace PierBuilder
     internal enum Way { Auto, Steps, Ramp }
     internal enum FlightKind { Flat, SmallSteps, Stairs, Ramp }
 
-    // The way from the lower deck to the upper one. It is cut into the upper deck and its foot lies on the upper edge.
+    // The way from the lower deck to the upper one. It is cut into the upper deck and its foot lies on the upper edge,
+    // or it stands outside, its top against that edge and its foot on the lower deck or on the ground.
     internal sealed class Flight
     {
         internal const float FlatRise=.15f,SmallRise=.6f,StairRise=1.8f,MaxRise=12f;
@@ -29,6 +30,7 @@ namespace PierBuilder
         internal Contact contact;
         internal FlightKind kind;
         internal float width,low,high,run;
+        internal bool outside;
         // Middle of the foot as a share of the upper contour's own edge.
         internal float seat;
         internal Vector2 foot,along,inward;
@@ -67,10 +69,55 @@ namespace PierBuilder
             foreach(var p in pieces)if(depth<p.far)return Mathf.Lerp(p.low,p.high,(depth-p.near)/(p.far-p.near));
             return high;
         }
+        internal List<Vector2> Body()=>Box(0,run);
+        // The climb without the level floor that leads on to a path.
+        internal float Steps=>run-approach;
+        // A flight that leaves the deck may end short of a path. Level floor covers the rest of the way, it is a part of the run.
+        internal float approach;
+        // From the end of the floor to the middle of the exit's meeting with a path that runs aslant.
+        internal float beyond;
+        // The path already touches the deck: people walk here, nothing is built.
+        internal bool bare;
+        // The corner between the end of the floor and such a path, at the height of the outer end.
+        internal List<Vector2> wedge;
+        // A flight that leaves the deck: down or up, it starts at the edge and never covers the deck itself. center is on the edge.
+        internal static Flight Out(int edge,Vector2 center,Vector2 along,Vector2 outward,float width,float deck,float end,int steepness=0,float reach=0){
+            float rise=Math.Abs(end-deck);bool up=end>deck;
+            var next=new Flight{contact=new Contact{edgeA=edge,edgeB=-1,from=center-along*(width*.5f),to=center+along*(width*.5f),delta=end-deck,upper=up?Upper.B:Upper.A},
+                kind=steepness>0?FlightKind.Ramp:rise<=SmallRise+Tiny?FlightKind.SmallSteps:FlightKind.Stairs,slope=steepness,
+                outside=true,width=width,along=along,inward=up?outward:-outward,low=Math.Min(deck,end),high=Math.Max(deck,end)};
+            next.Lay();next.Stand(up?center+outward*next.run:center);
+            float left=reach-next.run;
+            if(left<Join.Touch)return next;
+            next.approach=left;
+            if(up)next.pieces.Add(new Piece{near=next.run,far=reach,low=end,high=end,pad=true});
+            else{
+                for(int i=0;i<next.pieces.Count;i++){var p=next.pieces[i];p.near+=left;p.far+=left;next.pieces[i]=p;}
+                next.pieces.Insert(0,new Piece{near=0,far=left,low=end,high=end,pad=true});
+            }
+            next.run=reach;
+            // The climb starts at the deck, so the way up keeps its foot and the way down moves it out.
+            next.Stand(up?center+outward*reach:center);
+            return next;
+        }
+        // A floor from the edge to a path at almost the same height.
+        internal static Flight Level(int edge,Vector2 center,Vector2 along,Vector2 outward,float width,float deck,float end,float reach){
+            bool up=end>deck;
+            var next=new Flight{contact=new Contact{edgeA=edge,edgeB=-1,from=center-along*(width*.5f),to=center+along*(width*.5f),delta=end-deck,upper=up?Upper.B:Upper.A},
+                kind=FlightKind.Ramp,outside=true,width=width,along=along,inward=up?outward:-outward,low=Math.Min(deck,end),high=Math.Max(deck,end),run=reach};
+            next.pieces.Add(new Piece{near=0,far=reach,low=next.low,high=next.high,pad=next.high-next.low<=Contact.Even});
+            next.Stand(up?center+outward*reach:center);
+            return next;
+        }
+        // top is where the flight reaches its upper height.
+        void Stand(Vector2 top){
+            foot=top-inward*run;cut=Box(0,run);
+            landing=Box(-Clear,0);zone=Box(-Clear,run+Clear);
+        }
 
         // seat keeps the place chosen by the player; without it the middle of the contact is tried first.
         internal static Flight Create(List<Vector2> a,int edgeA,float heightA,List<Vector2> b,int edgeB,float heightB,
-            Way way,float width,out string reason,List<Flight> others=null,float? seat=null){
+            Way way,float width,out string reason,List<Flight> others=null,float? seat=null,bool outside=false,int steepness=0){
             reason=null;
             if(!Contact.Find(a,edgeA,heightA,b,edgeB,heightB,out var contact)){reason="Настилы не соприкасаются сторонами";return null;}
             float rise=Math.Abs(contact.delta);
@@ -92,13 +139,20 @@ namespace PierBuilder
             if(last<first)first=last=(from+to)*.5f;
             int worst=0;
             foreach(var option in Options(flat,way,rise)){
+                if(steepness>0&&option.slope>0&&option.slope!=steepness)continue;
                 worst=0;
-                var next=new Flight{contact=contact,kind=option.kind,slope=option.slope,width=width,along=along,inward=inward,
+                var next=new Flight{outside=outside&&!flat,contact=contact,kind=option.kind,slope=option.slope,width=width,along=along,inward=inward,
                     low=Math.Min(heightA,heightB),high=Math.Max(heightA,heightB)};
                 next.Lay();
                 for(int i=0;i<(seat.HasValue?1:Seats.Length);i++){
                     next.seat=seat.HasValue?Mathf.Clamp(seat.Value,first,last):Mathf.Lerp(first,last,Seats[i]);
                     next.foot=start+span*next.seat;
+                    if(next.outside){
+                        next.Stand(next.foot);
+                        int block=next.Blocked(ring,floor,others);
+                        if(block==0){reason=null;return next;}
+                        worst=Math.Max(worst,block);continue;
+                    }
                     next.cut=flat?null:next.Box(0,next.run);
                     next.lean=(next.Apart(1,floor,floorEdge)-next.Apart(-1,floor,floorEdge))*.5f;
                     next.apart=next.Apart(0,floor,floorEdge);
@@ -149,6 +203,13 @@ namespace PierBuilder
             }
             run=at;
         }
+        // The same for stairs that stand on the lower deck.
+        int Blocked(List<Vector2> ring,List<Vector2> floor,List<Flight> others){
+            if(!Join.Covers(floor,Box(-Clear,run-Join.Touch)))return 2;
+            if(!Join.Covers(ring,Box(run,run+Clear)))return 1;
+            if(others!=null)foreach(var other in others)if(other!=null&&Join.InteriorsOverlap(zone,other.zone))return 3;
+            return 0;
+        }
         // 1: no room in the upper deck, 2: no room on the lower deck, 3: another flight is in the way.
         int Fault(List<Vector2> ring,List<Vector2> floor,List<Flight> others){
             if(cut!=null){
@@ -173,7 +234,7 @@ namespace PierBuilder
             var p=floor[edge];var d=floor[(edge+1)%floor.Count]-p;var o=At(side,0);
             return (d.x*(p.y-o.y)-d.y*(p.x-o.x))/(d.y*inward.x-d.x*inward.y);
         }
-        static float Turn(List<Vector2> ring){
+        internal static float Turn(List<Vector2> ring){
             float twice=0;
             for(int i=1;i<ring.Count-1;i++){
                 var a=ring[i]-ring[0];var b=ring[i+1]-ring[0];

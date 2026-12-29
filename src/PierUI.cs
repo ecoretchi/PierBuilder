@@ -39,7 +39,7 @@ namespace PierBuilder
             public string service,warning;
             public int benches,seats,piles,deckCost,railCost,furnitureCost;
             public bool unlimited;
-            public float area,height;
+            public float area,height,heightTop;
             public string status,surface;
             public Style style;
             public RailChoice[] railTypes;
@@ -76,9 +76,14 @@ namespace PierBuilder
         string textureSide;
         readonly List<int> textureBack=new List<int>();
         void ReadyStyles(){
-            if(woodStyles==null)woodStyles=WoodStyles.Load(WoodStyles.DefaultPath,out woodNames,out woodTemplates);
+            bool numbered=false;
+            if(woodStyles==null){
+                woodStyles=WoodStyles.Load(WoodStyles.DefaultPath,out woodNames,out woodTemplates);
+                numbered=CardPick.Number(woodStyles);
+            }
             if(woodNames==null)woodNames=WoodStyles.DefaultWoodNames();
             if(woodTemplates==null)woodTemplates=WoodStyles.FreshTemplates();
+            if(numbered)SaveStyles();
         }
         void SaveStyles()=>WoodStyles.Save(WoodStyles.DefaultPath,woodStyles,woodNames,woodTemplates);
         void ReadyTextures(){if(textureLibrary==null)textureLibrary=TextureStyles.Load(TextureStyles.DefaultPath);}
@@ -127,16 +132,17 @@ namespace PierBuilder
             if(woodStyles!=null)foreach(var item in woodStyles)Paint(item?.style);
             if(woodTemplates!=null)foreach(var item in woodTemplates)Paint(item);
         }
-        void RedrawPier(Pier item){
-            if(item==null||store==null||mats==null)return;
+        bool RedrawPier(Pier item){
+            if(item==null||store==null||mats==null)return false;
             try{
                 var view=store.View(item);
                 var heights=terrain.GetHeightData(true);
                 bool network=item.Style!=null&&item.Style.rail&&!RailPath.CustomFenceType(item.Style.railFence);
                 System.Func<int,UnityEngine.Vector2,UnityEngine.Vector2,bool> benches=null;
-                if(surfaces!=null&&surfaces.TryGetValue(item.Id,out var area))benches=BenchFactory(area,item.Plan.height);
-                view.Draw(item.Plan,q=>Game.Simulation.TerrainUtils.SampleHeight(ref heights,new Unity.Mathematics.float3(q.x,item.Plan.height,q.y)),benches,!network);
-            }catch(System.Exception error){PierLog.Warn("texture redraw: "+error.Message);}
+                if(surfaces!=null&&surfaces.TryGetValue(item.Id,out var area))benches=BenchFactory(area,view);
+                view.Draw(item.Plan,q=>Game.Simulation.TerrainUtils.SampleHeight(ref heights,new Unity.Mathematics.float3(q.x,item.Plan.height,q.y)),benches,!network,Built(item));
+                return true;
+            }catch(System.Exception error){PierLog.Warn("texture redraw: "+error.Message);return false;}
         }
         void RememberTextureSlot(){
             style.Ensure();
@@ -173,24 +179,21 @@ namespace PierBuilder
             if(woodStyles!=null)foreach(var item in woodStyles)Shift(item?.style);
             if(woodTemplates!=null)foreach(var item in woodTemplates)Shift(item);
         }
+        string CardNow(){ReadyStyles();return CardPick.Name(woodStyles,woodSlot,readyWood);}
         void MatchCard(){
             ReadyStyles();
             style.Ensure();
-            if(style.Boards()>1){
-                woodSlot=WoodStyles.Find(woodStyles,style);
-                readyWood=-1;
-            }else{
-                woodSlot=-1;
-                readyWood=Mathf.Clamp(style.color,0,Style.LastColor);
-            }
+            CardPick.Find(woodStyles,style,out woodSlot,out readyWood);
+            style.card=CardNow();
             makingStyle=false;
         }
         void RememberStyle(){
-            ReadyStyles();
+            style.card=CardNow();
             if(woodSlot>=0&&woodSlot<woodStyles.Count){
                 string keep=woodStyles[woodSlot].name;
                 var saved=WoodStyles.Capture(style);
                 saved.name=string.IsNullOrEmpty(keep)?WoodStyles.FallbackName(saved):keep;
+                saved.id=woodStyles[woodSlot].id;
                 woodStyles[woodSlot]=saved;
                 makingStyle=false;
                 SaveStyles();
@@ -225,7 +228,7 @@ namespace PierBuilder
                 edge=EnabledSnap(Game.Tools.Snap.ExistingGeometry),road=EnabledSnap(Game.Tools.Snap.NetSide),
                 objectSide=EnabledSnap(Game.Tools.Snap.ObjectSide),zone=EnabledSnap(Game.Tools.Snap.ZoneGrid),
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
-                area=selected?.Area??quote.area,height=selected?.Plan.height??draft.height,
+                area=selected?.Area??quote.area,height=selected==null?draftHeight:Reach(selected.Plan,-1),heightTop=selected==null?draftHeight:Reach(selected.Plan,1),
                 status=Status,surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
                 deleteContour=removingContour+1,contours=marks,pathMode=pathMode,pathWidth=pathWidth,
                 textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide,
@@ -253,7 +256,7 @@ namespace PierBuilder
                 }
                 return;
             }
-            if(command.StartsWith("marina:")){if(marina!=null&&marina.Command(command.Substring(7)))dirty=true;return;}
+            if(command.StartsWith("marina:")){if(marina!=null&&selected==null&&marina.Receive(command.Substring(7)))dirty=true;return;}
             if(command=="zonePreview"){PreviewZones();return;}
             var parts=command.Split(':');
             if(command=="newStyle"){
@@ -262,7 +265,7 @@ namespace PierBuilder
                 Style source=style;
                 if(woodSlot>=0&&woodSlot<woodStyles.Count&&woodStyles[woodSlot].style!=null)source=woodStyles[woodSlot].style;
                 var created=WoodStyles.Capture(source);
-                created.name=WoodStyles.NextName(woodStyles);
+                created.name=WoodStyles.NextName(woodStyles);created.id=CardPick.Fresh();
                 woodStyles.Add(created);
                 woodSlot=woodStyles.Count-1;
                 readyWood=-1;
@@ -312,7 +315,7 @@ namespace PierBuilder
                 ReadyStyles();
                 if(drop<0||drop>=woodStyles.Count)return;
                 woodStyles.RemoveAt(drop);
-                if(woodSlot==drop){woodSlot=-1;makingStyle=false;readyWood=style.Boards()>1?-1:Mathf.Clamp(style.color,0,Style.LastColor);}
+                if(woodSlot==drop){woodSlot=readyWood=-1;makingStyle=false;style.card=CardPick.None;}
                 else if(woodSlot>drop)woodSlot--;
                 if(namingKind=="style"){
                     if(namingIndex==drop){namingKind=null;namingIndex=-1;}
@@ -325,7 +328,7 @@ namespace PierBuilder
             if(command=="path"){
                 if(placing)SetPlacement(false);
                 pathMode=!pathMode;
-                if(pathMode){DrawingEnabled=true;draft.points.Clear();}
+                if(pathMode){DrawingEnabled=true;draft.points.Clear();ClearHold();InsertionMark=null;drag=dragRing=-1;}
                 dirty=true;return;
             }
             if(parts[0]=="pathWidth"&&parts.Length>1&&float.TryParse(parts[1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float wide)){
@@ -465,6 +468,7 @@ namespace PierBuilder
                 case "shade":style.shade=Mathf.RoundToInt(Mathf.Clamp(v,0,200));style.shadePercent=true;break;
                 case "shade2":style.shade2=Mathf.RoundToInt(Mathf.Clamp(v,0,200));style.shadePercent=true;break;
                 case "shade3":style.shade3=Mathf.RoundToInt(Mathf.Clamp(v,0,200));style.shadePercent=true;break;
+                case "level":style.level=Style.FitLevel(v);nextGateCheck=0;break;
                 case "rim":style.rim=Mathf.Clamp(v,0,1.5f);break;
                 case "thickness":style.thickness=Mathf.Clamp(v,.04f,.4f);break;
                 case "braceHeight":style.braceHeight=Mathf.Clamp(v,.5f,4.5f);break;
@@ -487,8 +491,6 @@ namespace PierBuilder
                 case "boardTurn":style.boardTurn=!style.boardTurn;break;
                 case "textureTurn":style.textureTurn=!style.textureTurn;break;
                 case "postTextureTurn":style.Ensure();style.postTextureTurn=!style.postTextureTurn;break;
-                case "textureColor":style.Ensure();style.textureColor=!style.textureColor;break;
-                case "postTextureColor":style.Ensure();style.postTextureColor=!style.postTextureColor;break;
                 case "textureGrain":
                 case "textureKnots":
                 case "textureKnotSize":
@@ -541,12 +543,18 @@ namespace PierBuilder
             if(parts[0]=="park"||parts[0]=="attraction"||parts[0]=="leisure"||parts[0]=="coverage"||parts[0]=="capacity"||parts[0]=="wellbeing")SyncPark(style);
             dirty=true;
         }
+        // The lowest deck of a pier, or with a side of 1 the highest.
+        static float Reach(Plan plan,int side){
+            float level=plan.Level(0);
+            for(int i=1;i<plan.parts.Count;i++)level=side<0?Mathf.Min(level,plan.Level(i)):Mathf.Max(level,plan.Level(i));
+            return level;
+        }
         internal ZoneLayout zonePreview;
         void PreviewZones(){
             zonePreview=null;
             var plan=LivePlan(true);
             if(plan.parts.Count==0||plan.parts.Exists(p=>p.points.Count<3||p.style.Error(p.points)!=null))return;
-            try{zonePreview=ZoneLayout.Create(plan,style.park);}
+            try{zonePreview=ZoneLayout.Create(plan,style.park,Links(plan));}
             catch(System.Exception e){PierLog.Error(e);}
         }
         void SetParkStat(string id,float v){

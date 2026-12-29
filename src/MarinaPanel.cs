@@ -24,19 +24,22 @@ namespace PierBuilder
         }
         // Length of the hull in metres. The boats of the game itself are 26 m long.
         internal static BoatSize SizeOf(BoatModel model)=>model.Length<=9?BoatSize.Small:model.Length<=18?BoatSize.Medium:BoatSize.Large;
-        internal Branch Lay(string id,List<Vector2> axis,float width,BoatCatalog catalog){
-            var branch=new Branch{id=id,axis=axis,width=width,sides=sides,alongside=alongside,interval=interval,fill=fill,random=random,seed=seed};
+        internal Branch Lay(MarinaSection section,BoatCatalog catalog){
+            var branch=new Branch{id=section.id,axis=section.axis,width=section.width,ring=section.ring,sides=sides,alongside=alongside,interval=interval,fill=fill,random=random,seed=seed};
             if(on)foreach(var model in types)branch.types.Add(new BoatType{model=model,here=catalog.Holds(model)});
             return branch;
         }
     }
 
-    // One pontoon of the plan being edited. The axis and the width belong to the editor, the panel only reads them.
+    // One walkway or contour of the plan being edited, on piles or afloat.
+    // Its shape belongs to the editor, the panel only reads it.
     internal sealed class MarinaSection
     {
         internal string id;
         internal List<Vector2> axis;
         internal float width;
+        // Set for a contour, which has no axis: boats go along all of its outer edges.
+        internal List<Vector2> ring;
         // Heights for drawing alone: the deck, and the water once it is known.
         internal float level;
         internal float? water;
@@ -66,7 +69,8 @@ namespace PierBuilder
     {
         public string selected,side;
         public MarinaTab[] sections;
-        public bool on,alongside,random;
+        // around: a contour, there are no sides to choose from.
+        public bool on,alongside,random,around;
         public float interval;
         public int fill;
         public MarinaSize[] sizes;
@@ -91,12 +95,16 @@ namespace PierBuilder
         int measured;
         MarinaState state;
         MarinaSection chosen;
+        // The contour chosen in the editor. Null until the editor has said a word about it.
+        string followed;
 
         internal MarinaPanel(MarinaScene scene,Func<BoatCatalog> source,Func<BoatModel,string> icon=null){
             this.scene=scene;this.source=source;this.icon=icon;
             Remember();
         }
         internal MarinaSection Chosen{get{
+            // A contour without a section, or one that is gone, gives its settings to nobody else.
+            if(followed!=null)return scene.sections.Find(s=>s.id==followed);
             if(chosen==null||!scene.sections.Contains(chosen))chosen=scene.sections.Count>0?scene.sections[0]:null;
             return chosen;
         }}
@@ -121,14 +129,28 @@ namespace PierBuilder
             var boats=Catalog;
             if(layout!=null)return layout;
             var marina=new Marina{decks=scene.decks,zones=scene.zones,depth=scene.depth};
-            foreach(var section in scene.sections)marina.branches.Add(section.boats.Lay(section.id,section.axis,section.width,boats));
+            foreach(var section in scene.sections)marina.branches.Add(section.boats.Lay(section,boats));
             return layout=Berths.Lay(marina);
         }}
 
         // Lines of the preview, from the same layout as the counts.
         internal List<Mark> Marks{get{var berths=Layout;return marks??(marks=MarinaMarks.Of(scene,berths));}}
 
-        // Takes a command without its "marina:" prefix. False when nothing has changed.
+        // The editor calls this as soon as its choice changes, before it takes the next command.
+        internal void Follow(string id){followed=id??"";}
+        // What the panel sends, without the "marina:" prefix: "@id:command", the id being that of the contour
+        // whose settings were on the screen. A command that comes late, after the choice has moved on, is dropped:
+        // it neither touches the new contour nor brings the old one back.
+        internal bool Receive(string command){
+            int cut=command==null?-1:command.IndexOf(':');
+            if(cut<2||command[0]!='@')return false;
+            var section=Chosen;
+            if(section==null||Uri.UnescapeDataString(command.Substring(1,cut-1))!=section.id)return false;
+            string rest=command.Substring(cut+1);
+            // The choice belongs to the list of contours.
+            return !rest.StartsWith("select",StringComparison.Ordinal)&&Command(rest);
+        }
+        // Takes a command for the chosen contour. False when nothing has changed.
         internal bool Command(string command){
             int cut=command.IndexOf(':');
             string verb=cut<0?command:command.Substring(0,cut),value=cut<0?"":command.Substring(cut+1);
@@ -149,7 +171,7 @@ namespace PierBuilder
                 Touch();return true;
             }
             // A pontoon without boats has no settings to touch.
-            if(!s.on||!Set(s,verb,value))return false;
+            if(!s.on||verb=="side"&&section.ring!=null||!Set(s,verb,value))return false;
             Touch();return true;
         }
         bool Set(MarinaSettings s,string verb,string value){
@@ -203,7 +225,7 @@ namespace PierBuilder
             var boats=Catalog;
             if(state!=null&&state.selected==section.id&&state.sections.Length==scene.sections.Count)return state;
             var s=section.boats;var berths=Layout;var count=berths.Of(section.id);
-            var next=new MarinaState{selected=section.id,on=s.on,alongside=s.alongside,random=s.random,interval=s.interval,fill=Mathf.RoundToInt(s.fill*100),
+            var next=new MarinaState{selected=section.id,on=s.on,alongside=s.alongside,random=s.random,around=section.ring!=null,interval=s.interval,fill=Mathf.RoundToInt(s.fill*100),
                 side=s.sides==MoorSide.Left?"left":s.sides==MoorSide.Right?"right":"both",
                 capacity=count.capacity,filled=count.filled,visible=count.visible,
                 sections=new MarinaTab[scene.sections.Count],boats=Boats(s,boats),sizes=new MarinaSize[Sizes.Length]};

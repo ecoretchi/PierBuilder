@@ -50,7 +50,7 @@ namespace PierBuilder
         }
         // Snapshot before structural changes. A saved link is keyed by the
         // deterministic bench index, independent of stool and railing geometry.
-        Func<int,Vector2,Vector2,bool> BenchFactory(Entity area,float height){
+        Func<int,Vector2,Vector2,bool> BenchFactory(Entity area,Structure view){
             var saved=Links(area);
             var catalog=World.GetExistingSystemManaged<PrefabSystem>();
             var cache=new Dictionary<int,Entity>();
@@ -72,6 +72,7 @@ namespace PierBuilder
                     if(prefab==Entity.Null)return false;
                     var archetype=EntityManager.GetComponentData<ObjectData>(prefab).m_Archetype;
                     if(!archetype.Valid)return false;
+                    float height=view.Level;
                     var position=new float3(center.x,height,center.y);
                     var rotation=quaternion.LookRotationSafe(new float3(inward.x,0,inward.y),math.up());
                     var heights=terrain.GetHeightData(true);

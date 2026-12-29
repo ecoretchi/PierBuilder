@@ -18,6 +18,7 @@ namespace PierBuilder
     // Everything a flight is built of. Preview and construction draw the same list.
     internal sealed class FlightShape
     {
+        internal const float Sliver=.25f;
         internal const float Cheek=.05f,RiserBoard=.03f,Post=.106f,RailWidth=.125f,RailDepth=.085f,RailInset=.065f;
         const float Between=1.5f,Apart=1.2f;
         readonly Flight f;
@@ -34,19 +35,22 @@ namespace PierBuilder
         }
         // Steps, pads or a ramp with their sides and the strip over the gap. guard tells whether the deck beside the cut can carry a rail.
         internal static void Build(Flight flight,Style style,Action<Block> to,Func<List<Vector2>,bool> guard=null){
+            if(flight.bare)return;
             var shape=new FlightShape(flight,style,to);
             shape.Strip();
             if(flight.cut==null)return;
             shape.Floor();
+            shape.Corner();
             shape.Sides();
-            if(!style.rail)return;
+            // A sliver between a deck and the corner of a path has no room for a rail or a post.
+            if(!style.rail||flight.outside&&flight.run<Sliver)return;
             var knots=Walkway.Knots(flight);
             foreach(int sign in new[]{-1,1}){
                 shape.Fence(sign*(shape.half-RailInset),0,flight.run,knots,d=>Walkway.Level(knots,d,flight),shape.Rise()*.5f);
                 // The rail along the upper edge already ends in a post here. Closer than two rails to the side of the deck
                 // the deck's own rail is the guard.
                 float from=RailInset*2,near=sign*shape.half,far=sign*(shape.half+RailInset*4);
-                if(flight.run-from<.4f)continue;
+                if(flight.outside||flight.run-from<.4f)continue;
                 if(guard==null||guard(shape.Area(Math.Min(near,far),Math.Max(near,far),0,flight.run)))
                     shape.Fence(sign*(shape.half+RailInset),from,flight.run,null,_=>flight.high,0);
             }
@@ -60,6 +64,14 @@ namespace PierBuilder
             var a=Point(s0,d0,y0);var b=Point(s1,d0,y0);var c=Point(s1,d1,y1);var d=Point(s0,d1,y1);
             block(new Block{depth=depth,kind=kind,row=row,
                 top=across?(ccw?new[]{a,d,c,b}:new[]{b,c,d,a}):(ccw?new[]{d,c,b,a}:new[]{a,b,c,d})});
+        }
+        // Closes the corner before a path that runs aslant, without lying on the path.
+        void Corner(){
+            if(f.wedge==null)return;
+            float level=f.UpperIsB?f.high:f.low,twice=0;var ring=new List<Vector2>(f.wedge);
+            for(int i=1;i<ring.Count-1;i++){var a=ring[i]-ring[0];var b=ring[i+1]-ring[0];twice+=a.x*b.y-a.y*b.x;}
+            if(twice>0)ring.Reverse();
+            block(new Block{top=ring.ConvertAll(q=>new Vector3(q.x,level,q.y)).ToArray(),depth=board,kind=Timber.Board});
         }
         void Strip(){
             if(f.sill==null)return;
@@ -166,7 +178,7 @@ namespace PierBuilder
         // where the deck is too narrow for that, posts stand under the flight. piles are the ones the deck still has, new ones are added to them.
         internal static void Support(Flight flight,Style style,List<Vector2> ring,List<List<Vector2>> holes,List<Vector2> piles,
             Action<Vector2,float> pile,Action<Block> beam){
-            if(flight.cut==null||!style.posts)return;
+            if(flight.cut==null||!style.posts||flight.bare||flight.outside&&flight.run<Sliver)return;
             var shape=new FlightShape(flight,style,beam);
             var own=new List<(Vector2 at,int row)>();
             float radius=style.diameter*.5f,wide=TimberFrame.Width(style),deep=TimberFrame.Depth(style);
@@ -175,7 +187,9 @@ namespace PierBuilder
             var stations=new List<float>();
             float first=Math.Min(Math.Max(style.rim,radius),flight.run*.5f);
             int bays=Math.Max(1,(int)Math.Ceiling((flight.run-first)/Math.Max(1f,style.spacing)-.001f));
-            for(int i=0;i<=bays;i++)stations.Add(first+(flight.run-first)*i/bays);
+            // Outside, a post keeps off the deck at one end and off the path at the other.
+            float last=flight.outside?Math.Max(first,flight.run-radius):flight.run;
+            for(int i=0;i<=bays;i++)stations.Add(first+(last-first)*i/bays);
             void Stand(int row,Vector2 at,float height){
                 if(piles.Exists(q=>(q-at).sqrMagnitude<Apart*Apart))return;
                 foreach(var (q,line) in own)if((q-at).magnitude<(line==row?Apart:style.diameter+.05f))return;

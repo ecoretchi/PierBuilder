@@ -12,7 +12,7 @@ using Mask=Game.Tools.Snap;
 namespace PierBuilder
 {
     // Only query the part of the spatial index below the pointer.
-    internal sealed class SiteSnap
+    internal sealed partial class SiteSnap
     {
         readonly EntityManager em;
         readonly Game.Net.SearchSystem roads;

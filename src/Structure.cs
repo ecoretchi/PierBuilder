@@ -8,6 +8,8 @@ namespace PierBuilder
     {
         readonly GameObject root;
         internal int Benches,Seats,Piles;
+        // Of the part being drawn, for the benches of the game.
+        internal float Level;
         Material[] palette=new Material[6];
         readonly Mesh mesh=new Mesh { indexFormat=UnityEngine.Rendering.IndexFormat.UInt32 };
         readonly List<Vector3> vertices=new List<Vector3>();
@@ -15,17 +17,8 @@ namespace PierBuilder
         List<int>[] faces=new List<int>[6];
         Material[] seeds;
         static Vector3 At(Vector2 p,float h)=>new Vector3(p.x,h,p.y);
-        bool textureTurn,postTextureTurn;
-        float textureScale=1f,postTextureScale=1f;
-        static Vector2 BoardUv(Vector3 point,Vector3 origin,Vector3 along,Vector3 across,bool turn,float scale){
-            var flat=new Vector3(point.x-origin.x,0,point.z-origin.z);
-            float length=Mathf.Max(.05f,new Vector2(along.x,along.z).magnitude);
-            float width=Mathf.Max(.05f,new Vector2(across.x,across.z).magnitude);
-            var u=new Vector3(along.x,0,along.z)/length;
-            var v=new Vector3(across.x,0,across.z)/width;
-            float x=Vector3.Dot(flat,u)*scale,y=Vector3.Dot(flat,v)*scale;
-            return turn?new Vector2(y*.72f,x):new Vector2(x*.72f,y);
-        }
+        // grain is that of whatever is being built now, deckGrain and postGrain are the two of the part.
+        Grain grain,deckGrain,postGrain;
         void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,int color,Vector2 ua,Vector2 ub,Vector2 uc,Vector2 ud){
             int i=vertices.Count;
             vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
@@ -35,13 +28,14 @@ namespace PierBuilder
         void Cylinder(Vector2 center,float top,float radius,float depth,int sides,int color){
             int start=vertices.Count;
             var down=Vector3.down*depth;
+            int seed=BoardGrain.Seed(At(center,0));
             for(int i=0;i<=sides;i++){
                 double angle=i*Math.PI*2/sides;
                 var rim=At(center,top)+new Vector3((float)Math.Cos(angle),0,(float)Math.Sin(angle))*radius;
                 vertices.Add(rim);vertices.Add(rim+down);
-                float u=i/(float)sides*postTextureScale,v=postTextureScale;
-                uv.Add(postTextureTurn?new Vector2(v,u):new Vector2(u,v));
-                uv.Add(postTextureTurn?new Vector2(0,u):new Vector2(u,0));
+                float u=i/(float)sides*postGrain.scale,v=postGrain.scale;
+                uv.Add(BoardGrain.Place(postGrain.turn?new Vector2(v,u):new Vector2(u,v),seed,postGrain));
+                uv.Add(BoardGrain.Place(postGrain.turn?new Vector2(0,u):new Vector2(u,0),seed,postGrain));
             }
             for(int i=0;i<sides;i++){
                 int a=start+i*2,b=start+(i+1)*2;
@@ -53,13 +47,12 @@ namespace PierBuilder
             foreach(var point in points){vertices.Add(point);uv.Add(map(point));}
             for(int i=1;i<points.Length-1;i++)faces[color].AddRange(new[]{start,start+i,start+i+1});
         }
-        void Solid(Vector3[] top,float depth,int color)=>Solid(top,top,depth,color);
-        // A piece of a cut board keeps the grain of the whole board.
-        void Solid(Vector3[] top,Vector3[] board,float depth,int color){
+        void Solid(Vector3[] top,float depth,int color)=>Solid(top,top,top[0],BoardGrain.Seed(top[0]),depth,color);
+        // A piece of a cut board keeps the grain of the whole board, measured from the origin.
+        void Solid(Vector3[] top,Vector3[] board,Vector3 origin,int seed,float depth,int color){
             var down=Vector3.down*depth;
-            var along=board[1]-board[0];
-            var across=board[board.Length-1]-board[0];
-            Vector2 Map(Vector3 point)=>BoardUv(point,board[0],along,across,textureTurn,textureScale);
+            var length=BoardGrain.Length(board);
+            Vector2 Map(Vector3 point)=>BoardGrain.On(point,origin,length,seed,grain);
             for(int i=0;i<top.Length;i++){
                 var a=top[i];var b=top[(i+1)%top.Length];
                 Face(a,a+down,b+down,b,color==5?5:4,Map(a),Map(a+down),Map(b+down),Map(b));
@@ -111,16 +104,14 @@ namespace PierBuilder
                 root.GetComponent<MeshRenderer>().sharedMaterials=palette;
             }
             Benches=Seats=Piles=0;vertices.Clear();uv.Clear();foreach(var f in faces) f.Clear();
-            float h=plan.height;
-            var rings=new List<List<Vector2>>();
-            foreach(var part in plan.parts)rings.Add(part.points);
             for(int partIndex=0;partIndex<plan.parts.Count;partIndex++){
                 var part=plan.parts[partIndex];
                 var style=part.style;style.Ensure(part.points.Count);
-                textureTurn=style.textureTurn;
-                textureScale=style.textureScale<=0?1f:style.textureScale;
-                postTextureTurn=style.postTextureTurn;
-                postTextureScale=style.postTextureScale<=0?1f:style.postTextureScale;
+                float h=Level=plan.Level(part);
+                // Without a flight a step between two decks stays railed.
+                var rings=plan.Rings(partIndex);
+                deckGrain=new Grain{turn=style.textureTurn,scale=style.textureScale<=0?1f:style.textureScale};
+                postGrain=new Grain{turn=style.postTextureTurn,scale=style.postTextureScale<=0?1f:style.postTextureScale};
                 int tint=partIndex*span;brace=tint+span-1;
                 var first=style.textureColor?style.BoardWood(0):Color.white;
                 int boards=style.Boards();
@@ -137,9 +128,12 @@ namespace PierBuilder
                     else c=(i<2?first:second)*(style.variation&&(i%2)==1?.92f:1f);
                     c.a=1;
                     foreach(var key in new[]{"_BaseColor","_Color","_UnlitColor"})if(palette[tint+i].HasProperty(key))palette[tint+i].SetColor(key,c);
-                    if(i==span-1)WoodTexture.Apply(palette[tint+i],style.postTextureGrain,style.postTextureKnots,style.postTextureNoise,style.postTextureWave,style.postTexturePhoto,style.postTextureSharp,style.postTextureKnotSize,!style.postTextureColor);
-                    else WoodTexture.Apply(palette[tint+i],style.textureGrain,style.textureKnots,style.textureNoise,style.textureWave,style.texturePhoto,style.textureSharp,style.textureKnotSize,!style.textureColor);
+                    if(i==span-1)postGrain.tiles=WoodTexture.Apply(palette[tint+i],style.postTextureGrain,style.postTextureKnots,style.postTextureNoise,style.postTextureWave,style.postTexturePhoto,style.postTextureSharp,style.postTextureKnotSize,!style.postTextureColor,style.postTextureTurn);
+                    else deckGrain.tiles=WoodTexture.Apply(palette[tint+i],style.textureGrain,style.textureKnots,style.textureNoise,style.textureWave,style.texturePhoto,style.textureSharp,style.textureKnotSize,!style.textureColor,style.textureTurn);
                 }
+                grain=deckGrain;
+                // A contour that has only been started has no points yet.
+                var corner=part.points.Count>0?At(part.points[0],h):default;
                 var open=Passage.Holes(links,partIndex);
                 var standing=new List<Vector2>();
                 if(style.Error(part.points)==null)
@@ -147,9 +141,10 @@ namespace PierBuilder
                         float y=h-.003f*(row%2);
                         int board=style.BoardSlot(row);
                         var whole=new[]{At(a,y),At(b,y),At(c,y),At(d,y)};
-                        if(open.Count==0){Solid(whole,style.thickness,tint+board);return;}
+                        int seed=BoardGrain.Seed(partIndex,row);
+                        if(open.Count==0){Solid(whole,whole,corner,seed,style.thickness,tint+board);return;}
                         foreach(var piece in Deck.Rest(new[]{a,b,c,d},open))
-                            Solid(Array.ConvertAll(piece,q=>At(q,y)),whole,style.thickness,tint+board);
+                            Solid(Array.ConvertAll(piece,q=>At(q,y)),whole,corner,seed,style.thickness,tint+board);
                     },q=>{
                         if(!Passage.Stands(q,style.diameter*.5f,open))return;
                         standing.Add(q);
@@ -159,31 +154,28 @@ namespace PierBuilder
                         Cylinder(q,h-style.thickness*.5f,style.diameter*.5f,depth,10,tint+span-1);
                     },style,(a,b)=>{
                         if(!Passage.Spans(a,b,style,open))return;
-                        textureTurn=style.postTextureTurn;
-                        textureScale=postTextureScale;
+                        grain=postGrain;
                         TimberFrame.Span(a,b,h,style,ground,Beam);
-                        textureTurn=style.textureTurn;
-                        textureScale=style.textureScale<=0?1f:style.textureScale;
+                        grain=deckGrain;
                     });
                 if(links!=null&&style.Error(part.points)==null)foreach(var link in links){
                     var flight=link.flight;
-                    if(flight==null||link.Upper!=partIndex)continue;
+                    if(flight==null||link.Owner!=partIndex)continue;
                     void Put(Block item){
                         bool beam=item.kind==Timber.Beam;
-                        textureTurn=beam?style.postTextureTurn:style.textureTurn;
-                        textureScale=beam?postTextureScale:style.textureScale<=0?1f:style.textureScale;
+                        grain=beam?postGrain:deckGrain;
                         Solid(item.top,item.depth,beam?brace:item.kind==Timber.Rail?tint+1:tint+style.BoardSlot(item.row));
                     }
                     FlightShape.Build(flight,style,Put,area=>Join.Covers(part.points,area)&&!Passage.Meets(area.ToArray(),Passage.Others(links,flight)));
                     FlightShape.Support(flight,style,part.points,open,standing,(q,top)=>{
-                        float depth=top-ground(q)+.6f;
-                        if(depth<=style.thickness)return;
+                        // Stairs on another deck stand on its boards and do not go through them.
+                        float depth=flight.outside&&link.partB>=0?top-flight.low:top-ground(q)+.6f;
+                        if(depth<=(flight.outside&&link.partB>=0?.05f:style.thickness))return;
                         Piles++;
                         Cylinder(q,top,style.diameter*.5f,depth,10,brace);
                     },Put);
                 }
-                textureTurn=style.textureTurn;
-                textureScale=style.textureScale<=0?1f:style.textureScale;
+                grain=deckGrain;
                 void Piece(Vector2 center,Vector2 u,float width,float depth,float bottom,float height,int material){
                     var x=u*(width*.5f);var z=new Vector2(-u.y,u.x)*(depth*.5f);
                     float y=h+bottom+height;

@@ -25,6 +25,17 @@ namespace PierBuilder
             get{Ensure();return parts[0].points;}
             set{Ensure();parts[0].points=value??new List<Vector2>();}
         }
+        internal float Level(Part part)=>height+(part.style==null?0:part.style.level);
+        internal float Level(int part)=>Level(parts[part]);
+        // Decks closer than this are one surface.
+        internal const float Even=.05f;
+        internal bool Flush(int a,int b)=>System.Math.Abs(Level(a)-Level(b))<Even;
+        // The outlines a part can share an open side with. The others are left empty to keep the order.
+        internal List<List<Vector2>> Rings(int part){
+            var rings=new List<List<Vector2>>();
+            for(int i=0;i<parts.Count;i++)rings.Add(Flush(i,part)?parts[i].points:new List<Vector2>());
+            return rings;
+        }
         internal void Ensure(){
             if(parts==null)parts=new List<Part>();
             if(parts.Count==0)parts.Add(new Part());
@@ -73,6 +84,12 @@ namespace PierBuilder
             }
             Border=Borders.Count==0?new List<Vector2>():Borders[0];
             Area=area;
+        }
+        // The highest of the decks over a point.
+        internal bool Over(Vector2 point,out float level){
+            level=float.MinValue;
+            for(int i=0;i<Borders.Count;i++)if(Plan.Level(i)>level&&Picking.Contains(Borders[i],point))level=Plan.Level(i);
+            return level>float.MinValue;
         }
         internal bool Contains(Vector2 point){
             foreach(var border in Borders)if(Picking.Contains(border,point))return true;

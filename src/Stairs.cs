@@ -1,0 +1,368 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PierBuilder
+{
+    // A straight piece of a path or a sidewalk. Its ends are x, height and z of its middle line.
+    internal struct Lane
+    {
+        internal Vector3 from,to;
+        internal float width;
+        internal bool sidewalk;
+        // The game's lane this is a piece of, zero when there is none, and the places on its curve where the piece starts and ends.
+        internal ulong id;
+        internal float start,end;
+        internal List<Vector2> Outline(){
+            var a=new Vector2(from.x,from.z);var b=new Vector2(to.x,to.z);
+            var u=(b-a).normalized;var n=new Vector2(-u.y,u.x)*(width*.5f);
+            return new List<Vector2>{a-n,b-n,b+n,a+n};
+        }
+        // A curve as straight pieces that stay within a few centimetres of it.
+        internal static List<Lane> Pieces(Func<float,Vector3> at,float width,bool sidewalk,ulong id=0){
+            var pieces=new List<Lane>();
+            void Add(float t0,float t1,int depth){
+                var a=at(t0);var b=at(t1);bool bent=depth<2;
+                if(depth<6)foreach(float t in new[]{.25f,.5f,.75f})bent|=(at(Mathf.Lerp(t0,t1,t))-Vector3.Lerp(a,b,t)).magnitude>.05f;
+                if(bent&&depth<6){float middle=(t0+t1)*.5f;Add(t0,middle,depth+1);Add(middle,t1,depth+1);return;}
+                if((new Vector2(b.x-a.x,b.z-a.z)).magnitude>.01f)pieces.Add(new Lane{from=a,to=b,width=width,sidewalk=sidewalk,id=id,start=t0,end=t1});
+            }
+            Add(0,1,0);
+            return pieces;
+        }
+    }
+    // Everything around a pier an exit can lead to or run into. Whatever is not known stays null.
+    internal sealed class Site
+    {
+        internal Func<Vector2,float> ground;
+        // Null while the water level is not known.
+        internal Func<Vector2,bool?> dry;
+        internal List<Lane> lanes;
+        // Outlines of carriageways, and of buildings and other things that cannot be walked through.
+        internal List<List<Vector2>> roads,obstacles;
+    }
+    internal enum AimKind { None, Deck, Path, Sidewalk, Ground }
+    // Where one exit leads.
+    internal sealed class Aim
+    {
+        internal int part,entry;
+        internal AimKind kind;
+        // The contour on the other side, -1 for the rest.
+        internal int neighbour=-1;
+        // Middle of the exit on the edge, and the way out of the deck.
+        internal Vector2 center,outward,target;
+        internal float width;
+        // Level metres from the edge to the target.
+        internal float free;
+        // Height of the target over the deck, below zero when it is lower.
+        internal float delta;
+        // The lane of the path the exit leads to, and the place on it.
+        internal ulong lane;
+        internal float curve;
+        // The water level has to be known first.
+        internal bool waiting;
+        // Why nothing can be built here.
+        internal string reason;
+        internal Flight flight;
+        internal Vector2 Along=>new Vector2(-outward.y,outward.x);
+        internal Vector2 At(float side,float depth)=>center+new Vector2(-outward.y,outward.x)*side+outward*depth;
+        internal List<Vector2> Box(float near,float far)=>new List<Vector2>{
+            At(-width*.5f,near),At(width*.5f,near),At(width*.5f,far),At(-width*.5f,far)};
+    }
+
+    // Stairs appear by themselves where an exit is, and nowhere else. An exit on a side shared with a contour leads
+    // to that contour, otherwise to the nearest path or sidewalk straight ahead, otherwise down to dry land.
+    // Nothing here is saved: the exits and the heights are, and the stairs follow from them.
+    internal static class Stairs
+    {
+        // Higher than this nobody builds stairs by itself, and further than this no path is looked for.
+        internal const float Most=5f,Reach=12f;
+        // A bank a little lower than the first step is still walked onto.
+        const float Sink=.3f;
+        // The least floor in front of a deck that a path touches by a corner.
+        const float Sliver=.1f;
+        // Ramps made by themselves rise a metre over this many.
+        internal const int Slope=5;
+
+        internal static List<Link> Of(Plan plan,Site site=null)=>Of(plan,site,out _);
+        // Middles of all exits.
+        internal static List<Vector2> Exits(Plan plan){
+            plan.Ensure();var exits=new List<Vector2>();
+            foreach(var part in plan.parts){
+                if(part.points.Count<3)continue;
+                part.style.Ensure(part.points.Count);
+                foreach(var entry in part.style.entries){var aim=new Aim();if(Spot(part,entry,aim))exits.Add(aim.center);}
+            }
+            return exits;
+        }
+        // Which exits lead to which place on a path. Water rises and falls, so the ways down to the land are left out.
+        internal static string Paths(List<Aim> aims){
+            var text=new System.Text.StringBuilder();
+            foreach(var aim in aims){
+                if(aim.kind!=AimKind.Path&&aim.kind!=AimKind.Sidewalk)continue;
+                text.Append(aim.part).Append('.').Append(aim.entry);
+                foreach(float value in new[]{aim.target.x,aim.target.y,aim.free,aim.delta})text.Append(' ').Append(Mathf.RoundToInt(value*50));
+                text.Append(aim.flight==null?" level;":";");
+            }
+            return text.ToString();
+        }
+        // Tells one set of stairs from another.
+        internal static string Text(List<Link> links){
+            var text=new System.Text.StringBuilder();
+            if(links!=null)foreach(var link in links){
+                var f=link.flight;
+                text.Append(link.partA).Append('>').Append(link.partB).Append(' ').Append(f.kind);
+                foreach(float value in new[]{f.foot.x,f.foot.y,f.inward.x,f.inward.y,f.width,f.run,f.approach,f.low,f.high})
+                    text.Append(' ').Append(Mathf.RoundToInt(value*100));
+                text.Append(';');
+            }
+            return text.ToString();
+        }
+        // An aim for every exit, in the order of the contours and of their exits.
+        internal static List<Link> Of(Plan plan,Site site,out List<Aim> aims){
+            plan.Ensure();
+            var links=new List<Link>();var flights=new List<Flight>();
+            aims=new List<Aim>();
+            for(int i=0;i<plan.parts.Count;i++){
+                var part=plan.parts[i];
+                if(part.points.Count<3)continue;
+                part.style.Ensure(part.points.Count);
+                for(int n=0;n<part.style.entries.Count;n++){
+                    var entry=part.style.entries[n];
+                    var aim=new Aim{part=i,entry=n};aims.Add(aim);
+                    if(!Spot(part,entry,aim)){aim.reason="Сторона короче "+Flight.Metres(Flight.MinWidth);continue;}
+                    // Next to another contour there is no way elsewhere, even when the stairs to it do not fit.
+                    if(!Beside(plan,aim,entry.edge,links,flights)&&!Walk(plan,aim,entry.edge,site,flights))Down(plan,aim,entry.edge,site,flights);
+                    if(aim.flight==null||flights.Contains(aim.flight))continue;
+                    links.Add(new Link{partA=i,partB=aim.neighbour,flight=aim.flight});flights.Add(aim.flight);
+                }
+            }
+            return links;
+        }
+        static bool Spot(Part part,Opening entry,Aim aim){
+            var ring=part.style.Border(part.points);
+            if(entry.edge<0||entry.edge>=ring.Count)return false;
+            var a=ring[entry.edge];var span=ring[(entry.edge+1)%ring.Count]-a;float length=span.magnitude;
+            aim.center=aim.target=a;
+            if(length<Flight.MinWidth)return false;
+            var along=span/length;aim.center=aim.target=a+along*part.style.Center(length,entry.t);
+            aim.outward=Flight.Turn(ring)>0?new Vector2(along.y,-along.x):new Vector2(-along.y,along.x);
+            aim.width=Math.Min(length,Math.Max(Flight.MinWidth,part.style.entryWidth));
+            return true;
+        }
+        // The contour on the other side of an exit. True when there is one.
+        static bool Beside(Plan plan,Aim aim,int edge,List<Link> links,List<Flight> others){
+            int part=aim.part;var own=plan.parts[part];
+            for(int j=0;j<plan.parts.Count;j++){
+                var next=plan.parts[j];
+                if(j==part||next.points.Count<3)continue;
+                for(int k=0;k<next.points.Count;k++){
+                    if(!Contact.Find(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),out var contact))continue;
+                    var span=contact.to-contact.from;float length=span.magnitude,at=Vector2.Dot(aim.center-contact.from,span)/length;
+                    if(at<0||at>length)continue;
+                    aim.kind=AimKind.Deck;aim.neighbour=j;aim.delta=contact.delta;
+                    // One surface, there is nothing to climb.
+                    if(plan.Flush(part,j))return true;
+                    if(Math.Abs(contact.delta)>Most){aim.reason=High;return true;}
+                    float width=Math.Max(Flight.MinWidth,Math.Min(own.style.entryWidth,length));
+                    // An exit of the other contour may already have made the stairs in this very place.
+                    foreach(var link in links){
+                        if(link.partA!=j||link.partB!=part)continue;
+                        link.flight.Opening(out var from0,out var to0);
+                        if(((from0+to0)*.5f-aim.center).magnitude<(link.flight.width+width)*.5f){aim.flight=link.flight;return true;}
+                    }
+                    // The upper contour's own edge measures the place.
+                    bool b=contact.upper==Upper.B;
+                    var ring=b?next.points:own.points;int side=b?k:edge;
+                    var from=ring[side];var whole=ring[(side+1)%ring.Count]-from;
+                    float seat=Vector2.Dot(aim.center-from,whole)/whole.sqrMagnitude;
+                    // Into the upper deck, and where that is too narrow, out onto the lower one.
+                    foreach(bool outside in new[]{false,true}){
+                        aim.flight=Flight.Create(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),Way.Auto,width,out var why,others,seat,outside,Slope);
+                        if(aim.flight!=null){aim.reason=null;return true;}
+                        aim.reason=aim.reason??why;
+                    }
+                    return true;
+                }
+            }
+            return false;
+        }
+        const string High="Перепад больше 5 м",Blocked="Путь перекрыт",Crossing="Путь идёт через дорогу",Unknown="Высота берега неизвестна",
+            NoFloor="За выходом на настиле нет места для площадки";
+
+        // The nearest path or sidewalk straight ahead that can be reached.
+        static bool Walk(Plan plan,Aim aim,int edge,Site site,List<Flight> others){
+            if(site?.lanes==null)return false;
+            var found=new List<(float free,float axis,float far,Lane lane,float level)>();
+            foreach(var lane in site.lanes)
+                if(Ahead(aim,lane,out float free,out float axis,out float far,out float level)&&free<=Reach)found.Add((free,axis,far,lane,level));
+            found.Sort((a,b)=>a.free.CompareTo(b.free));
+            foreach(var (free,axis,far,lane,level) in found){
+                var target=aim.At(0,axis);
+                Flight flight=null;
+                string why=Within(site.roads,target)?Crossing:Within(site.obstacles,target)?Blocked:Lead(plan,aim,edge,site,others,lane,free,axis,far,level,out flight);
+                if(why!=null){aim.reason=aim.reason??why;continue;}
+                aim.kind=lane.sidewalk?AimKind.Sidewalk:AimKind.Path;aim.flight=flight;
+                aim.target=target;aim.free=free;aim.delta=level-plan.Level(aim.part);aim.reason=null;
+                var a=new Vector2(lane.from.x,lane.from.z);var span=new Vector2(lane.to.x,lane.to.z)-a;
+                aim.lane=lane.id;aim.curve=Mathf.Lerp(lane.start,lane.end,Vector2.Dot(target-a,span)/span.sqrMagnitude);
+                return true;
+            }
+            return false;
+        }
+        // The flight to a path: it keeps its own length and the floor goes on level from its end.
+        static string Lead(Plan plan,Aim aim,int edge,Site site,List<Flight> others,Lane lane,float free,float axis,float far,float level,out Flight flight){
+            flight=null;
+            float deck=plan.Level(aim.part),rise=Math.Abs(level-deck);
+            if(rise>Most+.001f)return High;
+            if(!Room(plan,aim))return NoFloor;
+            // The strip is walked onto up to the middle of the exit, so the way is looked through that far.
+            Flight Close(Flight way){
+                way.beyond=axis-free;way.wedge=Corner(aim,lane,free);return way;
+            }
+            if(rise<=Flight.FlatRise+.0001f){
+                string shut=Clear(plan,aim.Box(0,axis),site);
+                if(shut!=null)return shut;
+                // A strip that touches the deck all along the exit needs no floor, only the walk through the exit.
+                // One that touches it by a corner leaves a gap beside, and that is floored.
+                bool bare=free<Join.Touch&&(axis<Join.Touch||Corner(aim,lane,free)==null);
+                free=Math.Max(free,Sliver);
+                var floor=Flight.Level(edge,aim.center,aim.Along,aim.outward,aim.width,deck,level,free);
+                shut=Meets(floor,others);
+                floor.bare=bare;
+                if(shut==null){flight=Close(floor);flight.beyond=Math.Max(0,flight.beyond);}
+                return shut;
+            }
+            string why=null;
+            foreach(int steepness in Shapes(rise)){
+                var trial=Flight.Out(edge,aim.center,aim.Along,aim.outward,aim.width,deck,level,steepness,free);
+                // The steps end before the path begins, the floor after them may lie on the path.
+                float need=trial.Steps+Flight.Clear;
+                if(trial.Steps>free+.001f||need>far+.001f){why="До тропы "+Flight.Metres(free)+", для перехода нужно "+Flight.Metres(trial.Steps);continue;}
+                why=Clear(plan,aim.Box(0,Math.Max(axis,need)),site)??Meets(trial,others);
+                if(why!=null)continue;
+                flight=Close(trial);return null;
+            }
+            return why;
+        }
+        // What is left between the square end of the floor and a path that runs aslant. Null when they meet squarely or the path ends right here.
+        static List<Vector2> Corner(Aim aim,Lane lane,float free){
+            var strip=lane.Outline();float half=aim.width*.5f;
+            if(!Side(aim,strip,-half+.001f,out float left)||!Side(aim,strip,half-.001f,out float right))return null;
+            float most=Math.Max(left,right),least=Math.Min(left,right);
+            // The nearest point may be the end of the strip and not its side, then there is no straight edge to follow.
+            if(most-free<.03f||least-free>.03f)return null;
+            return left>right?new List<Vector2>{aim.At(-half,free),aim.At(half,free),aim.At(-half,left)}:
+                new List<Vector2>{aim.At(-half,free),aim.At(half,free),aim.At(half,right)};
+        }
+        static bool Side(Aim aim,List<Vector2> strip,float side,out float depth){
+            var moved=new Aim{center=aim.At(side,0),outward=aim.outward};
+            return Nearest(moved,strip,0,out depth,out _);
+        }
+        // Above the limit for steps a ramp is tried first. The last shape is the shortest one, so its refusal tells the least that would do.
+        static IEnumerable<int> Shapes(float rise){
+            if(rise>Flight.StairRise+.0001f)yield return Slope;
+            yield return 0;
+        }
+        static string Meets(Flight flight,List<Flight> others)=>
+            others.Exists(o=>Join.InteriorsOverlap(o.Body(),flight.zone)||Join.InteriorsOverlap(flight.Body(),o.zone)||Join.InteriorsOverlap(flight.Body(),o.Body()))?"Проход пересекается с соседним":null;
+        // Free floor on the deck right inside the exit.
+        static bool Room(Plan plan,Aim aim){
+            var part=plan.parts[aim.part];
+            return Join.Covers(part.style.Border(part.points),aim.Box(-Flight.Clear,-Join.Touch));
+        }
+        // The axis of the exit has to meet the strip. free is measured where the exit first touches it anywhere across its width.
+        static bool Ahead(Aim aim,Lane lane,out float free,out float axis,out float far,out float level){
+            free=axis=far=level=0;
+            var a=new Vector2(lane.from.x,lane.from.z);var span=new Vector2(lane.to.x,lane.to.z)-a;
+            float length=span.magnitude,half=lane.width*.5f;
+            if(length<.01f||half<=0)return false;
+            var u=span/length;var strip=lane.Outline();
+            if(!Nearest(aim,strip,0,out axis,out far)||!Nearest(aim,strip,aim.width*.5f,out free,out _))return false;
+            var target=aim.At(0,axis);
+            level=Mathf.Lerp(lane.from.y,lane.to.y,Vector2.Dot(target-a,u)/length);
+            return !float.IsNaN(level);
+        }
+        // The least and the greatest distance ahead at which a strip this wide on either side of the axis meets a convex shape.
+        static bool Nearest(Aim aim,List<Vector2> shape,float half,out float depth,out float far){
+            var cut=shape.ConvertAll(p=>new Vector2(Vector2.Dot(p-aim.center,new Vector2(-aim.outward.y,aim.outward.x)),Vector2.Dot(p-aim.center,aim.outward)));
+            // Half a millimetre keeps the axis itself from falling between two points.
+            half=Math.Max(half,.0005f);
+            cut=Keep(cut,p=>p.x+half);cut=Keep(cut,p=>half-p.x);cut=Keep(cut,p=>p.y);
+            depth=float.MaxValue;far=0;
+            foreach(var p in cut){depth=Math.Min(depth,p.y);far=Math.Max(far,p.y);}
+            return cut.Count>0;
+        }
+        static List<Vector2> Keep(List<Vector2> ring,Func<Vector2,float> side){
+            var left=new List<Vector2>();
+            for(int i=0;i<ring.Count;i++){
+                var a=ring[i];var b=ring[(i+1)%ring.Count];float x=side(a),y=side(b);
+                if(x>=0)left.Add(a);
+                if(x>=0!=y>=0)left.Add(a+(b-a)*(x/(x-y)));
+            }
+            return left;
+        }
+        static bool Within(List<List<Vector2>> shapes,Vector2 point){
+            if(shapes!=null)foreach(var shape in shapes)if(Picking.Contains(shape,point))return true;
+            return false;
+        }
+        // Not over a road, not through anything that stands there and not through a contour, whatever its height.
+        static string Clear(Plan plan,List<Vector2> area,Site site){
+            if(site.roads!=null)foreach(var road in site.roads)if(Join.InteriorsOverlap(area,road))return Crossing;
+            if(site.obstacles!=null)foreach(var item in site.obstacles)if(Join.InteriorsOverlap(area,item))return Blocked;
+            foreach(var part in plan.parts)if(Join.InteriorsOverlap(area,part.points))return Blocked;
+            return null;
+        }
+        // Down to the land, when all of the floor in front of the stairs is dry.
+        static void Down(Plan plan,Aim aim,int edge,Site site,List<Flight> others){
+            string why=Descend(plan,aim,edge,site,others);
+            if(why!=null)aim.reason=aim.reason??why;
+        }
+        static string Descend(Plan plan,Aim aim,int edge,Site site,List<Flight> others){
+            if(site?.ground==null||site.dry==null)return "Рядом нет настила, тропы или берега";
+            float deck=plan.Level(aim.part),near=site.ground(aim.center);
+            if(float.IsNaN(near))return Unknown;
+            if(!Room(plan,aim))return NoFloor;
+            if(near>deck+Flight.FlatRise)return "Берег выше настила";
+            string why;
+            if(near>=deck-Flight.FlatRise)why=Stand(plan,aim,site,others,null,near);
+            else{
+                why=Land(aim,edge,site,deck,0,out var steps);
+                if(why!=null)return why;
+                // A long ramp needs a long beach, steps take over where there is none.
+                if(deck-steps.low>Flight.StairRise+.0001f&&Land(aim,edge,site,deck,Slope,out var ramp)==null&&Stand(plan,aim,site,others,ramp,ramp.low)==null)return null;
+                why=Stand(plan,aim,site,others,steps,steps.low);
+            }
+            return why;
+        }
+        // The further a flight goes, the lower it gets. The first length that reaches the land will do.
+        static string Land(Aim aim,int edge,Site site,float deck,int steepness,out Flight flight){
+            flight=null;
+            for(float rise=(steepness>0?Flight.StairRise:Flight.FlatRise)+.01f;;rise=Math.Min(rise+.02f,Most)){
+                var trial=Flight.Out(edge,aim.center,aim.Along,aim.outward,aim.width,deck,deck-rise,steepness);
+                if(steepness>0&&trial.run>Reach)return "Пандус длиннее "+Flight.Metres(Reach);
+                float land=site.ground(trial.foot),low=land;
+                foreach(float side in new[]{-.5f,.5f})low=Math.Min(low,site.ground(trial.At(aim.width*side,0)));
+                if(float.IsNaN(land)||float.IsNaN(low))return Unknown;
+                if(land>deck-(steepness>0?Flight.StairRise:Flight.FlatRise))return "Берег поднимается выше ступеней";
+                low=Math.Max(low,land-Sink);
+                if(low>=deck-rise-.001f){flight=trial;return null;}
+                if(rise>=Most)return High;
+            }
+        }
+        // Dry and free floor for a flight, or for a level way out when there is none.
+        static string Stand(Plan plan,Aim aim,Site site,List<Flight> others,Flight flight,float low){
+            float run=flight?.run??0;
+            foreach(float depth in new[]{run,run+Flight.Clear*.5f,run+Flight.Clear})foreach(float side in new[]{-.5f,0,.5f}){
+                var dry=site.dry(aim.At(aim.width*side,depth));
+                if(dry==null){aim.waiting=true;return "Уровень воды ещё неизвестен";}
+                if(dry==false)return "Под выходом вода";
+            }
+            string why=Clear(plan,aim.Box(0,run+Flight.Clear),site)??(flight==null?null:Meets(flight,others));
+            if(why!=null)return why;
+            aim.kind=AimKind.Ground;aim.flight=flight;aim.free=run;aim.delta=low-plan.Level(aim.part);aim.target=aim.At(0,run);
+            aim.reason=null;aim.waiting=false;
+            return null;
+        }
+    }
+}

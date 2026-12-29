@@ -6,7 +6,7 @@ const state={
   attraction:1,leisure:1,wellbeing:1,coverage:250,capacity:100,
   attractionMin:1,attractionMax:10,leisureMin:1,leisureMax:30,wellbeingMin:1,wellbeingMax:10,coverageMin:250,coverageMax:2000,capacityMin:100,capacityMax:1000,
   attractionSuggested:4,leisureSuggested:8,wellbeingSuggested:4,coverageSuggested:800,capacitySuggested:300,
-  contours:[{name:"1",on:false},{name:"2",on:true}],
+  contours:[{name:"1",kind:"piles",on:false},{name:"2",kind:"pontoon",on:true}],
   styles:[
     {name:"Ясень / Дуб",color:4,color2:1,twoBoards:true},
     {name:"123",color:1,color2:1,twoBoards:false},
@@ -36,6 +36,19 @@ React.createElement=(tag,props,...children)=>{
     props={...props,src:"/"+props.src.slice("coui://ui-mods/".length)};
   return rawCreate(tag,props,...children);
 };
+// The settings change here, the counts come from the C# tests and stay as they are.
+function marinaCommand(m,name,value){
+  if(!m)return;
+  const num=Number(value);
+  if(name==="on")m.on=!m.on;
+  else if(name==="side")m.side=value;
+  else if(name==="lie")m.alongside=value==="along";
+  else if(name==="random")m.random=!m.random;
+  else if((name==="fill"||name==="interval")&&Number.isFinite(num))m[name]=num;
+  else if(name==="type"){const boat=m.boats.find(item=>item.key===value);if(boat)boat.picked=!boat.picked;}
+  else if(name==="size"){const all=m.boats.filter(item=>item.size===value),on=!all.some(item=>item.picked);for(const item of all)item.picked=on;}
+  for(const size of m.sizes)size.picked=m.boats.filter(item=>item.size===size.id&&item.picked).length;
+}
 window["cs2/api"]={
   bindValue:()=>1,
   useValue:()=>JSON.stringify(state),
@@ -44,7 +57,8 @@ window["cs2/api"]={
     const parts=String(command).split(":");
     const style=state.style;
     const num=Number(parts[1]);
-    if(parts[0]==="color"&&Number.isFinite(num)){style.color=num;if(!style.twoBoards){style.color2=num;style.color3=num;}}
+    if(parts[0]==="marina"){if(parts[1]==="@"+encodeURIComponent(state.marina?.selected))marinaCommand(state.marina,parts[2],parts.slice(3).join(":"));}
+    else if(parts[0]==="color"&&Number.isFinite(num)){style.color=num;if(!style.twoBoards){style.color2=num;style.color3=num;}}
     else if(parts[0]==="color2"&&Number.isFinite(num)){style.color2=num;style.twoBoards=true;}
     else if(parts[0]==="color3"&&Number.isFinite(num)){style.color3=num;style.twoBoards=true;style.threeBoards=true;}
     else if(parts[0]==="wood"&&Number.isFinite(num)){style.color=num;style.color2=num;style.color3=num;style.twoBoards=false;style.threeBoards=false;state.readyWood=num;}
@@ -66,6 +80,7 @@ window["cs2/api"]={
       state.confirming=false;state.deleteContour=0;
     }
     else if(parts[0]==="contour"&&Number.isFinite(num))state.contours=state.contours.map((item,i)=>({...item,on:i===num}));
+    else if(parts[0]==="contourKind"){const own=state.contours.find(item=>item.on);if(own)own.kind=parts[1];}
     else if(command==="addBoard"){if(!style.twoBoards){style.twoBoards=true;style.color2=style.color;style.color3=style.color;}else if(!style.threeBoards){style.threeBoards=true;style.color3=style.color2;}}
     else if(command==="dropBoard"){if(style.threeBoards){style.threeBoards=false;style.color3=style.color2;}else if(style.twoBoards){style.twoBoards=false;style.color2=style.color;style.color3=style.color;}}
     else if(command==="twoBoards"){style.twoBoards=!style.twoBoards;if(!style.twoBoards){style.threeBoards=false;style.color2=style.color;style.color3=style.color;}}
@@ -74,8 +89,6 @@ window["cs2/api"]={
     else if(command==="boardTurn")style.boardTurn=!style.boardTurn;
     else if(command==="textureTurn")style.textureTurn=!style.textureTurn;
     else if(command==="postTextureTurn")style.postTextureTurn=!style.postTextureTurn;
-    else if(command==="textureColor")style.textureColor=style.textureColor===false;
-    else if(command==="postTextureColor")style.postTextureColor=style.postTextureColor===false;
     else if(command==="closeTexture"){state.textureEdit=-1;state.textureSide=null;}
     else if(parts[0]==="pickTexture"&&parts.length>2){
       const posts=parts[1]==="post", slot=Number(parts[2]), card=state.textures[slot];
@@ -164,6 +177,7 @@ window["cs2/api"]={
     else if(parts[0]==="textureNoise"&&Number.isFinite(num)&&state.textureEdit>=2){const card=state.textures[state.textureEdit];card.noise=Math.max(1,Math.min(10,Math.round(num)));if(style.textureSlot===state.textureEdit)style.textureNoise=card.noise;if(style.postTextureSlot===state.textureEdit)style.postTextureNoise=card.noise;}
     else if(parts[0]==="textureWave"&&Number.isFinite(num)&&state.textureEdit>=2){const card=state.textures[state.textureEdit];card.wave=Math.max(1,Math.min(6,Math.round(num)));if(style.textureSlot===state.textureEdit)style.textureWave=card.wave;if(style.postTextureSlot===state.textureEdit)style.postTextureWave=card.wave;}
     else if(parts[0]==="textureSharp"&&Number.isFinite(num)&&state.textureEdit>=2){const card=state.textures[state.textureEdit];card.sharp=Math.max(1,Math.min(6,Math.round(num)));if(style.textureSlot===state.textureEdit)style.textureSharp=card.sharp;if(style.postTextureSlot===state.textureEdit)style.postTextureSharp=card.sharp;}
+    else if(parts[0]==="level"&&Number.isFinite(num))style.level=Math.max(-5,Math.min(5,num));
     else if(parts[0]==="tileSize"&&Number.isFinite(num)){const steps=[0,1,2,4,5,10,15,20,25,50,100,125,150,175,200,250,300];style.tileSize=steps.reduce((best,step)=>Math.abs(step-num)<Math.abs(best-num)?step:best,steps[0]);}
     else if(command==="liftStep"){const steps=[5,10,25,50,100,200];state.liftStep=steps[(steps.indexOf(state.liftStep)+1)%steps.length];}
     else if(parts[0]==="railHeight"&&Number.isFinite(num)){
@@ -205,4 +219,24 @@ function draw(){
   root.render(React.createElement(slots.Game));
 }
 listeners.add(draw);
-draw();
+const samples=await fetch("/Tests/marina-states.json").then(answer=>answer.ok?answer.json():{}).catch(()=>({}));
+const picker=document.getElementById("marina");
+const titles={"marina":"обычная марина","second marina":"короткий пирс","contour":"контур","empty pontoon":"без судов","large boats":"крупные суда","only large":"в игре только крупные","no models":"моделей нет","no types":"модели не выбраны","all gone":"все модели пропали","model gone":"одна модель пропала","model changed":"размеры модели изменились","depth unknown":"глубина неизвестна","depth partly known":"глубина известна частично","draft unknown":"осадка неизвестна","on land":"пирс на суше","too short":"пирс слишком короткий"};
+picker.add(new Option("выберите контур слева",""));
+for(const name of Object.keys(samples))picker.add(new Option(titles[name]||name,name));
+// Every contour keeps a marina of its own, the panel gets the one of the chosen contour.
+function follow(){
+  const own=state.contours.find(item=>item.on);
+  if(own&&!own.marina&&samples["marina"])use(own,own.kind==="pontoon"?"marina":"contour");
+  state.marina=own?.marina;
+  picker.disabled=!state.marina;picker.value=state.marina?own.sample:"";
+}
+let copies=0;
+function use(own,name){own.sample=name;own.marina=structuredClone(samples[name]);own.marina.selected+=++copies;}
+picker.onchange=()=>{
+  const own=state.contours.find(item=>item.on);
+  if(own&&samples[picker.value])use(own,picker.value);
+  follow();draw();
+};
+listeners.delete(draw);listeners.add(follow);listeners.add(draw);
+follow();draw();

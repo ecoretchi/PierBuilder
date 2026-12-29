@@ -1,3 +1,4 @@
+using System;
 using Colossal.Serialization.Entities;
 using Game.Common;
 using Game.Prefabs;
@@ -104,7 +105,7 @@ namespace PierBuilder
         EntityQuery savedAreas;
         readonly Dictionary<int,Entity> surfaces=new Dictionary<int,Entity>();
         readonly Dictionary<Entity,List<Entity>> extraAreas=new Dictionary<Entity,List<Entity>>();
-        void FillArea(Entity area,Entity prefab,List<Vector2> outline,float height,bool park=false){
+        void FillArea(Entity area,Entity prefab,List<Vector2> outline,Func<int,float> height,bool park=false){
             if(!EntityManager.HasComponent<Game.Areas.Space>(area)||(!park&&!EntityManager.HasBuffer<Game.Net.SubLane>(area))
                 ||!EntityManager.HasBuffer<Node>(area)||!EntityManager.HasBuffer<Game.Areas.Triangle>(area))
                 throw new System.InvalidOperationException("Space lacks required geometry");
@@ -114,7 +115,7 @@ namespace PierBuilder
             EntityManager.AddComponent<Applied>(area);
             var nodes=EntityManager.GetBuffer<Node>(area);
             nodes.Clear();
-            foreach(var q in outline)nodes.Add(new Node(new float3(q.x,height,q.y),0f));
+            for(int i=0;i<outline.Count;i++)nodes.Add(new Node(new float3(outline[i].x,height(i),outline[i].y),0f));
         }
         void WriteBlob(Entity area,string json){
             if(json==null||json.Length<4000)return;
@@ -150,7 +151,8 @@ namespace PierBuilder
                 var extra=WalkingOutline.Inside(plan.parts[i].points,plan.parts[i].style);
                 if(extra==null)continue;
                 var zone=EntityManager.CreateEntity(archetype);
-                FillArea(zone,prefab,extra,plan.height);
+                float level=plan.Level(i);
+                FillArea(zone,prefab,extra,_=>level);
                 if(!extraAreas.TryGetValue(area,out var list))extraAreas[area]=list=new List<Entity>();
                 list.Add(zone);
             }
@@ -174,24 +176,86 @@ namespace PierBuilder
             var original=style;
             try{
                 style=item.Style.Copy();style.walking=true;
-                if(!MakeSurface(item.Plan,out var zone))return;
-                item.Style.walking=true;surfaces[id]=zone;
+                if(!MakeSurface(item.Plan,Links(item.Plan),out var zone))return;
+                item.Style.walking=true;surfaces[id]=zone;renewal.Need(id);
                 Status="Пешеходная зона добавлена";
             }catch(System.Exception ex){
                 Debug.LogException(ex);Status="Не удалось добавить пешеходную зону";
             }finally{style=original;}
         }
         void InitAreas(){
+            InitTies();
             savedAreas=GetEntityQuery(new EntityQueryDesc{
                 All=new[]{ComponentType.ReadOnly<PierRecord>(),ComponentType.ReadOnly<Area>()},
                 None=new[]{ComponentType.ReadOnly<Deleted>(),ComponentType.ReadOnly<Game.Tools.Temp>()}
             });
         }
-        bool MakeSurface(Plan plan,out Entity area){
+        // Brings the walking and park areas of a built pier in line with its stairs. Only areas that differ are touched, the
+        // first one stays the pier's own record and its park service is left alone. Refused leaves everything as it was.
+        ZoneSync SyncZones(Pier item,Entity root,List<Link> links){
+            var layout=ZoneLayout.Create(item.Plan,item.Style!=null&&item.Style.park,links);
+            if(layout==null||!EntityManager.HasComponent<PrefabRef>(root))return ZoneSync.Refused;
+            Entity walking=EntityManager.GetComponentData<PrefabRef>(root).m_Prefab,park=Entity.Null;
+            if(!EntityManager.HasComponent<AreaData>(walking))return ZoneSync.Refused;
+            if(layout.parks.Count>0){
+                var prefabs=World.GetExistingSystemManaged<PrefabSystem>();
+                if(!prefabs.TryGetPrefab(new PrefabID(nameof(SpacePrefab),"Park Area"),out var asset)||!prefabs.TryGetEntity(asset,out park)
+                    ||!EntityManager.HasComponent<AreaData>(park))return ZoneSync.Refused;
+            }
+            var have=new List<Entity>{root};var kinds=new List<bool>{false};
+            bool Live(Entity e)=>EntityManager.Exists(e)&&!EntityManager.HasComponent<Deleted>(e);
+            if(EntityManager.HasBuffer<PierZoneLink>(root)){
+                foreach(var link in EntityManager.GetBuffer<PierZoneLink>(root,true))if(Live(link.zone)){have.Add(link.zone);kinds.Add(link.park);}
+            }else if(extraAreas.TryGetValue(root,out var old))foreach(var zone in old)if(Live(zone)){have.Add(zone);kinds.Add(false);}
+            var want=new List<bool>();
+            foreach(var _ in layout.walks)want.Add(false);
+            foreach(var _ in layout.parks)want.Add(true);
+            var use=ZoneMatch.Reuse(kinds,want,out var spare);
+            List<Vector2> Outline(int i)=>want[i]?layout.parks[i-layout.walks.Count]:layout.walks[i];
+            Func<int,float> Level(int i)=>k=>want[i]?layout.parkLevels[i-layout.walks.Count]:layout.walkLevels[i][k];
+            // First what differs, so that nothing is touched when nothing has to be.
+            var differ=new List<int>();
+            for(int i=0;i<want.Count;i++){
+                if(use[i]<0){differ.Add(i);continue;}
+                var nodes=new List<Vector3>();
+                foreach(var node in EntityManager.GetBuffer<Node>(have[use[i]],true))nodes.Add(new Vector3(node.m_Position.x,node.m_Position.y,node.m_Position.z));
+                if(!ZoneMatch.Same(nodes,Outline(i),Level(i)))differ.Add(i);
+            }
+            if(differ.Count==0&&spare.Count==0)return ZoneSync.Same;
+            // The lanes inside are about to be laid anew, the joins to them are made again after that.
+            ClearTies(root);
+            var zones=new List<Entity>();
+            foreach(int n in use)zones.Add(n<0?Entity.Null:have[n]);
+            var made=new List<Entity>();
+            try{
+                // New areas first: they are the ones that may fail, and they can be taken back.
+                foreach(int i in differ)if(use[i]<0){
+                    var type=want[i]?park:walking;
+                    var zone=EntityManager.CreateEntity(EntityManager.GetComponentData<AreaData>(type).m_Archetype);
+                    made.Add(zone);zones[i]=zone;
+                    FillArea(zone,type,Outline(i),Level(i),want[i]);
+                }
+                foreach(int i in differ)if(use[i]>=0){
+                    FillArea(zones[i],want[i]?park:walking,Outline(i),Level(i),want[i]);
+                    EntityManager.AddComponent<Updated>(zones[i]);
+                }
+                var buffer=EntityManager.HasBuffer<PierZoneLink>(root)?EntityManager.GetBuffer<PierZoneLink>(root):EntityManager.AddBuffer<PierZoneLink>(root);
+                buffer.Clear();
+                for(int i=0;i<zones.Count;i++)if(zones[i]!=root)buffer.Add(new PierZoneLink{zone=zones[i],park=want[i]});
+            }catch{
+                foreach(var zone in made)if(EntityManager.Exists(zone))EntityManager.DestroyEntity(zone);
+                throw;
+            }
+            extraAreas[root]=zones.FindAll(zone=>zone!=root);
+            foreach(int i in spare)EntityManager.AddComponent<Deleted>(have[i]);
+            PierLog.Info($"Pier zones follow the stairs: {layout.walks.Count} walking, {layout.parks.Count} park");
+            return ZoneSync.Changed;
+        }
+        bool MakeSurface(Plan plan,List<Link> links,out Entity area){
             area=Entity.Null;
             style.walking=true;
             plan.Ensure();
-            var layout=ZoneLayout.Create(plan,style.park);
+            var layout=ZoneLayout.Create(plan,style.park,links);
             if(layout==null){Status="Слишком узко для прохода. Расширьте пирс или уберите мебель.";return false;}
             var prefabs=World.GetExistingSystemManaged<PrefabSystem>();
             if(!prefabs.TryGetPrefab(new PrefabID(nameof(SpacePrefab),"Walking Area"),out var asset)
@@ -210,21 +274,21 @@ namespace PierBuilder
             var archetype=EntityManager.GetComponentData<AreaData>(prefab).m_Archetype;
             area=EntityManager.CreateEntity(archetype);
             try{
-                FillArea(area,prefab,layout.walks[0],plan.height);
+                FillArea(area,prefab,layout.walks[0],n=>layout.walkLevels[0][n]);
                 EntityManager.AddComponentData(area,record);
                 WriteBlob(area,SavedDeck.Json(plan,style));
                 var root=area;
                 var children=new List<Entity>();
                 extraAreas[root]=children;
                 EntityManager.AddBuffer<PierZoneLink>(root);
-                void AddZone(Entity type,List<Vector2> path,bool park){
+                void AddZone(Entity type,List<Vector2> path,Func<int,float> level,bool park){
                     var child=EntityManager.CreateEntity(EntityManager.GetComponentData<AreaData>(type).m_Archetype);
                     children.Add(child);
-                    FillArea(child,type,path,plan.height,park);
+                    FillArea(child,type,path,level,park);
                     EntityManager.GetBuffer<PierZoneLink>(root).Add(new PierZoneLink{zone=child,park=park});
                 }
-                for(int i=1;i<layout.walks.Count;i++)AddZone(prefab,layout.walks[i],false);
-                foreach(var cell in layout.parks)AddZone(parkPrefab,cell,true);
+                for(int i=1;i<layout.walks.Count;i++){var levels=layout.walkLevels[i];AddZone(prefab,layout.walks[i],n=>levels[n],false);}
+                for(int i=0;i<layout.parks.Count;i++){float level=layout.parkLevels[i];AddZone(parkPrefab,layout.parks[i],_=>level,true);}
                 PierLog.Info($"Pier zones: {layout.walks.Count} walking, {layout.parks.Count} park");
                 return true;
             }catch{
@@ -236,8 +300,13 @@ namespace PierBuilder
             if(selected==null||!selected.Style.walking)return "";
             if(!surfaces.TryGetValue(selected.Id,out var e)||!EntityManager.Exists(e)||EntityManager.HasComponent<Deleted>(e))return "Зона не найдена";
             var nodes=EntityManager.GetBuffer<Node>(e,true);
-            for(int i=0;i<nodes.Length;i++)
-                if(!math.isfinite(nodes[i].m_Position.y)||math.abs(nodes[i].m_Position.y-selected.Plan.height)>.05f)
+            // A walk climbs the stairs, so only a deck that no point of it lies on is out of place.
+            bool level=nodes.Length==0;
+            for(int i=0;i<nodes.Length;i++){
+                if(!math.isfinite(nodes[i].m_Position.y)){level=false;break;}
+                level|=math.abs(nodes[i].m_Position.y-selected.Plan.Level(0))<=.05f;
+            }
+            if(!level)
                     return "Высота зоны отличается от настила";
             int n=EntityManager.GetBuffer<Game.Net.SubLane>(e,true).Length;
             int walking=1,parkCount=0;
@@ -253,11 +322,11 @@ namespace PierBuilder
         }
         void Retire(int id){
             if(!surfaces.TryGetValue(id,out var entity))return;
-            ClearBenches(entity);ClearRails(entity);ClearExtras(entity);
+            ClearTies(entity);ClearBenches(entity);ClearRails(entity);ClearExtras(entity);
             var gate=GateOf(id);if(gate!=Entity.Null)EntityManager.AddComponent<Deleted>(gate);
             if(EntityManager.Exists(entity)&&EntityManager.HasComponent<PierRecord>(entity))
                 EntityManager.AddComponent<Deleted>(entity);
-            surfaces.Remove(id);
+            surfaces.Remove(id);ForgetStairs(id);
         }
         internal void RestoreSurfaces(){
             if(!restore||!Ready||!Init())return;
@@ -284,10 +353,13 @@ namespace PierBuilder
                         var view=new Structure(mats);
                         try{
                             var heights=terrain.GetHeightData(true);
-                            bool nativeRails=fences&&SpawnRails(entity,p);
-                            view.Draw(p,q=>Game.Simulation.TerrainUtils.SampleHeight(ref heights,new float3(q.x,p.height,q.y)),BenchFactory(entity,p.height),!nativeRails);
+                            var links=Links(p,true,out var aims);
+                            bool nativeRails=fences&&SpawnRails(entity,p,links);
+                            view.Draw(p,q=>Game.Simulation.TerrainUtils.SampleHeight(ref heights,new float3(q.x,p.height,q.y)),BenchFactory(entity,view),!nativeRails,links);
                             var item=store.Commit(null,p,p.parts[0].style,view);
-                            surfaces[item.Id]=entity;ShowBenches(item.Id,true);ShowRails(item.Id,true);
+                            surfaces[item.Id]=entity;Remember(item.Id,links,aims);
+                            // The saved areas may still belong to other stairs.
+                            renewal.Need(item.Id);ShowBenches(item.Id,true);ShowRails(item.Id,true);
                             RestoreExtras(entity,p);
                             QueuePark(entity,p,p.parts[0].style);
                             restored++;
@@ -295,6 +367,7 @@ namespace PierBuilder
                     }catch(System.Exception error){skipped++;PierLog.Error(error);}
                 }
             }finally{list.Dispose();}
+            if(restored>0)recheck.Start();
             PierLog.Info("restored "+restored+" saved piers, skipped "+skipped);
         }
         internal void FinishRails(){
@@ -304,11 +377,12 @@ namespace PierBuilder
             int spawned=0;
             foreach(var item in items){
                 if(!surfaces.TryGetValue(item.Id,out var area)||!EntityManager.Exists(area))continue;
-                if(!SpawnRails(area,item.Plan))continue;
+                var links=Built(item);
+                if(!SpawnRails(area,item.Plan,links))continue;
                 var view=new Structure(mats);
                 try{
                     var heights=terrain.GetHeightData(true);
-                    view.Draw(item.Plan,q=>Game.Simulation.TerrainUtils.SampleHeight(ref heights,new float3(q.x,item.Plan.height,q.y)),BenchFactory(area,item.Plan.height),false);
+                    view.Draw(item.Plan,q=>Game.Simulation.TerrainUtils.SampleHeight(ref heights,new float3(q.x,item.Plan.height,q.y)),BenchFactory(area,view),false,links);
                     store.Commit(item,item.Plan,item.Style,view);
                     ShowBenches(item.Id,true);ShowRails(item.Id,true);
                     spawned++;

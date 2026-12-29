@@ -4,12 +4,14 @@ using UnityEngine;
 
 namespace PierBuilder
 {
-    // A flight between two parts of one plan. Deck, rails, furniture and later boats all read their gaps from here.
+    // A flight between two parts of one plan, or from a part to a path or the ground, and then partB is -1. Deck, rails, furniture and later boats all read their gaps from here.
     internal struct Link
     {
         internal int partA,partB;
         internal Flight flight;
         internal int Upper=>flight.UpperIsB?partB:partA;
+        // The part whose wood the flight is made of.
+        internal int Owner=>Upper<0?partA:Upper;
     }
 
     internal static class Passage
@@ -21,7 +23,7 @@ namespace PierBuilder
         internal static List<List<Vector2>> Holes(List<Link> links,int part){
             var holes=new List<List<Vector2>>();
             if(links!=null)foreach(var link in links)
-                if(link.flight!=null&&link.flight.cut!=null&&link.Upper==part)holes.Add(link.flight.cut);
+                if(link.flight!=null&&link.flight.cut!=null&&!link.flight.outside&&link.Upper==part)holes.Add(link.flight.cut);
             return holes;
         }
         // Floor that has to stay free on either side of a passage.
@@ -54,7 +56,7 @@ namespace PierBuilder
                 float scale=(border[(i+1)%points.Count]-border[i]).magnitude/length;
                 var spans=new List<Vector2>(cuts[i]);
                 foreach(var link in links){
-                    if(link.flight==null||link.flight.cut==null||link.Upper!=part)continue;
+                    if(link.flight==null||link.flight.cut==null||link.flight.outside||link.Upper!=part)continue;
                     if((link.flight.UpperIsB?link.flight.contact.edgeB:link.flight.contact.edgeA)==i)continue;
                     var shared=Deck.Common(new[]{a,b,b+inset,a+inset},link.flight.cut);
                     if(shared==null)continue;

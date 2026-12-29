@@ -29,8 +29,8 @@ namespace PierBuilder
             float best=18*18;
             if(!blocked)for(int i=0;i<nodes.Count;i++){
                 var a=ring[i];var b=ring[(i+1)%nodes.Count];
-                var p=Cam.WorldToScreenPoint(new Vector3(a.x,draft.height,a.y));
-                var q=Cam.WorldToScreenPoint(new Vector3(b.x,draft.height,b.y));
+                var p=Cam.WorldToScreenPoint(new Vector3(a.x,draft.height+look.level,a.y));
+                var q=Cam.WorldToScreenPoint(new Vector3(b.x,draft.height+look.level,b.y));
                 Vector2 delta=q-p;
                 if(p.z<=0||q.z<=0||delta.sqrMagnitude<1)continue;
                 float t=Mathf.Clamp01(Vector2.Dot(pos-(Vector2)p,delta)/delta.sqrMagnitude);
@@ -67,13 +67,13 @@ namespace PierBuilder
             if(nodes.Count<3)return;
             look.Ensure(nodes.Count);
             var ring=look.Border(nodes);
-            lines.Border(ring,draft.height,new Color(.69f,.86f,1,.95f));
+            lines.Border(ring,draft.height+look.level,new Color(.69f,.86f,1,.95f));
             void Mark(int edge,float t,Color color){
                 if(edge<0||edge>=nodes.Count)return;
                 var a=ring[edge];var span=ring[(edge+1)%nodes.Count]-a;
                 var center=a+span.normalized*look.Center(span.magnitude,t);
                 var half=span.normalized*Mathf.Min(span.magnitude,look.entryWidth)*.5f;
-                lines.Gate(center-half,center+half,draft.height,color);
+                lines.Gate(center-half,center+half,draft.height+look.level,color);
             }
             for(int i=0;i<look.entries.Count;i++){
                 var entry=look.entries[i];

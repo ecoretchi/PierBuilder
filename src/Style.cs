@@ -20,6 +20,12 @@ namespace PierBuilder
             return copy;
         }
         public float width=.85f,gap=.04f,rim=.80f,thickness=.18f,spacing=5f,diameter=.34f;
+        // Of this contour alone, from the common height of the pier.
+        public float level;
+        internal const float MostLevel=5f;
+        internal static float FitLevel(float v)=>float.IsNaN(v)||float.IsInfinity(v)?0:Math.Max(-MostLevel,Math.Min(MostLevel,(float)Math.Round(v*10)/10f));
+        // The template card it was made from, see CardPick. Empty in older saves.
+        public string card="";
         public int entryEdge;
         public float entryT=.5f;
         public List<Opening> entries;
@@ -37,6 +43,7 @@ namespace PierBuilder
             if(count>=0)entries.RemoveAll(e=>e.edge<0||e.edge>=count);
             openEntry=entries.Count>0;
             if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
+            level=FitLevel(level);
             if(string.IsNullOrEmpty(railFence))railFence=RailPath.DefaultFence;
             if(RailPath.BalusterFence(railFence)||RailPath.DiagonalFence(railFence)||(!railParts&&railFence==RailPath.CustomFence)){
                 bool wasBaluster=RailPath.BalusterFence(railFence),wasDiagonal=RailPath.DiagonalFence(railFence);
@@ -123,7 +130,8 @@ namespace PierBuilder
                 textureRev=2;
             }
             if(textureSlot< -1)textureSlot=-1;
-            if(!textureColorSet){textureColor=true;postTextureColor=true;textureColorSet=true;}
+            // The board color always tints the pier. Older saves could switch it off, and nothing can switch it back.
+            textureColor=postTextureColor=textureColorSet=true;
             if(!postTextureSet){
                 postTextureGrain=textureGrain;postTextureKnots=textureKnots;postTextureKnotSize=textureKnotSize;postTextureNoise=textureNoise;postTextureWave=textureWave;postTextureSharp=textureSharp;postTexturePhoto=texturePhoto;postTextureScale=textureScale;postTextureTurn=textureTurn;postTextureSlot=textureSlot;postTextureColor=textureColor;
                 postTextureSet=true;

@@ -18,7 +18,7 @@ namespace PierBuilder
         internal float segment;
         internal int Count=>draft.points.Count;
         internal Camera Cam=>cameraSystem.activeCamera;
-        internal Vector3 First=>new Vector3(draft.points[0].x,draft.height,draft.points[0].y);
+        internal Vector3 First=>new Vector3(draft.points[0].x,draftHeight,draft.points[0].y);
         Vector2? last;
         float offset=.35f;
         static readonly int[] LiftSteps={5,10,25,50,100,200};
@@ -39,15 +39,19 @@ namespace PierBuilder
             if(!Build(plan)){dirty=true;last=null;return;}ResetDraft();Status="Пирс построен";
         }
         internal void Undo(){
-            if(pathMode&&pathAxis.Count>0){pathAxis.RemoveAt(pathAxis.Count-1);last=null;dirty=true;Status="";return;}
+            if(pathMode){
+                // The path never reopens a finished contour: with no points left it only gives the drawing back.
+                if(pathAxis.Count>0)pathAxis.RemoveAt(pathAxis.Count-1);else pathMode=false;
+                last=null;dirty=true;Status="";return;
+            }
             if(Count==0){
                 if(Editing||shapes.Count==0)return;
                 var lastPart=shapes[shapes.Count-1];
                 shapes.RemoveAt(shapes.Count-1);
-                style=lastPart.style.Copy();
+                style=lastPart.style.Copy();MatchCard();
                 if(lastPart.axis!=null&&lastPart.axis.Count>0){pathMode=true;pathAxis.Clear();pathAxis.AddRange(lastPart.axis);pathWidth=lastPart.pathWidth>0?lastPart.pathWidth:pathWidth;}
                 else{pathMode=false;draft.points.Clear();draft.points.AddRange(lastPart.points);}
-                activeContour=shapes.Count;DrawingEnabled=true;last=null;dirty=true;Status="";return;
+                activeContour=shapes.Count;startedFrom=-1;DrawingEnabled=true;last=null;dirty=true;Status="";return;
             }
             draft.points.RemoveAt(Count-1);style.Ensure(Count);if(!style.openEntry&&shapes.Count==0)ResetEntrance();last=null;dirty=true;
             if(Count==0)ClearStartAxis();
@@ -89,6 +93,11 @@ namespace PierBuilder
             if(!blocked&&mouse.leftButton.wasPressedThisFrame&&!pathMode&&
                (Editing?!EditNodes:!DrawingEnabled)&&PickContour(pos))return deps;
             if(Editing){
+                if(pathMode){
+                    PathInput(mouse,pos,blocked);
+                    if(editing!=null)store.Visible(editing,false);
+                    return deps;
+                }
                 if(EditNodes&&!pathMode&&shapes.Count>0&&Count>0){
                     shapeTaken=!blocked&&ShapeHold(mouse,pos,blocked);
                     if(!blocked)PointInput(mouse,pos);
@@ -137,7 +146,7 @@ namespace PierBuilder
             }else{
                 var cam=Cam;if(!cam)return;
                 var ray=cam.ScreenPointToRay(pos);
-                if(!new Plane(Vector3.up,-draft.height).Raycast(ray,out float t))return;
+                if(!new Plane(Vector3.up,-draftHeight).Raycast(ray,out float t))return;
                 var hit=ray.GetPoint(t);
                 var raw=new Vector2(hit.x,hit.z);
                 var screen=cam.WorldToScreenPoint(First);
@@ -164,7 +173,7 @@ namespace PierBuilder
             }
             if(Count>=3 && (q-p[0]).sqrMagnitude<.09f){closing=true;q=p[0];}
             segment=Count==0?0:(q-p[Count-1]).magnitude;
-            top=new Vector3(q.x,draft.height,q.y);
+            top=new Vector3(q.x,draftHeight,q.y);
             var data=terrain.GetHeightData(true);
             foot=new Vector3(q.x,TerrainUtils.SampleHeight(ref data,new float3(q.x,draft.height,q.y)),q.y);
             shown=true;
@@ -192,7 +201,7 @@ namespace PierBuilder
                 dirty=false;return;
             }
             if(dirty){last=null;dirty=false;}
-            if(mouse.rightButton.wasPressedThisFrame)Undo();
+            if(mouse.rightButton.wasPressedThisFrame&&pathAxis.Count>0)Undo();
             Vector2 q;
             shown=false;closing=false;
             if(pathAxis.Count==0&&shapes.Count==0){
@@ -202,7 +211,7 @@ namespace PierBuilder
             }else{
                 var cam=Cam;if(!cam)return;
                 var ray=cam.ScreenPointToRay(pos);
-                if(!new Plane(Vector3.up,-draft.height).Raycast(ray,out float t))return;
+                if(!new Plane(Vector3.up,-draftHeight).Raycast(ray,out float t))return;
                 q=SnapContour(Match(ray.GetPoint(t).xz()));
             }
             if(pathAxis.Count>0)segment=(q-pathAxis[pathAxis.Count-1]).magnitude;
@@ -210,12 +219,13 @@ namespace PierBuilder
                 q=pathAxis[pathAxis.Count-1];
                 segment=0;closing=true;
             }
-            top=new Vector3(q.x,draft.height,q.y);
+            top=new Vector3(q.x,draftHeight,q.y);
             var data=terrain.GetHeightData(true);
             foot=new Vector3(q.x,TerrainUtils.SampleHeight(ref data,new float3(q.x,draft.height,q.y)),q.y);
             shown=true;
             if(mouse.leftButton.wasPressedThisFrame){
-                if(closing){Finish();return;}
+                // A built pier is changed only by its own apply button, the path just joins its contours.
+                if(closing){if(Editing)CommitOpen();else Finish();return;}
                 if(pathAxis.Count>=PointLimit){Status="Максимум "+PointLimit+" точек";return;}
                 if(pathAxis.Count>0&&segment<.3f){Status=pathAxis.Count<2?"Для дорожки нужны две точки":"Слишком близко к последней точке";return;}
                 if(pathAxis.Count==0&&shapes.Count==0)liftBase=draft.height-liftCm*.01f;

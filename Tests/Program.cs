@@ -468,6 +468,498 @@ if(!Picking.Hit(new[]{deckPier},new Vector3(5,10,3),new Vector3(0,-1,0),out _,ou
 if(Picking.Hit(new[]{deckPier},new Vector3(12,10,3),new Vector3(0,-1,0),out _,out _,out _))throw new Exception("Missed deck");
 Console.WriteLine("PASS deck ray hits the pier plane");
 {
+    // Two cards and a ready wood that look the same.
+    WoodPair Card(string id,int color,int color2)=>new WoodPair{id=id,color=color,color2=color2,color3=color2,twoBoards=color!=color2};
+    var cards=new List<WoodPair>{Card("a",1,1),Card("b",1,1),Card("c",1,3),Card("",1,3)};
+    if(!CardPick.Number(cards)||cards[3].id.Length==0||cards[0].id!="a"||CardPick.Number(cards))throw new Exception("Card numbers");
+    (int,int) Of(string card,int color,int color2){
+        var look=new Style{card=card,color=color,color2=color2,twoBoards=color!=color2};
+        CardPick.Find(cards,look,out int at,out int ready);return (at,ready);
+    }
+    for(int i=0;i<cards.Count;i++)if(Of(cards[i].id,1,1)!=(i,-1)||CardPick.Name(cards,i,-1)!=cards[i].id)throw new Exception("Own card "+i);
+    if(Of("wood:2",5,1)!=(-1,2)||CardPick.Name(cards,-1,2)!="wood:2")throw new Exception("Ready card");
+    if(Of("",1,1)!=(-1,-1)||Of("",1,3)!=(-1,-1)||Of("",4,4)!=(-1,4))throw new Exception("Lookalike cards");
+    if(Of(CardPick.None,4,4)!=(-1,-1)||Of("wood:99",1,1)!=(-1,-1))throw new Exception("No card");
+    cards.RemoveAt(0);
+    if(Of("b",1,1)!=(0,-1)||Of("a",1,1)!=(-1,-1))throw new Exception("Deleted card");
+    if(new Style{card="b"}.Copy().card!="b")throw new Exception("Card is not copied with the contour");
+    Console.WriteLine("PASS template cards: contours keep their own among lookalikes, deleted and older ones");
+}
+{
+    // Two decks side by side, the second one and a half metres up.
+    var steps=new Plan{height=4,parts=new List<Part>{
+        new Part{points=new List<Vector2>{new(0,0),new(10,0),new(10,10),new(0,10)}},
+        new Part{points=new List<Vector2>{new(10,0),new(20,0),new(20,10),new(10,10)}}}};
+    foreach(var part in steps.parts){part.style=new Style{rim=0};part.style.Ensure(4);}
+    int flatWalks=ZoneLayout.Create(steps,false).walks.Count;
+    if(steps.Rings(0)[1].Count!=4)throw new Exception("Flush decks keep the open side");
+    steps.parts[1].style.level=1.5f;
+    var stepPier=new Pier(2,steps.Copy(),null);
+    float DeckAt(float x){
+        if(!Picking.Hit(new[]{stepPier},new Vector3(x,20,5),new Vector3(0,-1,0),out _,out var at,out _))throw new Exception("Missed level "+x);
+        if(!stepPier.Over(new Vector2(x,5),out float over)||Math.Abs(over-at.y)>.001f)throw new Exception("Deck over "+x);
+        return at.y;
+    }
+    if(Math.Abs(DeckAt(5)-4)>.001f||Math.Abs(DeckAt(15)-5.5f)>.001f)throw new Exception("Contour levels");
+    if(steps.Rings(0)[1].Count!=0||steps.Rings(1)[0].Count!=0||steps.Rings(1)[1].Count!=4)throw new Exception("A step keeps its rail");
+    var stepZones=ZoneLayout.Create(steps,true);
+    if(stepZones.walkLevels.Count!=stepZones.walks.Count||stepZones.parkLevels.Count!=stepZones.parks.Count||stepZones.boundaryLevels.Count!=stepZones.boundaries.Count)throw new Exception("Zone levels");
+    if(stepZones.walks.Count<=flatWalks||Math.Abs(stepZones.walkLevels[0][0]-4)>.001f)throw new Exception("Zones are not split by level");
+    for(int i=0;i<stepZones.walks.Count;i++)for(int stepAt=0;stepAt<stepZones.walks[i].Count;stepAt++)
+        if(Math.Abs(stepZones.walkLevels[i][stepAt]-(stepZones.walks[i][stepAt].x<10?4:5.5f))>.001f)throw new Exception("Zone on the wrong deck");
+    steps.parts[1].style.level=99;steps.parts[1].style.Ensure(4);
+    if(steps.parts[1].style.level!=Style.MostLevel||Style.FitLevel(float.NaN)!=0)throw new Exception("Level limits");
+    Console.WriteLine("PASS contour levels: ray, props, zones and rails between two decks");
+}
+{
+    // Where an exit leads: contours, paths, sidewalks and land around a deck of ten by ten, three metres over the ground.
+    void Is(bool ok,string what){if(!ok)throw new Exception("Exits: "+what);}
+    bool Near(float x,float y)=>Math.Abs(x-y)<=.02f;
+    List<Vector2> Square(float x,float y,float right,float top)=>new List<Vector2>{new(x,y),new(right,y),new(right,top),new(x,top)};
+    Part Deck10(List<Vector2> ring10,float up,params (int edge,float t)[] exits){
+        var part=new Part{points=ring10,style=new Style{rim=0,level=up,entryWidth=2,openEntry=exits.Length>0,entries=new List<Opening>()}};
+        foreach(var (edge,t) in exits)part.style.entries.Add(new Opening{edge=edge,t=t});
+        part.style.Ensure(ring10.Count);return part;
+    }
+    Plan Of10(params Part[] parts)=>new Plan{height=3,parts=new List<Part>(parts)};
+    Lane Way10(float x0,float z0,float x1,float z1,float level,bool sidewalk=false,float width=2)=>
+        new Lane{from=new Vector3(x0,level,z0),to=new Vector3(x1,level,z1),width=width,sidewalk=sidewalk};
+    Site Land(float level=1,Func<Vector2,bool?> dry=null)=>new Site{ground=_=>level,dry=dry??(_=>true)};
+    Aim Only(Plan plan,Site site,out List<Link> made){made=Stairs.Of(plan,site,out var aims);Is(aims.Count==1,"one aim, not "+aims.Count);return aims[0];}
+    var home=Square(0,0,10,10);
+
+    // No exit, no stairs, whatever is around.
+    var rich=Land();rich.lanes=new List<Lane>{Way10(14,-5,14,15,1)};
+    Is(Stairs.Of(Of10(Deck10(home,0),Deck10(Square(10,0,20,10),1.5f)),rich,out var none10).Count==0&&none10.Count==0,"no exit");
+
+    // A contour beside: up and down, an exit on either side or on both, and the exit is not moved.
+    foreach(float up in new[]{1.5f,-1.5f})foreach(int who in new[]{0,1,2}){
+        var pair=Of10(who==1?Deck10(home,0):Deck10(home,0,(1,.3f)),who==0?Deck10(Square(10,0,20,10),up):Deck10(Square(10,0,20,10),up,(3,.7f)));
+        var made=Stairs.Of(pair,rich,out var aims);
+        Is(made.Count==1&&aims.Count==(who==2?2:1)&&made[0].partB>=0,"one flight between two decks "+up+" "+who);
+        foreach(var aim in aims)Is(aim.kind==AimKind.Deck&&aim.flight==made[0].flight&&aim.reason==null&&Near(aim.delta,aim.part==0?up:-up),"deck aim "+aim.reason);
+        made[0].flight.Opening(out var from,out var to);
+        Is(Near((from.y+to.y)*.5f,3)&&Near(from.x,10)&&Near(made[0].flight.width,2),"stairs away from the exit");
+        Is(Near(made[0].flight.low,3+Math.Min(0,up))&&Near(made[0].flight.high,3+Math.Max(0,up)),"heights");
+    }
+    // Two exits: one to the contour, one to the land.
+    var both=Stairs.Of(Of10(Deck10(home,0,(1,.5f),(3,.5f)),Deck10(Square(10,0,20,10),1.5f)),Land(),out var aims2);
+    Is(both.Count==2&&aims2[0].kind==AimKind.Deck&&aims2[1].kind==AimKind.Ground&&both[1].partB==-1&&Near(aims2[1].delta,-2)&&both[1].flight.foot.x<-2,"two exits");
+    // Decks at one height need nothing.
+    var flat=Stairs.Of(Of10(Deck10(home,0,(1,.5f)),Deck10(Square(10,0,20,10),0)),rich,out var flatAim);
+    Is(flat.Count==0&&flatAim[0].kind==AimKind.Deck&&flatAim[0].reason==null,"flush decks");
+    // A narrow upper deck: the stairs stand on the lower one.
+    var slim=Stairs.Of(Of10(Deck10(home,0,(1,.5f)),Deck10(Square(10,0,11.5f,10),1.5f)),rich);
+    Is(slim.Count==1&&slim[0].flight.outside&&slim[0].flight.foot.x<8,"stairs on the lower deck");
+    // No room on either, or too high: no way around through the neighbour, not even to a path or the land behind it.
+    foreach(var shut in new[]{Of10(Deck10(Square(8.5f,0,10,10),0,(1,.5f)),Deck10(Square(10,0,11.5f,10),1.5f)),
+        Of10(Deck10(home,-2.5f,(1,.5f)),Deck10(Square(10,0,20,10),3))}){
+        var aim=Only(shut,rich,out var made);
+        Is(made.Count==0&&aim.kind==AimKind.Deck&&!string.IsNullOrEmpty(aim.reason),"shut neighbour");
+    }
+
+    // Paths: the nearest one ahead, lower and higher than the deck. The heights of both are measured, not guessed.
+    foreach(float level in new[]{1f,3f,4.5f}){
+        var site=Land();site.lanes=new List<Lane>{Way10(21,-5,21,15,2),Way10(16,-5,16,15,level),Way10(-4,-5,-4,15,3)};
+        var aim=Only(Of10(Deck10(home,0,(1,.5f))),site,out var made);
+        Is(aim.kind==AimKind.Path&&Near(aim.free,5)&&Near(aim.delta,level-3)&&Near(aim.target.x,15)&&Near(aim.target.y,5)&&made.Count==1,"path at "+level);
+        if(level==3)continue;
+        // Both ends are at the heights they lead to, the steps keep their length and the floor covers the rest of the way.
+        var way=made[0].flight;float edge10=level<3?way.run:0,end10=level<3?0:way.run;
+        Is((way.At(0,edge10)-new Vector2(10,5)).magnitude<.02f&&Near(way.At(0,end10).x,10+way.run)&&Near(way.run,5)&&way.Steps<4&&way.approach>1&&way.wedge==null,"ends at "+level);
+        Is(Near(way.low,Math.Min(3,level))&&Near(way.high,3+Math.Max(0,level-3))&&way.kind==FlightKind.Stairs&&made[0].partB==-1&&made[0].Owner==0,"heights at "+level);
+    }
+    // A path that climbs is measured where the exit meets it, a slanted one where its corner comes closest.
+    var slope=Land();slope.lanes=new List<Lane>{new Lane{from=new Vector3(16,0,0),to=new Vector3(16,4,10),width=2}};
+    Is(Near(Only(Of10(Deck10(home,0,(1,.25f))),slope,out _).delta,1-3),"height at the approach");
+    var slant10=Land();slant10.lanes=new List<Lane>{Way10(12,0,17,10,2,width:.5f)};
+    var slantAim=Only(Of10(Deck10(home,0,(1,.5f))),slant10,out _);
+    Is(slantAim.free<slantAim.target.x-10-.4f&&slantAim.free>3,"slanted path "+slantAim.free);
+    // Behind the exit, aside from its axis or too far, a path does not count.
+    foreach(var lane in new[]{Way10(-4,-5,-4,15,2),Way10(14,8,14,20,2),Way10(24,-5,24,15,2)}){
+        var site=Land();site.lanes=new List<Lane>{lane};
+        Is(Only(Of10(Deck10(home,0,(1,.5f))),site,out _).kind==AimKind.Ground,"path out of reach");
+    }
+    // Sidewalks: the near one is fine, the one over the road is not, nor is a crossing on the road itself.
+    var road=Square(15,-20,21,30);
+    foreach(bool nearSide in new[]{true,false}){
+        var site=Land();site.roads=new List<List<Vector2>>{road};
+        site.lanes=new List<Lane>{Way10(21.9f,-20,21.9f,30,1,true),Way10(18,0,18,10,1)};
+        if(nearSide)site.lanes.Add(Way10(14,-20,14,30,1.5f,true));
+        var aim=Only(Of10(Deck10(home,0,(1,.5f))),site,out var made);
+        Is(nearSide?aim.kind==AimKind.Sidewalk&&Near(aim.free,3)&&made.Count==1:aim.kind==AimKind.Ground&&made.Count==1&&made[0].flight.foot.x<15,"sidewalk "+nearSide+" "+aim.kind);
+    }
+    // The road starts right at the land: no path, no stairs.
+    var tight=Land();tight.roads=new List<List<Vector2>>{Square(11,-20,21,30)};tight.lanes=new List<Lane>{Way10(21.9f,-20,21.9f,30,1,true)};
+    var tightAim=Only(Of10(Deck10(home,0,(1,.5f))),tight,out var tightMade);
+    Is(tightMade.Count==0&&tightAim.kind==AimKind.None&&tightAim.reason.Contains("дорог"),"stairs on the road");
+    // Something in the way, a building or a third contour that does not touch: the path behind is not reached.
+    var wall=Land();wall.lanes=new List<Lane>{Way10(18,-5,18,15,2)};wall.obstacles=new List<List<Vector2>>{Square(15,4,16,6)};
+    Is(Only(Of10(Deck10(home,0,(1,.5f))),wall,out _).kind==AimKind.Ground,"path behind a wall");
+    wall.obstacles=null;
+    var apart=Stairs.Of(Of10(Deck10(home,0,(1,.5f)),Deck10(Square(11,0,16,10),-1)),wall,out var apartAim);
+    Is(apart.Count==0&&apartAim[0].kind==AimKind.None&&apartAim[0].reason!=null,"through a contour that stands apart");
+
+    // Land: wet, wet at one corner of the floor in front, unknown water, a bank too low or too high.
+    (string what,Site site)[] bad={("wet",Land(1,_=>false)),("wet corner",Land(1,q=>!(q.x>13&&q.y>5.9f))),("unknown",Land(1,_=>null)),
+        ("deep",Land(-2.5f)),("bank above",Land(4)),("no data",null),("bank rises",new Site{ground=q=>q.x<11?1:3,dry=_=>true})};
+    foreach(var (what,site) in bad){
+        var aim=Only(Of10(Deck10(home,0,(1,.5f))),site,out var made);
+        Is(made.Count==0&&aim.kind==AimKind.None&&!string.IsNullOrEmpty(aim.reason)&&aim.waiting==(what=="unknown"),"land "+what);
+    }
+    // A path is taken while the water is not known, the land has to wait.
+    var early=Land(1,_=>null);early.lanes=new List<Lane>{Way10(14,-5,14,15,2)};
+    Is(Only(Of10(Deck10(home,0,(1,.5f))),early,out _).kind==AimKind.Path,"path before the water");
+    foreach(float level in new[]{-2f,0,1,2.5f,2.8f}){
+        var aim=Only(Of10(Deck10(home,0,(1,.5f))),Land(level),out var made);
+        Is(aim.kind==AimKind.Ground&&made.Count==1&&Near(made[0].flight.low,level)&&Near(made[0].flight.high,3)&&Near(aim.free,made[0].flight.run),"down to "+level);
+    }
+    Is(Only(Of10(Deck10(home,0,(1,.5f))),Land(2.95f),out var stepless).kind==AimKind.Ground&&stepless.Count==0,"land level with the deck");
+
+    // Shapes at their limits, down and up: level, one step, small steps, steps, a ramp of one to five, and steps again where it is too long.
+    foreach(bool up in new[]{false,true})foreach(var (rise,free,kind,parts) in new[]{(.15f,8f,FlightKind.Flat,0),(.16f,8f,FlightKind.SmallSteps,1),(.18f,8f,FlightKind.SmallSteps,1),(.19f,8f,FlightKind.SmallSteps,1),(.3f,8f,FlightKind.SmallSteps,1),(.31f,8f,FlightKind.SmallSteps,2),
+        (.6f,8f,FlightKind.SmallSteps,3),(.62f,8f,FlightKind.Stairs,3),(1.8f,11f,FlightKind.Stairs,9),(1.84f,11f,FlightKind.Ramp,3),(1.84f,9f,FlightKind.Stairs,10),(5f,11.5f,FlightKind.Stairs,27)}){
+        var site=Land();float level=up?3+rise:3-rise;site.lanes=new List<Lane>{Way10(11+free,-5,11+free,15,level)};
+        var aim=Only(Of10(Deck10(home,0,(1,.5f))),site,out var made);string name=(up?"up ":"down ")+rise+" in "+free+" ";
+        Is(aim.kind==AimKind.Path&&aim.reason==null&&made.Count==1,name+"aim "+aim.reason);
+        var f=made[0].flight;
+        // A level way out is a floor of one piece from the deck to the path.
+        if(kind==FlightKind.Flat){Is(f.pieces.Count==1&&f.slope==0&&Near(f.run,free)&&f.approach==0&&Near(f.high-f.low,rise),name+"floor");continue;}
+        Is(f.kind==kind&&f.pieces.Count==parts+(f.approach>0?1:0)&&(kind!=FlightKind.Ramp||f.slope==5&&Near(f.Steps,rise*5+Flight.Pad)),name+f.kind+" "+f.pieces.Count);
+        Is(f.Steps<=free+.01f&&Near(f.run,free)&&Near(f.high-f.low,rise),name+"length");
+    }
+    // Steps for .9 metres need 1.2 of them, and the landing has to fit on the path or before it.
+    foreach(var (free,wide10,ok) in new[]{(1.3f,2f,true),(1.1f,2f,false),(1.3f,.5f,false),(1.7f,.5f,true)}){
+        var site=new Site{lanes=new List<Lane>{Way10(10+free+wide10*.5f,-5,10+free+wide10*.5f,15,2.1f,width:wide10)}};
+        var aim=Only(Of10(Deck10(home,0,(1,.5f))),site,out var made);
+        Is(made.Count==(ok?1:0)&&(ok?aim.kind==AimKind.Path:aim.kind==AimKind.None&&aim.reason.Contains("нужно")),"room "+free+" "+wide10+" "+aim.reason);
+    }
+    // Too high, and no floor inside the exit.
+    foreach(float level in new[]{8.05f,-2.05f}){
+        var site=new Site{lanes=new List<Lane>{Way10(20,-5,20,15,level)}};
+        Is(Only(Of10(Deck10(home,0,(1,.5f))),site,out _).reason.Contains("5 м"),"height limit "+level);
+    }
+    Is(Only(Of10(Deck10(Square(9.3f,0,10,10),0,(1,.5f))),new Site{lanes=new List<Lane>{Way10(16,-5,16,15,2)}},out _).reason.Contains("площадки"),"floor inside the exit");
+    // A slanted path: a post or a road between its nearest corner and the axis closes the way as well.
+    foreach(int what in new[]{0,1,2}){
+        var site=new Site{lanes=new List<Lane>{Way10(13,0,20,10,2.1f,width:.5f)}};
+        var post=new List<List<Vector2>>{Square(15.7f,5.3f,15.9f,5.6f)};
+        if(what==1)site.obstacles=post;else if(what==2)site.roads=post;
+        var aim=Only(Of10(Deck10(home,0,(1,.5f))),site,out var made);
+        Is(aim.free<15.7f-10,"the post stands after the nearest corner "+aim.free);
+        Is(what==0?made.Count==1&&aim.target.x>15.9f:made.Count==0&&aim.reason!=null,"slanted way "+what+" "+aim.target);
+    }
+    // The nearest path does not fit, the next one does.
+    var second=new Site{lanes=new List<Lane>{Way10(12,-5,12,15,1.5f),Way10(17,-5,17,15,2)}};
+    Is(Near(Only(Of10(Deck10(home,0,(1,.5f))),second,out _).free,6),"the next path");
+    // Land: a ramp where the beach is long, steps where it is short.
+    foreach(bool shore in new[]{true,false}){
+        Only(Of10(Deck10(home,0,(1,.5f))),Land(1,q=>shore||q.x<15),out var made);
+        Is(made.Count==1&&made[0].flight.kind==(shore?FlightKind.Ramp:FlightKind.Stairs)&&Near(made[0].flight.low,1),"ramp on the beach "+shore);
+    }
+    // The walk goes over the steps up to the path, with the deck at one end and the path at the other.
+    foreach(float level in new[]{2f,4f}){
+        var pier10=Of10(Deck10(home,0,(1,.5f)));var made=Stairs.Of(pier10,new Site{lanes=new List<Lane>{Way10(16,-5,16,15,level)}});
+        var zone10=ZoneLayout.Create(pier10,false,made);Is(zone10.walks.Count==1,"one walk to the path");
+        float end=float.MinValue,at=0,edge10=float.MinValue;
+        for(int k=0;k<zone10.walks[0].Count;k++){
+            var q10=zone10.walks[0][k];if(q10.x>end){end=q10.x;at=zone10.walkLevels[0][k];}
+            if(q10.x<9.6f)edge10=zone10.walkLevels[0][k];
+        }
+        Is(end>15.4f&&end<15.6f&&Near(at,level)&&Near(edge10,3),"walk to the path "+end+" "+at);
+    }
+
+    // What is built on the way to a path: a floor without gaps from the deck to the path, down, up and level, nothing over the path itself.
+    int built10=0;
+    foreach(bool aslant in new[]{false,true})foreach(float level in new[]{-1.5f,1,1.1f,2,2.85f,3,3.1f,4,4.9f,6})foreach(float gapTo in new[]{.4f,1.6f,5.2f,11})foreach(float wideness in new[]{1f,2.6f}){
+        float slip=aslant?3:0;
+        var strip10=new Lane{from=new Vector3(11+gapTo-slip,level,-5),to=new Vector3(11+gapTo+slip,level,15),width=2};
+        var pier10=Of10(Deck10(home,0,(1,.5f)));pier10.parts[0].style.entryWidth=wideness;pier10.parts[0].style.Ensure(4);
+        var made=Stairs.Of(pier10,new Site{lanes=new List<Lane>{strip10}},out var aims);
+        if(made.Count==0){Is(aims[0].reason!=null||aims[0].free<.01f,"refusal without a reason");continue;}
+        built10++;string name=$"built {aslant} {level} {gapTo} {wideness} ";
+        var f=made[0].flight;var lane10=strip10.Outline();if(f.bare)continue;
+        var blocks=new List<Block>();var look=new Style{rail=true,railBar=true,rim=0};look.Ensure(4);
+        FlightShape.Build(f,look,blocks.Add);
+        var posts10=new List<(Vector2 at,float top)>();
+        FlightShape.Support(f,look,home,new List<List<Vector2>>(),new List<Vector2>(),(at,top)=>posts10.Add((at,top)),blocks.Add);
+        foreach(var item in blocks)foreach(var tip in item.top){
+            Is(!float.IsNaN(tip.y)&&tip.y<f.high+look.railHeight+.1f,name+"corner");
+            Is(tip.x>9.9f&&Math.Abs(tip.z-5)<f.width*.5f+.1f,name+"beside the way "+tip+" "+item.kind+" "+item.depth+" run "+f.run+" "+f.kind);
+            Is(f.run<.11f||!Picking.Contains(lane10,new Vector2(tip.x-.12f,tip.z)),name+"over the path "+tip);
+        }
+        foreach(var (at,top) in posts10)Is(at.x>10&&at.x<10+f.run+.01f&&top<f.high&&!Picking.Contains(lane10,new Vector2(at.x-.02f,at.y)),name+"post "+at);
+        Is(posts10.Count>1||f.run<FlightShape.Sliver,name+"no posts");
+        // Someone walking along the middle always has a board under the feet, and no step is higher than a riser.
+        float last=3;
+        for(float d=.02f;d<aims[0].target.x-10-.02f;d+=.05f){
+            var feet=new Vector2(10+d,5);float top=float.MinValue;
+            foreach(var item in blocks){
+                if(item.kind!=Timber.Board)continue;
+                var ring10=new List<Vector2>();foreach(var q10 in item.top)ring10.Add(new Vector2(q10.x,q10.z));
+                if(!Picking.Contains(ring10,feet))continue;
+                // Upright boards are thin, the tread behind them is the floor.
+                float y=0;foreach(var q10 in item.top)y+=q10.y/item.top.Length;
+                top=Math.Max(top,y);
+            }
+            if(top==float.MinValue)continue;
+            Is(Math.Abs(top-last)<.24f,name+"jump at "+d+" "+last+" "+top);last=top;
+        }
+        Is(Math.Abs(last-level)<.2f,name+"last board "+last);
+        int holes10=0;for(float d=.05f;d<f.run-.05f;d+=.05f){
+            bool over=false;
+            foreach(var item in blocks)if(item.kind==Timber.Board){
+                var ring10=new List<Vector2>();foreach(var q10 in item.top)ring10.Add(new Vector2(q10.x,q10.z));
+                over|=Picking.Contains(ring10,new Vector2(10+d,5));
+            }
+            if(!over)holes10++;
+        }
+        Is(holes10<=f.run/.05f*.12f,name+"holes in the floor "+holes10);
+        if(aslant&&f.wedge!=null){
+            foreach(var q10 in f.wedge)Is(!Picking.Contains(lane10,new Vector2(q10.x-(f.run<.11f?.15f:.01f),q10.y)),name+"corner over the path");
+            Is(f.beyond>.1f,name+"way beyond the floor");
+        }
+        // The walk: no two points in one place, and the slope only where the steps are.
+        var zone10=ZoneLayout.Create(pier10,false,made);Is(zone10.walks.Count==1,name+"walk");
+        var walk10=zone10.walks[0];float lowest=float.MaxValue,highest=float.MinValue;
+        for(int k=0;k<walk10.Count;k++){
+            Is((walk10[k]-walk10[(k+1)%walk10.Count]).magnitude>.004f,name+"double point");
+            lowest=Math.Min(lowest,zone10.walkLevels[0][k]);highest=Math.Max(highest,zone10.walkLevels[0][k]);
+        }
+        Is(Near(lowest,Math.Min(3,level))&&Near(highest,Math.Max(3,level)),name+"walk heights "+lowest+" "+highest);
+    }
+    Is(built10>60,"few ways built "+built10);
+    // The path touches the deck by a corner: the gap beside it is floored, and the walk reaches the middle of the exit.
+    {
+        var pier10=Of10(Deck10(home,0,(1,.5f)));
+        foreach(float slip in new[]{-3f,3f}){
+            var strip10=new Lane{from=new Vector3(11.6f-slip*2,3,-5),to=new Vector3(11.6f+slip*2,3,15),width=2};
+            var made=Stairs.Of(pier10,new Site{lanes=new List<Lane>{strip10}},out var aims);
+            Is(made.Count==1&&aims[0].free<.05f&&made[0].flight.wedge!=null&&made[0].flight.run<.11f&&aims[0].target.x>10.2f,"corner touch "+slip+" "+aims[0].free+" "+aims[0].reason);
+            var zone10=ZoneLayout.Create(pier10,false,made);
+            Is(zone10.walks.Count==1&&Picking.Contains(zone10.walks[0],aims[0].target),"walk at a corner");
+        }
+        // A corner beside the axis of the exit is no way anywhere.
+        var aside=new Site{lanes=new List<Lane>{Way10(11,5.3f,11,20,3)}};
+        Is(Stairs.Of(pier10,aside,out var none).Count==0&&none[0].kind==AimKind.None,"path beside the axis");
+        var flushed=Stairs.Of(pier10,new Site{lanes=new List<Lane>{Way10(11,-5,11,15,3)}},out var level10);
+        Is(flushed.Count==1&&flushed[0].flight.bare&&level10[0].kind==AimKind.Path&&level10[0].reason==null,"path along the deck");
+        int drawn=0;FlightShape.Build(flushed[0].flight,new Style{rail=true},_=>drawn++);
+        FlightShape.Support(flushed[0].flight,new Style{posts=true},home,new List<List<Vector2>>(),new List<Vector2>(),(_,_)=>drawn++,_=>drawn++);
+        Is(drawn==0,"something is built over a path that touches the deck");
+    }
+    // The time to look again: often while the water is not known, once when it is, and always at an end.
+    foreach(int known10 in new[]{0,100,1185,int.MaxValue}){
+        var check=new Recheck();Is(!check.Due(),"looks before the start");check.Start();
+        int frames=0,looks=0,last=0;bool final=false;
+        while(check.Active&&frames<5000){
+            frames++;if(!check.Due())continue;
+            Is(looks==0?frames==Recheck.First:frames-last<=Recheck.Period,"a gap of "+(frames-last));
+            looks++;last=frames;final=check.Last;check.Done(frames<known10);
+        }
+        Is(frames==(known10==0?60:known10==100?120:Recheck.Term)&&final==(known10>1000)&&looks<=40,"stopped at "+frames+" after "+looks);
+        Is(!check.Due(),"looks after the end");check.Start();Is(check.Active&&!check.Due(),"second start");
+    }
+    // A path that shows up late or goes away changes the ways, once it is seen twice. The water does not.
+    {
+        var pier10=Of10(Deck10(home,0,(1,.5f)));var lanes10=new List<Lane>{Way10(16,-5,16,15,2)};
+        string Seen(Site site){Stairs.Of(pier10,site,out var aims);return Stairs.Paths(aims);}
+        string none=Seen(Land()),wet=Seen(Land(1,_=>false)),found10=Seen(new Site{lanes=lanes10});
+        Is(none==wet&&none!=found10&&found10==Seen(new Site{lanes=lanes10}),"paths told apart");
+        var watch=new Watch();
+        Is(!watch.Change(1,found10)&&!watch.Change(2,none)&&!watch.Change(1,none)&&!watch.Change(1,found10)&&watch.Change(1,found10)&&!watch.Change(1,found10),"seen twice");
+        // The lane and the place on it are carried along.
+        var curved=Lane.Pieces(at=>new Vector3(16,2,-5+20*at),2,false,77);
+        Stairs.Of(pier10,new Site{lanes=curved},out var marked);
+        Is(marked[0].lane==77&&Near(marked[0].curve,.5f)&&Near(marked[0].target.x,15),"place on the lane "+marked[0].curve);
+    }
+    // The areas cannot follow for a while, the park area is not there yet. Nothing is joined to the old ones until they do,
+    // though the paths are the same as at loading. The tries are few, and the one that works draws the pier.
+    foreach(int fault in new[]{0,1,2}){
+        var renewal=new Renewal();renewal.Need(1);
+        string zone10="old",view="old";int syncs=0,shows=0,ties=0,reports=0;float healed=75,first=-1,last=-99;
+        for(float now=0;now<150;now++){
+            // One second of the upkeep, the way KeepExits goes about it.
+            if(renewal.Waits(1)){
+                Is(ties==0,"joined while waiting");
+                if(!renewal.Due(1,now))continue;
+                Is(syncs==0||now-last>=Renewal.Shortest,"tries too often");last=now;
+                bool done=renewal.Run(1,now,false,()=>{
+                    syncs++;
+                    if(now<healed&&fault==0)return ZoneSync.Refused;
+                    if(now<healed&&fault==1){if(now>30)zone10="new";throw new Exception("areas, some of them done");}
+                    if(zone10=="new")return ZoneSync.Same;
+                    zone10="new";return ZoneSync.Changed;
+                },()=>{
+                    if(now<healed&&fault==2)throw new Exception("rails");
+                    shows++;view="new";
+                },_=>reports++);
+                Is(done==now>=healed&&done!=renewal.Waits(1),"outcome at "+now);
+                if(!done)Is(view=="old","the look changed without the areas");
+                continue;
+            }
+            if(first<0)first=now;
+            Is(zone10=="new"&&view=="new","joined to old areas");ties++;
+        }
+        Is(shows==1&&first>=healed&&first<=healed+Renewal.Longest+1&&syncs<=8&&ties>40,"recovery "+fault+": "+syncs+" tries, "+shows+" drawn, first "+first);
+        Is(fault!=0||reports==1,"the refusal is told once, not "+reports);
+        // Nothing to do is a success too, and it does not draw anything.
+        renewal.Need(2);Is(renewal.Run(2,0,false,()=>ZoneSync.Same,()=>shows++,_=>reports++)&&!renewal.Waits(2)&&shows==1,"same areas");
+        Is(renewal.Run(2,0,true,()=>ZoneSync.Same,()=>shows++,_=>reports++)&&shows==2,"same areas, other stairs");
+        renewal.Need(3);renewal.Forget(3);Is(!renewal.Waits(3)&&!renewal.Due(3,99),"a pier that is gone");
+    }
+    // Areas are used again in order, of the same kind only, and none is left over or used twice.
+    {
+        var use=ZoneMatch.Reuse(new List<bool>{false,true,false,false},new List<bool>{false,false,true,true},out var spare);
+        Is(string.Join(",",use)=="0,2,1,-1"&&string.Join(",",spare)=="3","areas "+string.Join(",",use));
+        use=ZoneMatch.Reuse(new List<bool>{false},new List<bool>{false,false},out spare);
+        Is(use[0]==0&&use[1]==-1&&spare.Count==0,"new area");
+        var spots10=new List<Vector3>{new(0,1,0),new(1,1,0),new(1,2,1)};var line=new List<Vector2>{new(0,0),new(1,0),new(1,1)};
+        Is(ZoneMatch.Same(spots10,line,k=>k<2?1:2)&&!ZoneMatch.Same(spots10,line,_=>1)&&!ZoneMatch.Same(spots10,line.GetRange(0,2),_=>1),"same area");
+    }
+    // The game's own division of an area into triangles and the lanes it lays through them. The walk over the stairs has to survive it,
+    // hang together from the deck to the far end, and be joined to the path without leaving the floor.
+    {
+        int areas=0,joins=0,most10=0;
+        void Whole(Plan plan,Site site,string what){
+            var made=Stairs.Of(plan,site,out var aims);
+            foreach(bool park in new[]{false,true}){
+                var zones=ZoneLayout.Create(plan,park,made);
+                var graphs=new List<List<Func<float,Vector3>>>();
+                for(int z=0;z<zones.walks.Count;z++){
+                    var ring=zones.walks[z];var spots=new List<Vector3>();
+                    for(int k=0;k<ring.Count;k++)spots.Add(new Vector3(ring[k].x,zones.walkLevels[z][k],ring[k].y));
+                    most10=Math.Max(most10,ring.Count);
+                    var cut=GameArea.Triangles(spots);
+                    Is(cut.Count==ring.Count-2,what+" zone "+z+" of "+ring.Count+" points gives "+cut.Count+" triangles");
+                    var lanes=GameArea.Lanes(spots,cut,out int groups);
+                    Is(groups==1,what+" zone falls into "+groups);
+                    graphs.Add(lanes);areas++;
+                }
+                foreach(var aim in aims){
+                    if(aim.kind!=AimKind.Path&&aim.kind!=AimKind.Sidewalk)continue;
+                    float deck=plan.Level(aim.part);bool joined=false;
+                    for(int z=0;z<zones.walks.Count&&!joined;z++){
+                        if(!Tie.Find(aim,deck,zones.walks[z],graphs[z],out var tie))continue;
+                        joined=true;
+                        Is(Near(tie.a.x,aim.target.x)&&Near(tie.a.z,aim.target.y)&&Near(tie.a.y,deck+aim.delta),what+" join starts off the path");
+                        Is((tie.d-graphs[z][tie.lane](tie.at)).magnitude<.001f,what+" join ends off the area");
+                        // The rails stand on the edge of the deck. The way crosses that edge only inside the exit.
+                        for(int k=0;k<=200;k++){
+                            var spot=tie.Point(k/200f);var flat10=new Vector2(spot.x,spot.z)-aim.center;
+                            float side=Math.Abs(Vector2.Dot(flat10,aim.Along)),depth=Vector2.Dot(flat10,aim.outward);
+                            Is(Picking.Contains(zones.walks[z],new Vector2(spot.x,spot.z))||side<aim.width*.5f&&depth>-.31f,what+" join leaves the walk at "+spot);
+                        }
+                        Is((tie.d-tie.a).magnitude<14,what+" long join "+(tie.d-tie.a).magnitude);
+                    }
+                    Is(joined,what+" is not joined, park "+park+" to "+aim.target+": "+string.Join(" ",zones.walks.ConvertAll(ring=>string.Join(",",ring)+" |")));joins++;
+                }
+                foreach(var link in made)if(link.partB>=0){
+                    // One area holds both decks and nothing in it is steeper than the stairs.
+                    int over=zones.walkLevels.FindIndex(levels=>levels.Exists(y=>Near(y,link.flight.low))&&levels.Exists(y=>Near(y,link.flight.high)));
+                    Is(over>=0,what+" no area over the stairs");
+                }
+            }
+        }
+        // The nearest lane lies behind a rail: the way goes to a farther one that is reached through the exit.
+        {
+            var bent=new List<Vector2>{new(0,0),new(12,0),new(12,2),new(2,2),new(2,4),new(12,4),new(12,6),new(0,6)};
+            var exit=new Aim{kind=AimKind.Path,center=new Vector2(10,1),target=new Vector2(11.5f,1.8f),outward=new Vector2(1,0),width=2};
+            var paths10=new List<Func<float,Vector3>>{t=>new Vector3(11-t,0,4.2f),t=>new Vector3(6-t*3,0,1)};
+            Is(Tie.Find(exit,0,bent,paths10,out var round)&&round.lane==1&&round.at==0,"join through a rail "+round.lane);
+            Is(!Tie.Find(exit,0,bent,paths10.GetRange(0,1),out _),"join where there is no way");
+        }
+        foreach(float up in new[]{1.5f,-1.5f,.3f,3f,-4.9f})foreach(float t in new[]{.2f,.5f,.83f})
+            Whole(Of10(Deck10(home,0,(1,t)),Deck10(Square(10,0,20,10),up)),Land(),"decks "+up+" "+t);
+        Whole(Of10(Deck10(home,0,(1,.5f)),Deck10(Square(10,0,11.5f,10),1.5f)),Land(),"narrow deck");
+        Whole(Of10(Deck10(home,0,(1,.5f),(3,.5f),(0,.4f)),Deck10(Square(10,0,20,10),1.5f,(1,.5f)),Deck10(Square(20,0,30,10),-.5f)),Land(),"three decks");
+        foreach(bool aslant in new[]{false,true})foreach(float level in new[]{1f,2,3,4.5f})foreach(float gapTo in new[]{0f,.1f,.4f,3.1f,5.2f,11})foreach(float wide10 in new[]{1f,2.6f,5}){
+            float slip=aslant?3:0;var pier10=Of10(Deck10(home,0,(1,.5f)));pier10.parts[0].style.entryWidth=wide10;pier10.parts[0].style.Ensure(4);
+            Whole(pier10,new Site{lanes=new List<Lane>{new Lane{from=new Vector3(11+gapTo-slip,level,-5),to=new Vector3(11+gapTo+slip,level,15),width=2}}},$"path {aslant} {level} {gapTo} {wide10}");
+        }
+        // Benches along the edges push the walk away from them, the exit still has to be reached.
+        foreach(float gapTo in new[]{0f,4f}){
+            var pier10=Of10(Deck10(home,0,(1,.5f)));pier10.parts[0].style.seating=1;pier10.parts[0].style.Ensure(4);
+            Whole(pier10,new Site{lanes=new List<Lane>{Way10(11+gapTo,-5,11+gapTo,15,3)}},"benches "+gapTo);
+        }
+        // Turned piers, so that no side runs along an axis.
+        var spin=new System.Random(11);
+        for(int n=0;n<60;n++){
+            float angle=(float)(spin.NextDouble()*6.28),cos=(float)Math.Cos(angle),sin=(float)Math.Sin(angle);
+            Vector2 Spin(Vector2 p)=>new Vector2(700+p.x*cos-p.y*sin,-900+p.x*sin+p.y*cos);
+            var a=Spin(new Vector2(15,-5));var b=Spin(new Vector2(15+(float)spin.NextDouble()*4,15));
+            var shape10=n%2==0?home:new List<Vector2>{new(0,0),new(10,0),new(10,10),new(4,14),new(-3,7)};
+            Whole(Of10(Deck10(shape10.ConvertAll(Spin),0,(1,.5f),(n%2==0?3:4,.5f)),Deck10(Square(-14,-20,14,0).ConvertAll(Spin),1.2f,(2,.5f))),
+                new Site{ground=_=>1,dry=_=>true,lanes=new List<Lane>{new Lane{from=new Vector3(a.x,2,a.y),to=new Vector3(b.x,2,b.y),width=2}}},"turned "+n);
+        }
+        Is(joins>150,"few joins "+joins);
+        Console.WriteLine($"PASS walk network: {areas} areas cut the way the game does, up to {most10} points, {joins} joins to paths");
+    }
+    // The same exits give the same stairs again, without the exit there are none.
+    {
+        var pier10=Of10(Deck10(home,0,(1,.5f)));var site=Land();
+        string first10=Stairs.Text(Stairs.Of(pier10,site));Is(first10!=""&&first10==Stairs.Text(Stairs.Of(pier10.Copy(),site))&&Stairs.Exits(pier10).Count==1,"counted twice");
+        pier10.parts[0].style.level=.5f;Is(Stairs.Text(Stairs.Of(pier10,site))!=first10,"height changed");
+        pier10.parts[0].style.entries.Clear();pier10.parts[0].style.openEntry=false;pier10.parts[0].style.Ensure(4);
+        Is(Stairs.Of(pier10,site).Count==0&&Stairs.Exits(pier10).Count==0,"exit removed");
+    }
+    // A curved path is cut into straight pieces that follow it.
+    var arc=Lane.Pieces(at=>new Vector3(20*(float)Math.Cos(at*1.5f),at*3,20*(float)Math.Sin(at*1.5f)),2,true);
+    Is(arc.Count>=4&&arc.Count<=64&&arc.TrueForAll(piece=>piece.sidewalk&&piece.width==2),"pieces "+arc.Count);
+    for(int k=0;k<arc.Count;k++){
+        var half=(arc[k].from+arc[k].to)*.5f;
+        Is(Math.Abs(new Vector2(half.x,half.z).magnitude-20)<.06f&&(k==0||(arc[k].from-arc[k-1].to).magnitude<.001f),"piece "+k);
+    }
+
+    // Two exits in the bay of a corner: their ways would cross, the second one is refused.
+    var bay10=new List<Vector2>{new(0,0),new(20,0),new(20,10),new(10,10),new(10,20),new(0,20)};
+    var crossed=Stairs.Of(Of10(Deck10(bay10,0,(2,.8f),(3,.2f))),Land(),out var crossedAim);
+    Is(crossed.Count==1&&crossedAim[1].reason!=null&&crossedAim[1].flight==null,"crossing ways");
+
+    // The same choice for a turned pier with its outline either way round.
+    var random=new System.Random(5);int turned10=0;
+    for(int n=0;n<200;n++){
+        float angle=(float)(random.NextDouble()*6.28),cos=(float)Math.Cos(angle),sin=(float)Math.Sin(angle);
+        Vector2 Turn(Vector2 p)=>new Vector2(700+p.x*cos-p.y*sin,-900+p.x*sin+p.y*cos);
+        Vector3 Turn3(Vector3 p){var q=Turn(new Vector2(p.x,p.z));return new Vector3(q.x,p.y,q.y);}
+        bool back=n%2==1;var ring10=Square(0,0,10,10).ConvertAll(Turn);int edge=1;
+        if(back){ring10.Reverse();edge=1;}
+        var lane=Way10(14,-5,14,15,2);lane.from=Turn3(lane.from);lane.to=Turn3(lane.to);
+        var site=Land();site.lanes=new List<Lane>{lane};
+        var aim=Only(Of10(Deck10(ring10,0,(edge,.5f))),site,out _);
+        Is(aim.kind==AimKind.Path&&Near(aim.free,3)&&(aim.target-Turn(new Vector2(13,5))).magnitude<.02f,"turned "+n+" "+aim.kind+" "+aim.reason);
+        turned10++;
+    }
+
+    // A plan with a pair joined by stairs and a third contour on its own. The pair becomes one walk that climbs, the third keeps its own two.
+    var mixed10=Of10(Deck10(Square(0,0,30,30),0,(1,.5f)),Deck10(Square(30,0,60,30),1.5f),Deck10(Square(100,0,130,30),-1));
+    foreach(bool park in new[]{false,true}){
+        var links=Stairs.Of(mixed10);Is(links.Count==1,"mixed links");
+        var apart10=ZoneLayout.Create(mixed10,park);var joined=ZoneLayout.Create(mixed10,park,links);
+        string Alone(ZoneLayout z)=>string.Join("|",z.walks.FindAll(w=>w[0].x>90).ConvertAll(w=>string.Join(";",w)));
+        Is(Alone(apart10)==Alone(joined)&&Alone(joined).Split('|').Length==2,"third contour changed");
+        Is(apart10.walks.Count==6&&joined.walks.Count==3,"walks "+apart10.walks.Count+" "+joined.walks.Count);
+        int climbing=0;
+        for(int i=0;i<joined.walks.Count;i++){
+            var ring10=joined.walks[i];var levels=joined.walkLevels[i];
+            Is(ring10.Count==levels.Count,"a height for every point");
+            float low=float.MaxValue,high=float.MinValue;
+            for(int k=0;k<ring10.Count;k++){
+                low=Math.Min(low,levels[k]);high=Math.Max(high,levels[k]);
+                float x=ring10[k].x;
+                // Off the stairs every point lies on its own deck.
+                if(x>90)Is(Near(levels[k],2),"third contour height");
+                else if(x<29.6f)Is(Near(levels[k],3),"lower deck height");
+                else if(x>30+links[0].flight.run+.2f||Math.Abs(ring10[k].y-15)>1.1f)Is(Near(levels[k],4.5f),"upper deck height "+ring10[k]);
+            }
+            if(high-low>1){climbing++;Is(Near(low,3)&&Near(high,4.5f),"ends of the climb");}
+        }
+        Is(climbing==1,"one walk climbs");
+        foreach(var cell in joined.parks)Is(!Picking.Contains(cell,new Vector2(30+links[0].flight.run,15)),"park on the stairs");
+    }
+    Console.WriteLine($"PASS exits: contours, paths, sidewalks, land, refusals, {built10} built ways, {turned10} turned piers, a joined pair beside a contour of its own");
+}
+{
     Plan RectPier(float w,float h)=>new Plan{points=new List<Vector2>{new(0,0),new(w,0),new(w,h),new(0,h)}};
     bool InZone(List<List<Vector2>> zones,float x,float y)=>zones.Exists(r=>Picking.Contains(r,new Vector2(x,y)));
     double ZoneArea(List<List<Vector2>> zones){
@@ -491,6 +983,8 @@ Console.WriteLine("PASS deck ray hits the pier plane");
             if(!park&&z.parks.Count>0)throw new Exception("Park off");
             if(w>=16&&InZone(z.walks,w*.5f,w*.5f)!=(park&&w>60.84))throw new Exception("Centre "+w);
             if(w==32){
+                // Without stairs a walk around a hole is divided in two and nothing is cut out of it.
+                foreach(var links in new[]{null,new List<Link>()})if(ZoneLayout.Create(shape,park,links).walks.Count!=2)throw new Exception("Old division");
                 if(!InZone(z.walks,5.41f,9)||InZone(z.walks,5.43f,9))throw new Exception("Perimeter width");
                 if(park&&!InZone(z.parks,16,16))throw new Exception("Small park must remain uncut");
             }
@@ -521,8 +1015,51 @@ Console.WriteLine("PASS park zone snaps to growing steps");
 var legacyTextureColor=new Style{textureColor=false,postTextureColor=false};legacyTextureColor.Ensure();
 if(!legacyTextureColor.textureColor||!legacyTextureColor.postTextureColor)throw new Exception("Legacy texture color");
 var keptTextureColor=new Style();keptTextureColor.Ensure();keptTextureColor.textureColor=false;keptTextureColor.postTextureColor=false;keptTextureColor.Ensure();
-if(keptTextureColor.textureColor||keptTextureColor.postTextureColor)throw new Exception("Texture color stays off");
-Console.WriteLine("PASS texture color defaults on and stays when turned off");
+if(!keptTextureColor.textureColor||!keptTextureColor.postTextureColor)throw new Exception("Texture color cannot be left off");
+Console.WriteLine("PASS the board color always tints the pier, old switched-off styles included");
+{
+    void Is(bool ok,string what){if(!ok)throw new Exception("Wood map: "+what);}
+    const int texels=64;
+    foreach(bool turned7 in new[]{false,true})foreach(var (grain7,knots7,wave7) in new[]{(1,0,5),(4,5,3),(3,4,6)}){
+        int tu=turned7?WoodMap.Long:1,tv=turned7?1:WoodMap.Long,wide7=texels*tu;
+        WoodMap.Build(texels,tu,tv,grain7,knots7,3,3,wave7,3,out var tone,out var relief);
+        float T(int x,int y)=>tone[y*wide7+x];
+        // The map goes on from its last tile into the first: a whole map away the wood is the same.
+        var endless=new WoodMap.Wood(tu,tv,grain7,knots7,3,3,wave7,3);
+        for(int n=0;n<4000;n++){
+            float u7=(n*.0137f)%tu,v7=(n*.0291f)%tv;endless.At(u7,v7,out float here7,out _);
+            foreach(var (du,dv) in new[]{(tu,0),(-tu,0),(0,tv),(0,-tv)}){endless.At(u7+du,v7+dv,out float there7,out _);Is(Math.Abs(here7-there7)<.02f,$"a seam at {u7} {v7} {here7} {there7}");}
+        }
+        // No tile of the map repeats another one: they differ about as much as unrelated wood.
+        for(int one=0;one<WoodMap.Long;one++)for(int two=0;two<one;two++){
+            float apart=0;
+            for(int y=0;y<texels;y++)for(int x=0;x<texels;x++)
+                apart+=Math.Abs(turned7?T(one*texels+x,y)-T(two*texels+x,y):T(x,one*texels+y)-T(x,two*texels+y));
+            Is(apart/texels/texels>.02f,"tiles "+two+" and "+one+" are alike");
+        }
+    }
+    // Every board has a place of its own, and a cut board is still one board.
+    foreach(bool turned7 in new[]{false,true}){
+        var grain8=new Grain{turn=turned7,scale=1,tiles=turned7?new Vector2(WoodMap.Long,1):new Vector2(1,WoodMap.Long)};
+        var root8=new Vector3(5,0,7);var way=new Vector2(.6f,.8f);var places=new HashSet<string>();
+        for(int row=0;row<200;row++){
+            int seed=BoardGrain.Seed(0,row);
+            var at=BoardGrain.On(root8,root8,way,seed,grain8);places.Add(at.x.ToString("F2")+at.y.ToString("F2"));
+            // A metre along a board is a metre of the map whatever its place, turned end for end or not.
+            var on=BoardGrain.On(root8+new Vector3(.6f,0,.8f),root8,way,seed,grain8)-at;
+            Is(Math.Abs(Math.Abs(turned7?on.x*8/.72f:on.y*8)-1)<.001f&&Math.Abs(turned7?on.y:on.x)<.001f,"the grain keeps its size");
+        }
+        Is(places.Count>190,"boards share a place "+places.Count);
+        Is(BoardGrain.Seed(0,3)!=BoardGrain.Seed(1,3)&&BoardGrain.Seed(new Vector3(1,2,3))==BoardGrain.Seed(new Vector3(1.001f,2,3)),"seeds");
+    }
+    Vector3 G(float x,float z)=>new Vector3(x,0,z);
+    Is((BoardGrain.Length(new[]{G(0,0),G(.4f,1),G(6,1),G(9,0)})-new Vector2(1,0)).magnitude<1e-5f,"a slanted end does not turn the grain");
+    Is((BoardGrain.Length(new[]{G(3,0),G(0,1),G(6,1),G(3,0)})-new Vector2(1,0)).magnitude<1e-5f,"nor does a pointed one");
+    // The same numbers stand in Tests/UI.mjs: the panel shows the wood of the pier.
+    KnotGrain.Warp(.31f,.97f,5,3,1,WoodMap.Long,out _,out float shared7);
+    Is(Math.Abs(shared7-1.00617f)<1e-4f&&Math.Abs(KnotGrain.Knot(.31f,1.02f,5,6,1,WoodMap.Long)-0.47554f)<1e-4f,"knots of the panel "+shared7+" "+KnotGrain.Knot(.31f,1.02f,5,6,1,WoodMap.Long));
+    Console.WriteLine("PASS wood map: eight different tiles without a seam, a place of its own for every board, cut boards whole");
+}
 KnotGrain.Warp(.2f,.2f,0,3,out float clearU,out float clearV);
 if(Math.Abs(clearU-.2f)>1e-5f||Math.Abs(clearV-.2f)>1e-5f)throw new Exception("No knots leave grain straight");
 KnotGrain.Center(2,out float knotU,out float knotV);
@@ -1694,6 +2231,29 @@ Console.WriteLine("PASS path width, rim fit and contour join");
     Is(panel.Command("size:large")&&A().types.Count==3&&Now().sizes[2].picked==1,"large boats on request");samples["large boats"]=Now();
     Is(panel.Command("size:large")&&panel.Command("size:small")&&panel.Command("size:medium")&&A().types.Count==0&&Said(Now())=="noTypes1","nothing picked");samples["no types"]=Now();
 
+    // C03.3. What the panel sends names its contour, and a late command goes nowhere.
+    {
+        var s=Scene();var p=new MarinaPanel(s,()=>stock);MarinaSettings Of(int k)=>s.sections[k].boats;
+        string Both()=>string.Join("|",s.sections.ConvertAll(x=>x.id+x.boats.on+x.boats.fill+x.boats.interval+x.boats.sides+x.boats.alongside+x.boats.random+string.Join(",",x.boats.types.ConvertAll(t=>t.key))));
+        p.Follow("a");Is(p.Receive("@a:on")&&p.Receive("@a:fill:50")&&Of(0).fill==.5f&&!Of(1).on,"named command");
+        // A is being dragged when B is chosen.
+        p.Follow("b");p.Receive("@b:on");string still=Both();
+        foreach(var c in new[]{"@a:fill:80","@a:fill:90","@a:on","@a:random","@a:side:left","@a:lie:along","@a:interval:1","@a:size:small","@a:type:"+motor.id,"@a:select:a","@b:select:a","select:a"})
+            Is(!p.Receive(c)&&Both()==still&&p.State().selected=="b","late "+c);
+        Is(p.Receive("@b:fill:20")&&Of(1).fill==.2f&&Of(0).fill==.5f,"the new contour listens");
+        // Back again: the same contour, the same settings.
+        p.Follow("a");Is(p.State().selected=="a"&&p.State().fill==50&&!p.Receive("@b:fill:30")&&p.Receive("@a:fill:60")&&Of(1).fill==.2f,"there and back");
+        // No name, no such name, no command.
+        still=Both();foreach(var c in new[]{null,"","on","fill:10","@","@:on","@a","@a:","@c:on","@A:on","@a :on","a:on","@%:on","@%61b:on"})Is(!p.Receive(c)&&Both()==still,"unnamed "+c);
+        // The chosen one is removed: the next in the list does not take its commands.
+        p.Follow("a");s.sections.RemoveAt(0);p.Touch();still=Both();
+        Is(p.Chosen==null&&p.State()==null&&!p.Receive("@a:fill:10")&&!p.Receive("@b:fill:10")&&Both()==still,"a removed contour");
+        p.Follow("nobody");Is(p.State()==null&&!p.Receive("@nobody:on")&&!p.Receive("@b:on")&&Both()==still,"a contour without a section");
+        p.Follow(null);Is(p.State()==null&&!p.Receive("@b:on"),"nothing chosen");
+        p.Follow("b");Is(p.State().selected=="b"&&p.Receive("@b:on"),"chosen again");
+        // The same line as in Tests/UI.mjs.
+        s.sections[0].id="порт:1 %/@";p.Follow(s.sections[0].id);p.Touch();Is(p.Receive("@%D0%BF%D0%BE%D1%80%D1%82%3A1%20%25%2F%40:on")&&Of(0).on,"any id");
+    }
     // The catalog changes under an open panel.
     var scene2=Scene();var live=stock;var second=new MarinaPanel(scene2,()=>live);
     second.Command("on");second.Command("fill:100");var full2=second.State();string berths1=string.Join(";",second.Layout.all.ConvertAll(b=>b.key+b.type+b.filled+b.origin));
@@ -1720,6 +2280,8 @@ Console.WriteLine("PASS path width, rim fit and contour join");
     Is(Said(samples["depth partly known"])=="unknownDepth1"&&samples["depth partly known"].capacity>0&&samples["depth partly known"].blocked.Length==2,"depth partly known");
     samples["on land"]=First(stock,s=>s.depth=_=>-1f);Is(Said(samples["on land"])=="allBlocked1"&&samples["on land"].blocked[0].id=="land","on land");
     samples["too short"]=First(stock,s=>s.sections[0].axis=new List<Vector2>{new(0,0),new(2,0)});Is(Said(samples["too short"])=="noRoom1","too short");
+    samples["contour"]=First(stock,s=>{s.sections[0].axis=null;s.sections[0].ring=new List<Vector2>{new(0,0),new(40,0),new(40,20),new(0,20)};s.depth=q=>q.x<8?-1:5;});
+    Is(samples["contour"].around&&samples["contour"].capacity>0&&samples["contour"].blocked[0].id=="land","contour");
     var strange=motor;strange.floating=false;samples["draft unknown"]=First(With(strange));
     Is(Said(samples["draft unknown"])=="unknownDraft1,allBlocked1"&&samples["draft unknown"].boats[0].draft==-1,"draft unknown "+Said(samples["draft unknown"]));
     // Thumbnails come from outside and may be absent.
@@ -1733,6 +2295,149 @@ Console.WriteLine("PASS path width, rim fit and contour join");
     if(Environment.GetEnvironmentVariable("PIERBUILDER_SAMPLES")=="1")System.IO.File.WriteAllText(fixture,fresh);
     Is(System.IO.File.Exists(fixture)&&System.IO.File.ReadAllText(fixture).Replace("\r\n","\n")==fresh,"Tests/marina-states.json is out of date, run the tests with PIERBUILDER_SAMPLES=1");
     Console.WriteLine($"PASS marina panel: two pontoons, commands, cancel and apply, catalog changes, {samples.Count} states shared with the panel test");
+}
+{
+    // C02.1. A contour takes boats along its outer edges, however it was drawn.
+    void Is(bool ok,string what){if(!ok)throw new Exception("Contour berths: "+what);}
+    BoatModel Hull1(string key,float length,float width,float draft)=>BoatCatalog.Restore(new BoatSource{id=key,name=key,floating=true,
+        min=new Vector3(-width/2,-draft,-length/2),max=new Vector3(width/2,3,length/2)});
+    var dinghy=Hull1("dinghy",6,2.5f,.6f);var yacht=Hull1("yacht",11,3.5f,1.8f);
+    Branch Shape(string id,List<Vector2> ring,params BoatModel[] models){
+        var b=new Branch{id=id,ring=ring,seed=5};foreach(var x in models)b.types.Add(new BoatType{model=x,here=true});return b;
+    }
+    Marina Water(params Branch[] all1){var m=new Marina{depth=_=>5f};m.branches.AddRange(all1);return m;}
+    List<Vector2> Rect(float x0,float y0,float x1,float y1)=>new List<Vector2>{new(x0,y0),new(x1,y0),new(x1,y1),new(x0,y1)};
+    string Show(Berths r)=>string.Join(";",r.all.ConvertAll(b=>b.key+b.issue+b.origin.x.ToString("R")+"|"+b.origin.y.ToString("R")+b.forward.x.ToString("R")+b.forward.y.ToString("R")+b.type+b.filled+b.visible));
+    int hulls2=0;
+    // From the outside: nothing overlaps, the depth is there, and the counts are those of the places.
+    void Sound(Marina m,Berths r,string what){
+        var seen=new List<Berth>();
+        foreach(var b in r.all)if(b.Open){
+            hulls2++;
+            foreach(var area in m.branches)if(area.ring!=null)Is(!Join.InteriorsOverlap(b.hull,area.ring),what+" boat in a contour "+b.key);
+                else Is(!Join.InteriorsOverlap(b.hull,WalkPath.Outline(area.axis,area.width)),what+" boat in a walkway "+b.key);
+            foreach(var areas in new[]{m.decks,m.zones})if(areas!=null)foreach(var a in areas)Is(!Join.InteriorsOverlap(b.hull,a),what+" boat in an area "+b.key);
+            foreach(var o in seen)Is(!Join.InteriorsOverlap(b.hull,o.hull),what+" boats meet "+b.key+" "+o.key);
+            seen.Add(b);
+            var type=m.branches.Find(x=>x.id==b.branch).types[b.type].model;type.TryDraft(out float draft);
+            for(int i=0;i<=10;i++)for(int k=0;k<=10;k++){
+                var q=b.hull[0]+(b.hull[1]-b.hull[0])*(i/10f)+(b.hull[3]-b.hull[0])*(k/10f);
+                Is(m.depth(q) is float d&&d>=draft,what+" depth "+b.key);
+            }
+        }
+        Is(seen.Count==r.Capacity&&r.all.FindAll(b=>b.filled).Count==r.Filled&&r.all.FindAll(b=>b.visible).Count==r.Visible,what+" counts");
+    }
+    // Every start and both ways round: not one place, model or filling differs, to the last bit.
+    void Same(Func<List<Vector2>,Marina> make,List<Vector2> ring,string what){
+        var want=Show(Berths.Lay(make(ring)));
+        foreach(bool flip in new[]{false,true})for(int start=0;start<ring.Count;start++){
+            var turned=new List<Vector2>();for(int i=0;i<ring.Count;i++)turned.Add(ring[(start+i)%ring.Count]);
+            if(flip)turned.Reverse();
+            Is(Show(Berths.Lay(make(turned)))==want,what+" from corner "+start+(flip?" backwards":""));
+        }
+    }
+    int On(Berths r,Vector2 outward,string id="a")=>r.all.FindAll(b=>b.branch==id&&b.Open&&(b.outward-outward).magnitude<.001f).Count;
+    Vector2 east=new(1,0),north=new(0,1),west=new(-1,0),south=new(0,-1);
+
+    // Boats 2.5 m wide and 3 m between: 40 m take seven, 20 m take four.
+    var box=Rect(0,0,40,20);var boxed=Berths.Lay(Water(Shape("a",box,dinghy)));Sound(Water(Shape("a",box,dinghy)),boxed,"box");
+    Is(On(boxed,south)==7&&On(boxed,north)==7&&On(boxed,east)==4&&On(boxed,west)==4&&boxed.Capacity==22&&boxed.all.Count==22,"box "+boxed.Capacity);
+    Same(r=>{var m=Water(Shape("a",r,dinghy,yacht));m.branches[0].fill=.6f;return m;},box,"box");
+    // A point in the middle of an edge is not a corner.
+    var dotted=new List<Vector2>{new(0,0),new(13,0),new(29,0),new(40,0),new(40,20),new(0,20),new(0,7)};
+    Is(Show(Berths.Lay(Water(Shape("a",dotted,dinghy))))==Show(boxed),"points on an edge");Same(r=>Water(Shape("a",r,dinghy)),dotted,"points on an edge");
+    // A slow curve stays a curve: many tiny turns are not taken for a straight edge.
+    {
+        var arc=new List<Vector2>{new(0,-30)};for(int i=0;i<=120;i++)arc.Add(new Vector2(60*MathF.Cos((i-60)*.01f)-60+40,60*MathF.Sin((i-60)*.01f)));arc.Add(new Vector2(0,30));
+        var m=Water(Shape("a",arc,dinghy));Sound(m,Berths.Lay(m),"curve");Same(r=>Water(Shape("a",r,dinghy)),arc,"curve");
+        // Even with a point every 12 cm, where each turn alone is next to nothing.
+        var fine=new List<Vector2>{new(0,-30)};for(int i=0;i<=500;i++)fine.Add(new Vector2(60*MathF.Cos((i-250)*.002f)-20,60*MathF.Sin((i-250)*.002f)));fine.Add(new Vector2(0,30));
+        m=Water(Shape("a",fine,dinghy));var bent=Berths.Lay(m);Sound(m,bent,"fine curve");Is(bent.all.Count>0&&bent.all.TrueForAll(b=>b.outward.x<.6f),"a curve taken for a straight edge");
+    }
+    // Nothing to go by.
+    foreach(var bad in new[]{new List<Vector2>(),new List<Vector2>{new(0,0),new(9,0)},new List<Vector2>{new(0,0),new(20,0),new(40,0)},new List<Vector2>{new(1,1),new(1,1),new(1,1)},new List<Vector2>{new(0,0),new(float.NaN,0),new(9,9)}})
+        Is(Berths.Lay(Water(Shape("a",bad,dinghy))).all.Count==0,"no contour");
+    Is(Berths.Lay(Water(Shape("a",Rect(0,0,2.4f,2.4f),dinghy))).all.Count==0,"contour too small");
+
+    // Concave: a bay 8 m wide has no room for boats from both of its sides, a wide one does.
+    foreach(float gulf in new[]{5f,8,16,30}){
+        var u1=new List<Vector2>{new(0,0),new(20+gulf,0),new(20+gulf,30),new(10+gulf,30),new(10+gulf,10),new(10,10),new(10,30),new(0,30)};
+        var m=Water(Shape("a",u1,dinghy,yacht));var r=Berths.Lay(m);Sound(m,r,"bay "+gulf);Same(x=>Water(Shape("a",x,dinghy,yacht)),u1,"bay "+gulf);
+        int inside=r.all.FindAll(b=>b.Open&&b.edge.x>9&&b.edge.x<11+gulf&&b.edge.y>10&&b.edge.y<30&&Math.Abs(b.outward.x)>.5f).Count;
+        Is(gulf<6?inside==0:inside>0,"boats in a bay of "+gulf+": "+inside);
+    }
+    // The shore: land under the west half, boats only where there is water.
+    {
+        var m=Water(Shape("a",box,dinghy));m.depth=q=>q.x<15?-1:4;var r=Berths.Lay(m);Sound(m,r,"shore");
+        Is(On(r,west)==0&&On(r,east)==4&&On(r,south)>0&&r.all.TrueForAll(b=>b.Open||b.issue==BerthIssue.Land),"shore");
+        Same(x=>{var y=Water(Shape("a",x,dinghy));y.depth=m.depth;return y;},box,"shore");
+        m.depth=null;Is(Berths.Lay(m) is {Capacity:0} dark&&dark.all.TrueForAll(b=>b.issue==BerthIssue.UnknownDepth),"unknown depth");
+    }
+    // A shared edge: the neighbour covers 12 of 40 m. The rest keeps a grid of its own, no place is spoilt.
+    foreach(bool flat1 in new[]{true,false}){
+        var next=Rect(28,20,40,44);
+        var m=flat1?Water(Shape("a",box,dinghy),Shape("b",next,dinghy)):Water(Shape("a",box,dinghy));if(!flat1)m.decks=new List<List<Vector2>>{next};
+        var r=Berths.Lay(m);Sound(m,r,"shared edge");
+        // 27.7 m are left beside the fender: five boats.
+        Is(On(r,north)==5,"shared edge "+On(r,north));
+        Is(r.all.TrueForAll(b=>b.issue!=BerthIssue.Deck),"places behind the neighbour");
+        Same(x=>{var y=Water(Shape("a",x,dinghy));if(flat1)y.branches.Add(Shape("b",next,dinghy));else y.decks=m.decks;return y;},box,"shared edge");
+        if(flat1){
+            Is(On(r,south,"b")==0,"the shared edge of the neighbour");
+            m.branches.Reverse();Is(Show(Berths.Lay(m))==Show(r),"order of contours");
+        }
+    }
+    // A neighbour in the middle leaves two rests, a whole one leaves none, and a passage works like a neighbour without the fender.
+    {
+        var m=Water(Shape("a",box,dinghy));
+        m.decks=new List<List<Vector2>>{Rect(15,20,25,50)};var r=Berths.Lay(m);Sound(m,r,"middle");Is(On(r,north)==6,"two rests "+On(r,north));
+        m.decks=new List<List<Vector2>>{Rect(0,20,40,50)};r=Berths.Lay(m);Is(On(r,north)==0&&r.Capacity==15,"whole edge shared "+r.Capacity);
+        m.decks=null;m.zones=new List<List<Vector2>>{Rect(15,18,25,24)};r=Berths.Lay(m);Sound(m,r,"passage");Is(On(r,north)==6&&r.all.TrueForAll(b=>b.issue==BerthIssue.None),"passage "+On(r,north));
+        // Further out than the boats reach it takes nothing.
+        m.zones=null;m.decks=new List<List<Vector2>>{Rect(15,27,25,50)};Is(On(Berths.Lay(m),north)==7,"a far deck");
+        // A U-shaped neighbour takes the water at its legs alone.
+        m.decks=new List<List<Vector2>>{new List<Vector2>{new(0,20),new(2,20),new(2,40),new(38,40),new(38,20),new(40,20),new(40,50),new(0,50)}};
+        r=Berths.Lay(m);Sound(m,r,"legs");Is(On(r,north)==6,"between two legs "+On(r,north));
+    }
+    // A contour and a walkway side by side: one check of collisions, and the walkway is laid as ever.
+    {
+        var arm=new Branch{id="w",axis=new List<Vector2>{new(0,-12),new(40,-12)},seed=3};arm.types.Add(new BoatType{model=dinghy,here=true});
+        var m=Water(Shape("a",box,dinghy),arm);var r=Berths.Lay(m);Sound(m,r,"walkway");
+        Is(r.Of("w").capacity>0&&r.all.Exists(b=>b.issue==BerthIssue.Boat),"a walkway next to a contour");
+        Is(r.all.FindAll(b=>b.branch=="w").TrueForAll(b=>b.key.Contains("/L/")||b.key.Contains("/R/"))&&r.all.FindAll(b=>b.branch=="a").TrueForAll(b=>b.key.Contains("/E/")),"keys");
+        arm.id="0";r=Berths.Lay(m);var single=Berths.Lay(Water(arm));Sound(m,r,"walkway first");
+        Is(r.Of("0").capacity==14&&Show(single)==string.Join(";",Show(r).Split(';')[..single.all.Count])&&On(r,south)==0,"a walkway that comes first is laid as if alone");
+    }
+    // Random stars, two at a time, over an uneven bed. Slanted neighbours and passages included.
+    var luck=new System.Random(8);float L(float a,float b)=>a+(float)luck.NextDouble()*(b-a);int found=0,closed1=0;
+    for(int turn=0;turn<60;turn++){
+        List<Vector2> Star(float x,float y){int n=luck.Next(4,9);var ring=new List<Vector2>();for(int i=0;i<n;i++){float a=(i+L(0,.6f))*2*MathF.PI/n,d=L(8,32);ring.Add(new Vector2(x+d*MathF.Cos(a),y+d*MathF.Sin(a)));}return ring;}
+        var one=Star(L(-900,900),L(-900,900));var mid=one[0];var two=Star(mid.x+L(20,45),mid.y+L(-20,20));
+        var zone1=Star(mid.x,mid.y);zone1=zone1.ConvertAll(q=>mid+(q-mid)*.2f);
+        float gap=L(0,4),share=L(0,1);bool along1=luck.Next(2)==0,draw=luck.Next(2)==0;float px=L(0,6),py=L(0,6);
+        Marina Make(List<Vector2> ring){
+            var m=Water(Shape("a",ring,dinghy,yacht),Shape("b",two,yacht,dinghy));m.zones=new List<List<Vector2>>{zone1};
+            m.depth=q=>3+2.5f*MathF.Sin(q.x*.05f+px)+MathF.Cos(q.y*.04f+py);
+            foreach(var b in m.branches){b.interval=gap;b.fill=share;b.alongside=along1;b.random=draw;}
+            return m;
+        }
+        var laid1=Berths.Lay(Make(one));Sound(Make(one),laid1,"star "+turn);Same(Make,one,"star "+turn);
+        found+=laid1.Capacity;closed1+=laid1.all.Count-laid1.Capacity;
+    }
+    Is(found>300&&closed1>50,"stars say something "+found+" "+closed1);
+
+    // Counts, preview and the plan of changes come from the one layout.
+    {
+        var stock4=BoatCatalog.Build(new[]{new BoatSource{id="StaticObjectPrefab:MotorBoat_LowTri",name="MotorBoat_LowTri",floating=true,min=new Vector3(-1.25f,-.8f,-3.5f),max=new Vector3(1.25f,3,3.5f)}});
+        var s=new MarinaScene{depth=q=>q.x<15?-1:4};s.sections.Add(new MarinaSection{id="a",ring=box,water=10});
+        var p=new MarinaPanel(s,()=>stock4);p.Command("on");p.Command("fill:60");
+        var state=p.State();var drawn=p.Marks;
+        Is(state.around&&!p.Command("side:left")&&state.capacity==p.Layout.Capacity&&state.filled==p.Layout.Filled,"panel of a contour");
+        Is(drawn.Count==state.capacity&&drawn.FindAll(x=>x.kind==MarkKind.Boat).Count==state.visible&&drawn.TrueForAll(x=>x.points==x.berth.hull),"preview of a contour");
+        var plan4=BoatPlan.Make(BoatIntent.Apply,"pier",null,s,p.Layout);
+        Is(plan4.steps.FindAll(x=>x.act==BoatAct.Create).Count==state.visible&&state.visible>0,"plan of a contour "+plan4.steps.Count);
+    }
+    Console.WriteLine($"PASS contour berths: {hulls2} hulls, every corner and both ways round, bays, shore, shared edges, passages, 60 pairs of stars ({found} open, {closed1} blocked)");
 }
 // A pier on the shore, two pontoons joined to it by real flights, and a shoal between them. For the preview and for the whole chain.
 var covePier=new List<Vector2>{new(-12,-6),new(0,-6),new(0,58),new(-12,58)};
@@ -2114,4 +2819,70 @@ MarinaScene Cove(Func<Vector2,float?> bed){
     }
     Is(passages5>0,"the chain has a passage in the way");
     Console.WriteLine($"PASS marina chain: 24 runs with two branches, {matched} boats as drawn, {reopened} openings from memory, {passages5} places left to passages, package gone and back, objects kept or lost");
+    // C05.1a. The pier itself takes boats along its edges, next to two walkways. The editor's choice goes through Follow,
+    // every setting through Receive. The ring comes before the walkways or after them, by its id.
+    int matched6=matched,turned6=0,late6=0;
+    MarinaScene Mixed(string id,List<Vector2> ring){
+        var s=Pier5();s.decks=null;s.sections.Add(new MarinaSection{id=id,ring=new List<Vector2>(ring),level=2});
+        foreach(var x in s.sections)x.water=10;return s;
+    }
+    foreach(var ringId in new[]{"r","0"})foreach(var setting in new[]{"","lie:along","random","fill:100","interval:0"}){
+        string at6=$"mixed '{setting}' {ringId}";
+        Reset();cat3=catalogs["all"];scene3=Mixed(ringId,covePier);panel3=new MarinaPanel(scene3,()=>cat3);
+        void Tell(string id,params string[] commands){panel3.Follow(id);foreach(var c in commands)if(c!="")Is(panel3.Receive("@"+id+":"+c),at6+": refused "+id+" "+c);}
+        MarinaSettings Of6(string id)=>scene3.sections.Find(s=>s.id==id).boats;
+        Tell("a","on","fill:80");Tell("b","on","lie:along","side:left","fill:60");Tell(ringId,"on","fill:70",setting);
+        Is(!panel3.Receive("@"+ringId+":side:left")&&panel3.State().around&&panel3.State().selected==ringId,at6+": a ring has no sides");
+        Is(BoatPlan.Make(BoatIntent.Preview,"me",book,scene3,panel3.Layout).steps.Count==0&&world.Count==1,at6+": the preview builds nothing");
+        string places6=Places();Do(Plan1());panel3.Apply();Same(at6,false);string built6=Objects();
+        foreach(var id in new[]{"a","b",ringId})Is(Mine().FindAll(h=>h.branch==id).Count==panel3.Layout.Of(id).visible&&panel3.Layout.Of(id).visible>0,at6+": boats of "+id);
+        Is(Plan1().Changes==0,at6+": a second apply");
+
+        // The choice moves on, and what was sent for the last contour comes late. Neither draws nor builds anything.
+        foreach(var (from,to) in new[]{(ringId,"a"),("a",ringId),(ringId,"b"),("b","a")}){
+            panel3.Follow(from);panel3.Follow(to);var lines6=panel3.Marks;
+            foreach(var c in new[]{"fill:5","on","random","lie:along","lie:end","interval:7","size:small","side:right"}){Is(!panel3.Receive("@"+from+":"+c),at6+": late "+c);late6++;}
+            Is(panel3.State().selected==to&&panel3.Marks==lines6&&Places()==places6&&Plan1().Changes==0,at6+": a late command from "+from+" to "+to);
+        }
+        // Settings of one contour change its own boats alone, and only once applied. Cancel brings all of it back.
+        foreach(var id in new[]{ringId,"a","b"}){
+            Tell(id,"fill:10");var p=Plan1();
+            Is(p.Changes>0&&p.steps.TrueForAll(s=>s.branch==id||s.act==BoatAct.Keep),at6+": fewer boats at "+id+" "+Tally(p));
+            Is(panel3.Marks.FindAll(m=>m.kind==MarkKind.Boat).Count==panel3.Layout.Visible&&p.steps.FindAll(s=>s.act!=BoatAct.Remove).Count==panel3.Layout.Visible,at6+": preview and plan differ at "+id);
+            Tell(id,"on");Is(BoatPlan.Make(BoatIntent.Cancel,"me",book,scene3,panel3.Layout).steps.Count==0,at6+": cancel builds nothing");
+            panel3.Cancel();Is(Places()==places6&&Plan1().Changes==0&&Objects()==built6&&Of6(id).on,at6+": cancel at "+id);Same(at6+" cancelled",false);
+        }
+        // Changed, applied and changed back: the same places again.
+        Tell(ringId,"fill:0");Do(Plan1());Same(at6+" emptied",false);Is(!Mine().Exists(h=>h.branch==ringId),at6+": emptied");
+        panel3.Cancel();Do(Plan1());Same(at6+" filled again",false);Is(Places()==places6,at6+": filled again");built6=Objects();
+
+        // Opened again from plain values: contours in another order, the ring from every corner and both ways round.
+        var rows6=scene3.sections.ConvertAll(s=>(s.id,s.boats.on,s.boats.started,s.boats.sides,s.boats.alongside,s.boats.random,s.boats.interval,s.boats.fill,s.boats.seed,
+            types:s.boats.types.ConvertAll(m=>new BoatSource{id=m.key,name=m.name,order=m.order,min=m.min,max=m.max,floating=m.floating,lift=m.lift})));
+        foreach(bool backwards in new[]{false,true})for(int turn6=0;turn6<covePier.Count;turn6++){
+            var loop6=new List<Vector2>();for(int k=0;k<covePier.Count;k++)loop6.Add(covePier[(turn6+k)%covePier.Count]);
+            if(backwards)loop6.Reverse();
+            string way=at6+$": opened from corner {turn6}{(backwards?" backwards":"")}";
+            void Reopen(string cat){
+                cat3=catalogs[cat];scene3=Mixed(ringId,loop6);scene3.sections.Reverse();
+                foreach(var r in rows6)Of6x(r.id).boats=new MarinaSettings{on=r.on,started=r.started,sides=r.sides,alongside=r.alongside,random=r.random,interval=r.interval,fill=r.fill,seed=r.seed,types=r.types.ConvertAll(BoatCatalog.Restore)};
+                panel3=new MarinaPanel(scene3,()=>cat3);panel3.Follow(ringId);turned6++;
+            }
+            MarinaSection Of6x(string id)=>scene3.sections.Find(s=>s.id==id);
+            // First without the package, then with it.
+            Reopen("none");Is(Plan1().Changes==0&&Places()==places6&&panel3.State().visible==0,way+" without the package");Same(way+" without the package",true);
+            Reopen("all");Is(Plan1().Changes==0&&Places()==places6&&Objects()==built6,way+" "+Tally(Plan1()));Same(way,false);
+            // The same ring turned round in an open editor.
+            Of6x(ringId).ring.Reverse();panel3.Touch();Is(Plan1().Changes==0&&Places()==places6,way+", then turned round");
+        }
+        // The chosen ring is removed: its boats go, the walkways stay, and nobody takes its commands.
+        var others6=Mine().FindAll(h=>h.branch!=ringId).ConvertAll(h=>h.id);
+        panel3.Follow(ringId);scene3.sections.RemoveAll(s=>s.id==ringId);scene3.decks=new List<List<Vector2>>{covePier};panel3.Touch();
+        Is(panel3.State()==null&&!panel3.Receive("@"+ringId+":fill:5")&&!panel3.Receive("@a:fill:5"),at6+": commands of a removed ring");
+        // A ring that came first leaves water to the walkways, and they may take it. One that came last leaves them as they were.
+        var gone6=Plan1();Is(ringId=="0"||gone6.steps.FindAll(s=>s.act==BoatAct.Remove).TrueForAll(s=>s.branch==ringId)&&others6.TrueForAll(id=>!gone6.steps.Exists(s=>s.id==id&&s.act!=BoatAct.Keep)),at6+": a removed ring "+Tally(gone6));
+        Do(gone6);Same(at6+" without the ring",false);Is(!Mine().Exists(h=>h.branch==ringId),at6+": boats of a removed ring");
+        Do(BoatPlan.Make(BoatIntent.RemoveOwner,"me",book));Is(world.Count==1&&book.Count==1,at6+": removed with the pier");
+    }
+    Console.WriteLine($"PASS mixed marina: 10 runs of a ring and two walkways, {matched-matched6} boats as drawn, {turned6} openings, {late6} late commands dropped");
 }

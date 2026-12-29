@@ -11,7 +11,7 @@ globalThis.window={React:{Component:class {},
  useEffect:()=>{}
 },"cs2/api":{bindValue:()=>1,useValue:()=>JSON.stringify(state),trigger:(group,key,val)=>events.push(val)},"cs2/ui":{FloatingButton:"floating"}};
 const mod=await import("../UI/PierBuilder.mjs");
-const {knotCenter,warpKnotGrain}=await import("../UI/PierBuilderKnotGrain.mjs");
+const {knotCenter,warpKnotGrain,woodKnot}=await import("../UI/PierBuilderKnotGrain.mjs");
 const slots={};
 mod.default({append:(name,component)=>slots[name]=()=>{panelHook=0;return component().children[0].tag()}});
 assert.equal(slots.GameTopLeft(),null);assert.equal(slots.Game(),null);
@@ -22,7 +22,7 @@ const openFold=title=>{
  if(fold&&!String(fold.props.className||"").includes("pb-foldopen"))fold.props.onClick();
 };
 const openMisc=()=>openFold("Перила и мебель");
-const openDeck=()=>openFold("Настил");
+const openDeck=()=>openFold("Настил и контур");
 function click(label){const b=buttons(slots.Game()).find(x=>x.children.includes(label)||x.children.some(c=>c?.children?.includes(label)));assert.ok(b,label);b.props.onClick()}
 const pierButton=slots.GameTopLeft();
 (pierButton.props.onClick||pierButton.props.onSelect||pierButton.children[0].props.onSelect)();
@@ -82,13 +82,14 @@ state.styles=[];
 assert.ok(!JSON.stringify(slots.Game()).includes("Прокрутка шаблонов"));
 assert.ok(JSON.stringify(slots.Game()).includes("Дорожка"));
 state.contours=[{name:"Контур 1",on:true}];
-assert.ok(JSON.stringify(slots.Game()).includes("Контуры"));
+assert.ok(JSON.stringify(slots.Game()).includes("Понтоны и контуры"));
 assert.ok(buttons(slots.Game()).some(b=>b.props.title==="1"));
 assert.ok(!JSON.stringify(slots.Game()).includes("Контур 1"));
 state.contours=[{name:"1",on:false},{name:"2",on:true}];
 const partsButtons=buttons(slots.Game());
 const trashButtons=partsButtons.filter(b=>b.props.className==="pb-contourtrash");
 assert.equal(trashButtons.length,2);
+assert.ok(!JSON.stringify(slots.Game()).includes("contourKind")&&!JSON.stringify(slots.Game()).includes("На сваях"),"no kind to choose until a contour can float");
 partsButtons.find(b=>b.props.className==="pb-contour pb-contouron").props.onClick();
 trashButtons[0].props.onClick();
 assert.deepEqual(events.slice(-2),["contour:1","removeContour:0"]);
@@ -240,16 +241,9 @@ assert.ok(textureSlider(slots.Game(),"textureGrain")&&JSON.stringify(slots.Game(
  assert.ok(!JSON.stringify(openColumns[2]).includes("Высота настила"),"opening the texture hides the pier totals");
  assert.ok(JSON.stringify(openColumns[2]).includes("pb-texturemap"),"the texture window shows the resulting map below the settings");
  assert.ok(JSON.stringify(openColumns[2]).includes("data-scale"),"the texture map follows the generator scale");
- const mapZoom=()=>buttons(slots.Game()).find(b=>String(b.props.className||"").includes("pb-texturemapzoom"));
- assert.equal(mapZoom().props.title,"Уменьшить","the open texture map starts large and offers shrink");
- assert.ok(String(mapZoom().props.className).includes("pb5-button")&&!String(mapZoom().props.className).includes("pb5-active"),"the texture map toggle keeps the gray button");
- assert.ok(mapZoom().children.some(c=>c?.props?.src?.endsWith("/textureMapOut.svg")),"the large map shows the shrink icon");
- mapZoom().props.onClick();
- assert.equal(mapZoom().props.title,"Увеличить","shrinking the texture map offers enlarge");
- assert.ok(mapZoom().children.some(c=>c?.props?.src?.endsWith("/textureMapIn.svg")),"the small map shows the enlarge icon");
- assert.ok(JSON.stringify(slots.Game()).includes("pb-texturemapsmall"),"the shrunk texture map uses the small size");
- mapZoom().props.onClick();
- assert.equal(mapZoom().props.title,"Уменьшить","enlarging the texture map restores the large size");
+ assert.ok(!buttons(slots.Game()).some(b=>["Увеличить","Уменьшить"].includes(b.props.title)),"the texture map has one size");
+ // The same numbers stand in Tests/Program.cs: the panel shows the wood of the pier.
+ assert.ok(Math.abs(warpKnotGrain(.31,.97,5,3)[1]-1.00617)<1e-4&&Math.abs(woodKnot(.31,1.02,5,6)-0.47554)<1e-4,"knots of the pier");
  assert.deepEqual(warpKnotGrain(.2,.2,0,3),[.2,.2],"no knots leave the grain sample in place");
  const [knotU,knotV]=knotCenter(2);
  const near=warpKnotGrain(knotU,knotV+.03,5,3)[1], far=warpKnotGrain(knotU,knotV+.28,5,3)[1];
@@ -258,10 +252,18 @@ assert.ok(textureSlider(slots.Game(),"textureGrain")&&JSON.stringify(slots.Game(
  const seamV=(knotV+.5)%1;
  const seamA=warpKnotGrain(knotU,seamV-.001,5,6)[1], seamB=warpKnotGrain(knotU,(seamV+.001)%1,5,6)[1];
  assert.ok(Math.abs(seamB-seamA)<.01,"large knots keep the grain continuous across the tile seam");
- assert.ok(JSON.stringify(openColumns[2]).includes("Применить цвет"),"texture settings include the apply-color switch");
- assert.ok(JSON.stringify(openColumns[2]).indexOf("Применить цвет")<JSON.stringify(openColumns[2]).indexOf("Волокно"),"apply color sits at the top of the texture settings");
- buttons(openColumns[2]).find(b=>JSON.stringify(b).includes("Применить цвет")).props.onClick();
- assert.equal(events.at(-1),"textureColor");
+ const cells=slots.Game().children[1].children[2].children.filter(Boolean)[2].children.find(c=>c?.props?.className==="pb-texturegrid").children.filter(Boolean);
+ assert.equal(cells.length,8,"seven regulators and the map fill the grid");
+ assert.ok(cells[7].props.className.includes("pb-texturemap"),"the map takes the cell after the last regulator");
+ // The color button belongs to the map: it sends nothing, so the pier keeps its color.
+ const mapTint=()=>buttons(slots.Game()).find(b=>String(b.props.className||"").includes("pb-texturemaptint"));
+ const sent=events.length;
+ assert.ok(mapTint().props.className.includes("pb5-active"),"the map starts in the board color");
+ mapTint().props.onClick();
+ assert.ok(!mapTint().props.className.includes("pb5-active"),"the map drops the color");
+ mapTint().props.onClick();
+ assert.ok(mapTint().props.className.includes("pb5-active"),"the map takes the color back");
+ assert.equal(events.length,sent,"the color of the map is not sent to the pier");
  assert.match(JSON.stringify(openColumns[1]),/Перила и мебель/,"detailed view puts rails and furniture under Перила и мебель");
  openMisc();
  assert.match(JSON.stringify(slots.Game().children[1].children[2].children.filter(Boolean)[1]),/Перила/,"rails stay in the second column while the generator is open");
@@ -275,7 +277,7 @@ assert.ok(JSON.stringify(slots.Game()).includes("Высота настила"),"
 state.textureEdit=-1;
 state.style.textureSlot=2;
 openDeck();
-assert.ok(buttons(slots.Game()).some(b=>JSON.stringify(b).includes("Применить цвет")),"the deck texture row keeps the apply-color switch");
+assert.ok(!JSON.stringify(slots.Game()).includes("Применить цвет"),"there is no apply-color switch");
 assert.ok(!String(buttons(slots.Game()).find(b=>b.props.title==="Убрать текстуру").props.className).includes("pb-muted"),"minus stays available while a custom texture remains");
 buttons(slots.Game()).find(b=>b.props.title==="Убрать текстуру").props.onClick();
 assert.equal(events.at(-1),"dropTexture:deck");
@@ -595,13 +597,12 @@ assert.deepEqual(events.slice(-3),["seating:1","seating:4","seating:8"]);
  assert.ok(css.includes(".pb-texturegrid > .pb-muted,.pb-texturegrid > .pb-enabled,.pb-texturegrid > .pb-setting { width:156rem;"),"each generator slider keeps half the texture column");
  assert.ok(!css.includes("display:grid"),"the game panel does not use CSS grid");
  assert.ok(css.includes(".pb-summary,.pb-texturewin,.pb-railwin { width:354rem; }"),"the third column keeps one width for totals, texture settings and prefab rails");
- assert.ok(css.includes(".pb-texturemap { position:relative; margin-top:8rem; width:328rem; }"),"the texture map sits below the generator settings");
- assert.ok(css.includes(".pb-texturemap img { display:block; width:328rem; height:328rem;"),"the texture map shows the whole square tile");
- assert.ok(css.includes(".pb-texturemapzoom { position:absolute; top:4rem; right:4rem; width:28rem; height:26rem;"),"the texture map zoom sits in the top right corner at the view button size");
- assert.ok(css.includes(".pb-texturemapzoom img { margin:0!important; }"),"the texture map zoom centers its icon like the view button");
- assert.ok(css.includes(".pb-texturemapzoom { position:absolute; top:4rem; right:4rem; width:28rem; height:26rem; margin:0; padding:0; background-color:#222d39; }"),"the texture map zoom uses the same gray as the view button");
- assert.ok(css.includes(".pb-texturemapsmall { width:168rem; }")&&css.includes(".pb-texturemapsmall img { width:168rem; height:168rem; }"),"the shrunk texture map stays a smaller square");
+ assert.ok(css.includes(".pb-texturegrid .pb-setting { flex-direction:column; align-items:stretch; justify-content:center; height:42rem;"),"generator regulators are low");
+ assert.ok(css.includes(".pb-texturemap { position:relative; width:156rem; height:42rem;")&&css.includes(".pb-texturemap > img { display:block; width:156rem; height:156rem; }"),"the map is as large as a regulator and is cut, not squeezed");
+ assert.ok(css.includes(".pb-texturemaptint img { margin:0!important; }"),"the color button centers its icon");
+ assert.ok(css.includes(".pb-texturemaptint { position:absolute; top:4rem; right:4rem; width:22rem; height:20rem;"),"the color button sits in the corner of the map");
  assert.ok(css.includes(".pb-texturetip { position:absolute; left:0; bottom:100%; margin-bottom:4rem;"),"the hover map sits above the texture row");
+ assert.ok(!/\.pb-textureblock \{[^}]*gap:/.test(css),"the hover map adds no gap under the texture row");
  assert.ok(css.includes(".pb-texturetipgen img { width:74rem; height:74rem;"),"generator hover map is half the file texture map");
  assert.ok(!css.includes("width:11rem; height:11rem;"),"generator card maps fill the button");
  assert.ok(css.includes(".pb-texturepic img { width:22rem; height:22rem;"),"texture cards keep the full button picture");
@@ -680,12 +681,12 @@ state={ready:true,active:true,editing:true,style:{park:true,rim:.8,width:.85,gap
  assert.ok(textureCard("Сосна"),"the deck section starts open with its texture cards");
  assert.ok(!zoneControl(render(),"spacing"),"the supports section starts closed");
  const folds=()=>buttons(render()).filter(b=>String(b.props?.className||"").includes("pb-fold"));
- assert.deepEqual(folds().map(b=>b.props.title),["Настил","Опоры и подкосы","Перила и мебель"],"detailed view folds the deck sections");
+ assert.deepEqual(folds().map(b=>b.props.title),["Настил и контур","Опоры и подкосы","Перила и мебель"],"detailed view folds the deck sections");
  assert.ok(!buttons(render()).some(b=>b.props.title==="Средняя перекладина"),"Перила и мебель starts closed");
  folds().find(b=>b.props.title==="Перила и мебель").props.onClick();
  assert.ok(buttons(render()).some(b=>b.props.title==="Средняя перекладина"),"opening Перила и мебель shows the rails");
  assert.ok(!textureCard("Сосна"),"opening Перила и мебель closes the deck section");
- folds().find(b=>b.props.title==="Настил").props.onClick();
+ folds().find(b=>b.props.title==="Настил и контур").props.onClick();
  assert.ok(!zoneControl(render(),"textureGrain"),"generator sliders stay in the texture window");
  buttons(render()).find(b=>b.props.title==="Развернуть текстуру на 90°").props.onClick();
  assert.equal(events.at(-1),"textureTurn");
@@ -704,32 +705,48 @@ state={ready:true,active:true,editing:true,style:{park:true,rim:.8,width:.85,gap
  buttons(render()).find(b=>b.props.title==="Развернуть текстуру опор на 90°").props.onClick();
  assert.equal(events.at(-1),"postTextureTurn");
  state.style.textureSlot=2;state.style.postTextureSlot=6;
- folds().find(b=>b.props.title==="Настил").props.onClick();
+ folds().find(b=>b.props.title==="Настил и контур").props.onClick();
  assert.ok(String(textureCard("Сосна").props.className).includes("pb5-active"),"choosing a support texture leaves the deck texture");
  assert.ok(!String(textureCard("Ясень").props.className).includes("pb5-active"),"the deck row keeps its own card");
  assert.ok(zoneControl(render(),"width"),"opening the deck closes the supports section");
  assert.ok(!zoneControl(render(),"spacing"));
- folds().find(b=>b.props.title==="Настил").props.onClick();
+ folds().find(b=>b.props.title==="Настил и контур").props.onClick();
  assert.ok(!zoneControl(render(),"width"),"clicking the open header closes that section");
  assert.ok(!textureCard("Сосна")&&!zoneControl(render(),"spacing"));
- folds().find(b=>b.props.title==="Настил").props.onClick();
+ folds().find(b=>b.props.title==="Настил и контур").props.onClick();
  assert.ok(zoneControl(render(),"width"),"the deck section opens again");
+ const levelSlider=find(render(),n=>n.props?.field==="level");
+ assert.deepEqual([levelSlider.props.value,levelSlider.props.min,levelSlider.props.max],[0,-5,5],"the contour height is set from the common height");
  view().props.onClick();
+ buttons(render()).find(b=>String(b.props.title||"").startsWith("Высота контура")).props.onClick();
+ assert.equal(events.at(-1),"level:0.5","the compact contour height steps up");
+ view().props.onClick();
+ view().props.onClick();
+ state.active=false;
+ assert.equal(render(),null);
+ state.active=true;
+ assert.equal(view().props.title,"Подробно","closing the pier menu keeps the compact view");
  assert.ok(!zoneControl(render(),"width"),"compact view replaces deck sliders");
  assert.ok(!zoneControl(render(),"walkWidth"),"compact view replaces the passage slider");
  assert.ok(!zoneControl(render(),"entryWidth"),"compact view replaces the entrance slider");
  assert.ok(buttons(render()).some(b=>String(b.props.title||"").startsWith("Ширина прохода")),"compact passage width stays in the drawing column");
  assert.ok(buttons(render()).some(b=>String(b.props.title||"").startsWith("Ширина входа")),"compact entrance width sits beside the passage width");
  assert.ok(zoneControl(render(),"tileSize"),"compact view keeps the park card sliders");
- assert.ok(content(render()).includes("Высота настила")&&content(render()).includes("Скамейки / табуреты"),"compact view keeps the pier totals");
+ const twin=()=>{const found=[];const walk=n=>{if(!n||typeof n!=="object")return;if(String(n.props?.className||"").startsWith("pb-column"))found.push(n);(n.children||[]).forEach(walk)};walk(render());return found};
+ assert.ok(!content(render()).includes("Итог")&&!content(render()).includes("Высота настила"),"compact view has no totals");
+ assert.equal(twin().length,2,"without a marina there is no third column");
+ for(const part of ["Настил и контур","Опоры и подкосы","Перила","Мебель"])assert.ok(content(twin()[1]).includes(part),part+" stays in the second column");
  assert.ok(!find(render(),n=>String(n.props?.className||"").includes("pb-statrain")),"the archived compact park train stays off");
  assert.equal(zoneControl(render(),"tileSize").props.value,50);
  assert.ok(textureCard("Сосна"),"compact view keeps the deck texture cards");
  assert.ok(buttons(render()).some(b=>b.props.title==="Развернуть текстуру опор на 90°"),"compact view keeps the support texture row");
  state.textureEdit=2;state.textureSide="deck";state.textures=[{name:"Мелкое",preset:true,photo:1},{name:"Дуб",preset:true,photo:2},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1}];
- const compactApply=buttons(render()).filter(b=>JSON.stringify(b).includes("Применить цвет"));
- assert.equal(compactApply.length,2,"compact view keeps apply color on the open generator and on the supports");
+ assert.ok(!JSON.stringify(render()).includes("Применить цвет"),"the compact view has no apply-color switch either");
  assert.ok(JSON.stringify(render()).includes("Волокно"),"compact generator settings stay open for that check");
+ assert.ok(content(twin()[1]).includes("Настил и контур")&&content(twin()[2]).includes("Волокно"),"deck texture settings cover the third column");
+ state.textureSide="post";
+ assert.ok(content(twin()[1]).includes("Опоры и подкосы")&&content(twin()[2]).includes("Волокно"),"support texture settings leave the supports in sight");
+ state.textureSide="deck";
  state.textureEdit=-1;
  state.pathMode=true;state.placing=false;state.pathWidth=2.4;
  const pathStep=buttons(render()).find(b=>String(b.props.title||"").startsWith("Ширина дорожки"));
@@ -889,23 +906,27 @@ console.log("PASS rail preview draws without createImageData");
  assert.ok(!bare.includes("Марина")&&!bareCompact.includes("marina"));
  // Half a state does not take the panel down.
  for(const half of [{selected:"a"},{selected:"a",on:true},{selected:"a",on:true,boats:[null,{},{key:"k"}],sizes:"?",notes:[{id:"new",count:1},null],blocked:[{id:"new",count:2}],interval:"3",fill:null,side:"up"}])
-  for(const compact of [false,true])assert.ok(flat(show(half,compact)).includes("Суда у понтона"));
+  for(const compact of [false,true])assert.ok(flat(show(half,compact)).includes("Суда у пирса"));
  let seen=0;
  for(const [name,m] of Object.entries(samples))for(const compact of [false,true]){
-  const tree=show(m,compact),words=flat(tree);check(tree);seen++;
+  const tree=show(m,compact),words=flat(tree),to="marina:@"+m.selected+":";check(tree);seen++;
   assert.ok(!/undefined|NaN|\[object/.test(words),name+" "+words);
-  assert.deepEqual(press(tree,"Суда у понтона"),["marina:on"]);
-  assert.equal(buttons(tree).filter(b=>/^Понтон \d/.test(b.props.title||"")).length,m.sections.length>1?m.sections.length:0,name+" tabs");
-  if(!m.on){assert.ok(words.includes("Пустой понтон")&&!words.includes("Заполненность")&&!words.includes("мест")||compact&&words.includes("Пустой понтон"),name);continue}
+  assert.deepEqual(press(tree,"Суда у пирса"),[to+"on"]);
+  assert.ok(!buttons(tree).some(b=>/^Понтон \d/.test(b.props.title||"")),name+" the pontoon is chosen among the contours alone");
+  if(!m.on){assert.ok(words.includes("Пирс без судов")&&!words.includes("Заполненность")&&!words.includes("мест")||compact&&words.includes("Пирс без судов"),name);continue}
   // The three counts stand apart.
   assert.deepEqual(seek(tree,n=>n.props?.className==="pb-berth").map(flat),[m.capacity+" мест",m.filled+" заполнено",m.visible+" видно"],name+" counts");
-  for(const [command,title] of [["side:left","Слева"],["side:both","Обе"],["side:right","Справа"],["lie:end","Торцом"],["lie:along","Вдоль"],["random","Случайный выбор"]])
-   assert.deepEqual(press(tree,title),["marina:"+command]);
+  // A contour takes boats along all of its edges, so it has no sides to choose from.
+  const modes=m.around?[]:[["side:left","Слева"],["side:both","Обе"],["side:right","Справа"]];
+  assert.equal(buttons(tree).some(b=>/^(Слева|Обе|Справа)/.test(b.props.title||"")),!m.around,name+" sides");
+  for(const [command,title] of [...modes,["lie:end","Торцом"],["lie:along","Вдоль"],["random","Случайный выбор"]])
+   assert.deepEqual(press(tree,title),[to+command]);
   const active=title=>buttons(tree).find(b=>String(b.props.title||"").startsWith(title)).props.className.includes("pb5-active");
-  assert.deepEqual([active("Слева"),active("Обе"),active("Справа"),active("Торцом"),active("Вдоль")],[m.side==="left",m.side==="both",m.side==="right",!m.alongside,m.alongside],name+" modes");
+  assert.deepEqual([active("Торцом"),active("Вдоль")],[!m.alongside,m.alongside]);
+  if(!m.around)assert.deepEqual([active("Слева"),active("Обе"),active("Справа"),active("Торцом"),active("Вдоль")],[m.side==="left",m.side==="both",m.side==="right",!m.alongside,m.alongside],name+" modes");
   for(const [id,title] of [["small","Малые"],["medium","Средние"],["large","Крупные"]]){
    const size=m.sizes.find(x=>x.id===id);
-   assert.deepEqual(press(tree,title),size.count?["marina:size:"+id]:[],name+" "+title);
+   assert.deepEqual(press(tree,title),size.count?[to+"size:"+id]:[],name+" "+title);
   }
   const cards=buttons(tree).filter(b=>String(b.props.className).startsWith("pb-boat"));
   assert.equal(cards.length,m.boats.length,name+" cards");
@@ -915,16 +936,18 @@ console.log("PASS rail preview draws without createImageData");
    assert.equal(flat(cards[i]).includes("размеры изменились"),boat.state==="changed");
    assert.equal(cards[i].props.title.includes("осадка неизвестна"),boat.draft<0);
    assert.ok(cards[i].props.title.includes("без миниатюры"),"no thumbnail is told");
-   const n=events.length;cards[i].props.onClick();assert.deepEqual(events.slice(n),["marina:type:"+boat.key]);
+   const n=events.length;cards[i].props.onClick();assert.deepEqual(events.slice(n),[to+"type:"+boat.key]);
   });
   // Every note of the model has its text here, and every closed place its reason.
   assert.equal(seek(tree,n=>String(n.props?.className||"")==="pb-note pb-warning").length,m.notes.length,name+" notes");
+  const totals=seek(tree,n=>String(n.props?.className||"").includes(compact?"pb-more":"pb-summary"));
+  assert.equal(seek(totals[0],n=>n.props?.className==="pb-berth").length,3,name+" counts stand with the totals");
   if(m.blocked.length)assert.ok(words.includes("Закрыто мест "+m.blocked.reduce((sum,b)=>sum+b.count,0)+" из "+m.places),name+" closed places");
   if(compact){
-   assert.match(press(tree,"Заполненность")[0],/^marina:fill:\d+$/);assert.match(press(tree,"Интервал")[0],/^marina:interval:\d+$/);
+   assert.match(press(tree,"Заполненность")[0],/^marina:@[ab]:fill:\d+$/);assert.match(press(tree,"Интервал")[0],/^marina:@[ab]:interval:\d+$/);
   }else{
    const slider=field=>seek(tree,n=>n.props?.field===field)[0];
-   assert.equal(slider("marina:fill").props.value,m.fill);assert.equal(slider("marina:interval").props.value,m.interval);
+   assert.equal(slider(to+"fill").props.value,m.fill);assert.equal(slider(to+"interval").props.value,m.interval);
   }
  }
  const words=(name,compact=false)=>flat(show(samples[name],compact));
@@ -932,20 +955,60 @@ console.log("PASS rail preview draws without createImageData");
  assert.ok(words("only large").includes("Крупные сами не подставляются"));
  assert.ok(words("depth unknown").includes("Глубина под частью мест неизвестна")&&words("depth unknown").includes("глубина неизвестна —"));
  assert.ok(words("all gone",true).includes("Их места сохранены"));
- // Two pontoons: the other one is a click away, and its slider starts from its own value.
- assert.deepEqual(press(show(samples["marina"],false),"Понтон 2"),["marina:select:b"]);
- const keys=["marina","second marina"].map(name=>seek(show(samples[name],false),n=>n.props?.field==="marina:fill")[0].props.key);
+ // The marina is of the chosen contour, on piles or afloat.
+ const before=pier.contours;
+ pier.contours=[{name:"1",kind:"piles",on:true},{name:"2",kind:"pontoon",on:false}];
+ const ashore=show(samples["marina"],true);
+ assert.ok(flat(ashore).includes("Марина")&&flat(ashore).includes("Места у пирса")&&buttons(ashore).some(b=>String(b.props.title).startsWith("Высота контура")));
+ assert.deepEqual(press(ashore,"Понтон 2"),["contour:1"]);
+ assert.deepEqual(press(ashore,"Выбранный контур: понтон"),["contourKind:pontoon"]);
+ pier.contours=[{name:"1",kind:"piles",on:false},{name:"2",kind:"pontoon",on:true}];
+ const afloat=show(samples["marina"],true);
+ assert.ok(flat(afloat).includes("Марина")&&flat(afloat).includes("Места у пирса")&&flat(afloat).includes("по уровню воды"));
+ assert.equal(seek(afloat,n=>String(n.props?.src||"").endsWith("/contourPontoon.svg")).length,1,"a pontoon has its own picture");
+ assert.deepEqual(press(afloat,"Выбранный контур: на сваях"),["contourKind:piles"]);
+ pier.contours=before;
+ const sheet=readFileSync(new URL("../UI/PierBuilder.css",import.meta.url),"utf8");
+ assert.ok(sheet.includes(".pb-more { width:354rem; }")&&sheet.indexOf(".pb-more {")>sheet.lastIndexOf(".pb-deck { width"),"the panel is as wide in the compact view");
+ // A slider starts from the value of its own pontoon.
+ const keys=["marina","second marina"].map(name=>seek(show(samples[name],false),n=>String(n.props?.field).endsWith(":fill"))[0].props.key);
  assert.notEqual(keys[0],keys[1],"a slider is not shared between pontoons");
+ // A drag begun on one contour names that contour to its end, whatever has been chosen meanwhile.
+ {
+  const listeners={},was={add:window.addEventListener,remove:window.removeEventListener};
+  window.addEventListener=(name,fn)=>{listeners[name]=fn};window.removeEventListener=name=>{delete listeners[name]};
+  const fill=tree=>seek(tree,n=>String(n.props?.field).endsWith(":fill"))[0];
+  const one=fill(show(samples["marina"],false));
+  resetPanel();panelHook=0;
+  const track=seek(one.tag(one.props),n=>n.props?.className==="pb5-slider")[0];
+  let n=events.length;
+  track.props.onMouseDown({button:0,clientX:50,preventDefault(){},stopPropagation(){},currentTarget:{getBoundingClientRect:()=>({left:0,width:100})}});
+  assert.deepEqual(events.slice(n),["marina:@a:fill:50"]);
+  const other=fill(show(samples["second marina"],false));
+  assert.equal(other.props.field,"marina:@b:fill");assert.notEqual(other.props.key,one.props.key,"the slider of another contour is another slider");
+  n=events.length;listeners.mousemove({clientX:80});listeners.mouseup({type:"mouseup",clientX:90});
+  assert.deepEqual(events.slice(n),["marina:@a:fill:80","marina:@a:fill:90"],"a late drag does not name the new contour");
+  Object.assign(window,{addEventListener:was.add,removeEventListener:was.remove});
+  // A double click goes back to the usual value.
+  resetPanel();panelHook=0;n=events.length;seek(other.tag(other.props),x=>x.props?.className==="pb5-slider")[0].props.onDoubleClick();
+  assert.deepEqual(events.slice(n),["marina:@b:fill:75"]);
+  // Any id gets through the colons of a command. Tests/Program.cs reads the same line.
+  for(const compact of [false,true])assert.deepEqual(press(show({...samples["marina"],selected:"порт:1 %/@"},compact),"Суда у пирса"),["marina:@%D0%BF%D0%BE%D1%80%D1%82%3A1%20%25%2F%40:on"]);
+ }
  // A thumbnail that does not load gives way to the glyph.
  const [card]=seek(show({...samples["marina"],boats:[{...samples["marina"].boats[0],icon:"coui://thumb"}]},false),n=>n.props?.src==="coui://thumb");
  resetPanel();panelHook=0;const pic=card.tag(card.props);assert.equal(pic.props.src,"coui://thumb");
  pic.props.onError();panelHook=0;assert.ok(card.tag(card.props).props.src.endsWith("/boat.svg"));
- // The compact marina leaves the deck column alone, and the totals stay below it.
- const compactTree=show(samples["marina"],true),bodies=seek(compactTree,n=>String(n.props?.className||"").startsWith("pb-column"));
- assert.ok(!flat(bodies.find(n=>n.props.className.includes("pb-deck"))).includes("Марина"));
- assert.match(flat(bodies.find(n=>n.props.className==="pb-column pb-side")),/Марина.*Итог/s);
+ // The compact view keeps the marina whole in the third column. The detailed one has its counts in the totals.
+ const columnsOf=compact=>seek(show(samples["marina"],compact),n=>String(n.props?.className||"").startsWith("pb-column"));
+ assert.match(flat(columnsOf(true)[2]),/Марина.*Случайный выбор судов.*Места у пирса/s);
+ assert.ok(!flat(columnsOf(true)[1]).includes("Марина"));
+ const bodies=columnsOf(false);
+ assert.match(flat(bodies.find(n=>n.props.className.includes("pb-deck"))),/Марина.*Случайный выбор судов/s);
+ const totalsOnly=flat(bodies.find(n=>n.props.className.includes("pb-summary")));
+ assert.ok(totalsOnly.includes("Места у пирса")&&!totalsOnly.includes("Суда у пирса")&&!totalsOnly.includes("Случайный выбор судов"));
  // The accordion opens one part, the marina included.
- show(samples["marina"],false);openFold("Настил");assert.ok(!flat(slots.Game()).includes("Торцом"));
+ show(samples["marina"],false);openFold("Настил и контур");assert.ok(!flat(slots.Game()).includes("Торцом"));
  resetPanel();
  console.log("PASS marina settings: "+seen+" views of the shared states, both panels, empty states, ordinary piers untouched");
 }

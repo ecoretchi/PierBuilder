@@ -44,6 +44,8 @@ namespace PierBuilder
             if(!tool.Ready)return;
             tool.RestoreSurfaces();
             tool.FinishRails();
+            tool.FinishStairs();
+            tool.KeepExits();
             tool.RefreshRailColors();
             tool.RestoreParks();
             tool.PickFromDefaultTool();
@@ -70,13 +72,12 @@ namespace PierBuilder
         readonly PierStore store=new PierStore();
         internal System.Collections.Generic.IEnumerable<Pier> Decks=>store.Items;
         internal bool TryDeck(Vector2 xz,out float height){
-            height=0;Pier best=null;
+            height=0;bool any=false;
             foreach(var pier in store.Items){
-                if(!pier.Contains(xz))continue;
-                if(best==null||pier.Plan.height>best.Plan.height)best=pier;
+                if(!pier.Over(xz,out float level)||(any&&level<=height))continue;
+                height=level;any=true;
             }
-            if(best==null)return false;
-            height=best.Plan.height;return true;
+            return any;
         }
         internal float Ground(float3 position){
             var data=terrain.GetHeightData(true);
@@ -104,7 +105,7 @@ namespace PierBuilder
             loaded=false;Hovered=null;Controller.hover=false;
             ResetDraft();
             EndSelection();
-            store.Clear();surfaces.Clear();extraAreas.Clear();attachId=0;restore=false;railsPending=false;restoreWait=0;railChoices=null;ClearPreviewRails();
+            store.Clear();surfaces.Clear();extraAreas.Clear();ForgetStairs();attachId=0;restore=false;railsPending=false;restoreWait=0;railChoices=null;ClearPreviewRails();
             if(mats!=null)foreach(var m in mats)UnityEngine.Object.Destroy(m);
             mats=null;
         }
@@ -114,6 +115,7 @@ namespace PierBuilder
             if(preview!=null){preview.Dispose();preview=null;}
             if(pathTrail!=null){pathTrail.Dispose();pathTrail=null;}
             ClearPreviewRails();
+            style.level=0;
             if(draft.points.Count!=0||shapes.Count!=0||pathAxis.Count!=0)draft=new Plan(); ClearShapes(); DrawingEnabled=true; EditNodes=false; shown=false;  closing=false; requestFinish=false; offset=.35f;liftCm=0;
             last=null;ClearStartAxis();
         }
@@ -153,10 +155,10 @@ namespace PierBuilder
             mats[5]=PreviewMaterial.Create(shader);
             return true;
         }
-        void Draw(Structure s,Plan plan,Func<int,Vector2,Vector2,bool> native=null,bool proceduralRails=true){
+        void Draw(Structure s,Plan plan,Func<int,Vector2,Vector2,bool> native=null,bool proceduralRails=true,List<Link> links=null){
             var data=terrain.GetHeightData(true);
             float h=plan.height;
-            s.Draw(plan,q=>TerrainUtils.SampleHeight(ref data,new float3(q.x,h,q.y)),native,proceduralRails);
+            s.Draw(plan,q=>TerrainUtils.SampleHeight(ref data,new float3(q.x,h,q.y)),native,proceduralRails,links);
         }
         void DrawPreview(List<Vector2> p,float h){
             var plan=LivePlan(true);
@@ -168,8 +170,9 @@ namespace PierBuilder
                 var open=plan.parts[plan.parts.Count-1];
                 if(open.axis!=null&&open.axis.Count>=2)plan.parts.RemoveAt(plan.parts.Count-1);
             }
-            bool native=ShowPreviewRails(plan);
-            Draw(preview,plan,null,!native);
+            var links=previewLinks=Links(plan);
+            bool native=ShowPreviewRails(plan,links);
+            Draw(preview,plan,null,!native,links);
             ShowPathTrail();
             PreviewZones();
         }
@@ -178,17 +181,18 @@ namespace PierBuilder
             var axis=PathAxisNow();
             if(axis.Count<2){if(pathTrail!=null)pathTrail.Hide();return;}
             if(pathTrail==null)pathTrail=new PathTrail(mats[5]);
-            pathTrail.Show(axis,pathWidth,draft.height);
+            pathTrail.Show(axis,pathWidth,draftHeight);
         }
         bool Build(Plan plan){
             ClearPreviewRails();
             var structure=new Structure(mats);
-            Unity.Entities.Entity area=Unity.Entities.Entity.Null;
+            Unity.Entities.Entity area=Unity.Entities.Entity.Null;List<Link> links;List<Aim> aims;
             try{
-                if(!MakeSurface(plan,out area)){structure.Dispose();return false;}
-                var benches=BenchFactory(area,plan.height);
-                bool nativeRails=SpawnRails(area,plan);
-                Draw(structure,plan,benches,!nativeRails);
+                links=Links(plan,true,out aims);
+                if(!MakeSurface(plan,links,out area)){structure.Dispose();return false;}
+                var benches=BenchFactory(area,structure);
+                bool nativeRails=SpawnRails(area,plan,links);
+                Draw(structure,plan,benches,!nativeRails,links);
                 if(!CreatePark(plan,area)){
                     ClearExtras(area,true);ClearBenches(area,true);ClearRails(area,true);
                     if(EntityManager.Exists(area))EntityManager.DestroyEntity(area);
@@ -197,6 +201,7 @@ namespace PierBuilder
             }catch(Exception ex){ClearExtras(area,true);ClearBenches(area,true);ClearRails(area,true);if(EntityManager.Exists(area))EntityManager.DestroyEntity(area);structure.Dispose();UnityEngine.Debug.LogException(ex);Status="Не удалось создать зону";return false;}
             if(editing!=null)Retire(editing.Id);
             selected=store.Commit(editing,plan,plan.parts[0].style,structure);
+            Remember(selected.Id,links,aims);
             if(area!=Unity.Entities.Entity.Null)surfaces[selected.Id]=area;
             editing=null;drag=-1;return true;
         }

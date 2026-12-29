@@ -5,10 +5,10 @@
  * Version: 0.9.6
  * Dependencies:
  */
-import {knotCenter,warpKnotGrain} from "./PierBuilderKnotGrain.mjs";
+import {warpKnotGrain,woodKnot,woodNoise} from "./PierBuilderKnotGrain.mjs";
 const R=window.React, h=R.createElement, api=window["cs2/api"], ui=window["cs2/ui"];
 const binding=api.bindValue("PierBuilder","state","{}");
-const defaults={walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,railCross:false,railParts:false,railBar:false,railBaluster:false,railV:false,openEntry:true,railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,seatSpacing:5,skipChance:25,entryWidth:4,posts:true,braceHeight:2.4,braces:true,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureSlot:0,textureColor:true,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
+const defaults={level:0,walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,railCross:false,railParts:false,railBar:false,railBaluster:false,railV:false,openEntry:true,railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,seatSpacing:5,skipChance:25,entryWidth:4,posts:true,braceHeight:2.4,braces:true,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureSlot:0,textureColor:true,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
 const presetTextures=[{name:"Мелкое",preset:true,photo:1,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:2,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:0,grain:3,knots:4,knotSize:3,noise:4,wave:3,sharp:4,scale:1},{name:"Кедр",preset:true,photo:0,grain:2,knots:2,knotSize:3,noise:2,wave:4,sharp:3,scale:1},{name:"Тик",preset:true,photo:0,grain:3,knots:1,knotSize:3,noise:5,wave:2,sharp:3,scale:1},{name:"Ясень",preset:true,photo:0,grain:1,knots:0,knotSize:3,noise:2,wave:5,sharp:4,scale:1}];
 const textureSrc=card=>card.photo===1?"woodFine.jpg":card.photo===2?"woodOak.jpg":"";
 const woodColors=[0xE3BE8A,0xAB7749,0x865332,0x593728,0x9D9485,0x485055,0xC56A3C,0xF0E0C4];
@@ -29,30 +29,6 @@ const texturePreview=(card,tint)=>{
  return map?{src:map,gen:true,color:!!tint}:null;
 };
 const woodMaps=new Map();
-const woodHash=(x,y)=>{
- let n=(Math.imul(x,374761393)+Math.imul(y,668265263))|0;
- n=Math.imul(n^(n>>13),1274126177);
- return ((n^(n>>16))&0x7fffffff)/2147483647;
-};
-const woodNoise=(x,y)=>{
- const x0=Math.floor(x),y0=Math.floor(y);
- let tx=x-x0,ty=y-y0;
- tx=tx*tx*(3-2*tx);ty=ty*ty*(3-2*ty);
- const a=woodHash(x0,y0),b=woodHash(x0+1,y0),c=woodHash(x0,y0+1),d=woodHash(x0+1,y0+1);
- return (a+(b-a)*tx)+((c+(d-c)*tx)-(a+(b-a)*tx))*ty;
-};
-const woodKnot=(u,v,knots,knotSize)=>{
- let best=0;
- const fall=4.6/[.55,.75,1,1.35,1.75,2.2][Math.max(1,Math.min(6,knotSize||3))-1];
- for(let i=0;i<knots;i++){
-  const [cx,cy]=knotCenter(i);
-  let dx=Math.abs(u-cx);dx=Math.min(dx,1-dx);
-  let dy=Math.abs(v-cy);dy=Math.min(dy,1-dy);
-  const d=Math.sqrt(dx*dx*2.2+dy*dy*7);
-  best=Math.max(best,Math.max(0,Math.min(1,1-d*fall)));
- }
- return best*best;
-};
 const crcTable=(()=>{const table=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;table[n]=c;}return table;})();
 const crc32=(bytes,start,end)=>{let c=0xffffffff;for(let i=start;i<end;i++)c=crcTable[(c^bytes[i])&255]^(c>>>8);return (c^0xffffffff)>>>0;};
 const b64=bytes=>{
@@ -114,19 +90,19 @@ const woodMap=(card,tint)=>{
  const size=160;canvas.width=canvas.height=size;
  const ctx=canvas.getContext("2d");
  if(!ctx){woodMaps.set(key,"");return "";}
- const grainHz=[22,30,38,46][grainStep-1],fineHz=grainHz*(118/46),fiberHz=grainHz*(28/46);
+ const grainHz=[22,30,38,46][grainStep-1],fineHz=2*Math.round(grainHz*(59/46)),fiberHz=grainHz*(28/46);
  const chaos=[.2,.55,1,1.7,2.5,3.4,4.4,5.5,6.7,8][noiseStep-1],wave=[.018,.036,.055,.080,.110,.145][waveStep-1],sharp=[.55,.78,1,1.28,1.62,2.05][sharpStep-1];
  const rgba=new Uint8ClampedArray(size*size*4);
  try{
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
    const u=.5+(x/size-.5)*scale,v=.5+(y/size-.5)*scale;
    const [wu,wv]=warpKnotGrain(u,v,knots,knotSize);
-   const bend=wave*Math.sin(wu*Math.PI*4);
-   const warp=(woodNoise(wu*3.1,wv*1.7)*.045+woodNoise(wu*9.4,wv*4.2)*.012)*chaos;
+   const bend=wave*(.5+woodNoise(wu,wv,.5,.5,113))*Math.sin(wu*Math.PI*4+5*(woodNoise(wu,wv,.625,.375,71)-.5));
+   const warp=(woodNoise(wu,wv,3.1,1.7)*.045+woodNoise(wu,wv,9.4,4.2)*.012)*chaos;
    const sine=Math.sin((wv+bend+warp)*Math.PI*grainHz);
    const grain=.5+.5*sine;
-   const fine=.5+.5*Math.sin((wv+bend+warp*1.8)*Math.PI*fineHz+woodNoise(wu*18,wv*18)*2.4*chaos);
-   const fiber=woodNoise(wu*2.2,wv*fiberHz);
+   const fine=.5+.5*Math.sin((wv+bend+warp*1.8)*Math.PI*fineHz+woodNoise(wu,wv,18,18)*2.4*chaos);
+   const fiber=woodNoise(wu,wv,2.2,fiberHz);
    const knot=woodKnot(u,v,knots,knotSize);
    const tone=Math.max(0,Math.min(1,.5+((.78+.16*grain+.05*fine+.04*fiber-.38*knot)-.5)*sharp));
    const gray=Math.round(tone*255),i=(y*size+x)*4;
@@ -318,13 +294,13 @@ const boatSizes=[["small","Малые","до 9 м"],["medium","Средние","
 const moorSides=[["left","Слева","moorLeft"],["both","Обе стороны","moorBoth"],["right","Справа","moorRight"]];
 const berthBlocks={deck:"занято настилом",passage:"нужно проходу",boat:"занято другим судном",land:"суша",shallow:"мелко",unknownDepth:"глубина неизвестна",unknownDraft:"осадка неизвестна"};
 const marinaNotes={
- noModels:()=>"Моделей судов не найдено. Понтон останется пустым. Проверьте, включён ли пакет с судами.",
+ noModels:()=>"Моделей судов не найдено. Пирс останется без судов. Проверьте, включён ли пакет с судами.",
  onlyLarge:()=>"Малых и средних судов нет. Крупные сами не подставляются: включите их, если они подходят.",
- noTypes:()=>"Выберите хотя бы одно судно. Пока понтон останется пустым.",
+ noTypes:()=>"Выберите хотя бы одно судно. Пока пирс останется без судов.",
  missing:n=>"Недоступных моделей: "+n+". Их места сохранены, суда вернутся вместе с пакетом.",
  changed:n=>"Изменились размеры моделей: "+n+". Нажмите на карточку, чтобы пересчитать места.",
  unknownDraft:n=>"Осадка неизвестна у моделей: "+n+". Такие суда не ставятся.",
- noRoom:()=>"Понтон слишком короткий для выбранных судов.",
+ noRoom:()=>"Край слишком короткий для выбранных судов.",
  unknownDepth:()=>"Глубина под частью мест неизвестна. Эти места закрыты.",
  allBlocked:()=>"Свободных мест нет."
 };
@@ -334,7 +310,7 @@ const marinaOf=raw=>{
  const list=(value,good)=>Array.isArray(value)?value.filter(item=>item&&typeof item==="object"&&good(item)):[];
  const whole=value=>Number.isFinite(value)?Math.max(0,Math.round(value)):0;
  const counted=value=>list(value,item=>typeof item.id==="string"&&item.count>0);
- return {selected:raw.selected,on:!!raw.on,alongside:!!raw.alongside,random:!!raw.random,
+ return {selected:raw.selected,on:!!raw.on,alongside:!!raw.alongside,random:!!raw.random,around:!!raw.around,
   side:moorSides.some(([id])=>id===raw.side)?raw.side:"both",
   interval:Number.isFinite(raw.interval)?raw.interval:3,fill:Math.min(100,whole(raw.fill)),
   sections:list(raw.sections,item=>typeof item.id==="string"),
@@ -502,7 +478,7 @@ function railPicker(types,selected,style,setHint,query,setQuery,offset,setOffset
          h("div",{className:"pb-fencethumb",style:{height:thumb+"%",top:thumbTop+"%"}})))));
  return [buttons,picker];
 }
-function PierSlider({field,value,min,max,step,scale,unit,locked,mark,steps}){
+function PierSlider({field,rest,value,min,max,step,scale,unit,locked,mark,steps}){
  const [live,setLive]=R.useState(null);
  const cleanup=R.useRef(null);
  R.useEffect(()=>()=>{if(cleanup.current)cleanup.current()},[]);
@@ -540,7 +516,7 @@ function PierSlider({field,value,min,max,step,scale,unit,locked,mark,steps}){
    move(e);
  }
  return h("div",{className:"pb5-sliderow",style:row},
-   h("div",{className:"pb5-slider",onMouseDown:start,onDoubleClick:()=>{if(!locked)send(field+":"+(field==="tone"?-20:field==="shade"||field==="shade2"||field==="shade3"?100:field==="tileSize"?50:field==="pathWidth"?2.4:field==="marina:interval"?3:field==="marina:fill"?75:0))}},
+   h("div",{className:"pb5-slider",onMouseDown:start,onDoubleClick:()=>{if(!locked)send(field+":"+(rest!==undefined?rest:field==="tone"?-20:field==="shade"||field==="shade2"||field==="shade3"?100:field==="tileSize"?50:field==="pathWidth"?2.4:0))}},
      h("div",{className:"pb5-track"},
        h("div",{className:"pb5-fill",style:{width:pos}}),
        markPos&&h("div",{className:"pb5-mark",style:{left:markPos}}),
@@ -601,7 +577,8 @@ function Panel(){
  const [deckFold,setDeckFold]=R.useState(0);
  const [textureTip,setTextureTip]=R.useState("");
  const [textureTipSide,setTextureTipSide]=R.useState("");
- const [textureMapBig,setTextureMapBig]=R.useState(true);
+ // Of the picture in the generator settings alone. The pier always takes the board color.
+ const [textureMapTint,setTextureMapTint]=R.useState(true);
  const styleView=R.useRef(null);
  const styleDrag=R.useRef(null);
  const [railTintOpen,setRailTintOpen]=R.useState(false);
@@ -622,7 +599,7 @@ function Panel(){
      let bottom=(window.innerHeight||0)-12;
      const panel=node.closest&&node.closest(".pb-settings");
      if(panel&&panel.querySelector){
-       const edges=[".pb-deck",".pb-side"].map(sel=>{
+       const edges=[".pb-deck",".pb-side",".pb-more"].map(sel=>{
          const col=panel.querySelector(sel);
          const kids=col&&col.children;
          const last=kids&&kids.length?kids[kids.length-1]:col;
@@ -654,7 +631,7 @@ function Panel(){
  const wrap=(...children)=>h("div",{className:"pb-dock",...hover},...children);
  const mute=(off,...items)=>div(off?"pb-muted":"pb-enabled",...items);
  const flag=(key,title)=>h("button",{className:"pb-setting pb-switchrow",onClick:()=>send(key)},
-     caption(key==="park"?"tree":key==="twoBoards"?"wood":key==="textureColor"||key==="postTextureColor"?"tone":key,title),div("pb-switch"+(s[key]?" pb-on":""),div("pb-ball")));
+     caption(key==="park"?"tree":key==="twoBoards"?"wood":key,title),div("pb-switch"+(s[key]?" pb-on":""),div("pb-ball")));
  const shownOf=(value,scale,unit)=>+(Number(value||0)*scale).toFixed(2)+(unit?" "+unit:"");
  const nextOf=(steps,value)=>{
    const list=steps.slice().sort((a,b)=>a-b);
@@ -662,6 +639,7 @@ function Panel(){
    return list[0];
  };
  const compactSteps={
+   level:[-3,-2,-1,-.5,0,.5,1,2,3],
    rim:[0,.25,.5,.8,1,1.25,1.5],
    width:[.2,.4,.6,.85,1,1.2,1.5],
    gap:[.01,.02,.03,.04,.06,.08,.1],
@@ -741,7 +719,7 @@ function Panel(){
    div("pb-description",
      div("pb-appeal",detail("Туризм",s.park?t.attraction:0)),
      div("pb-identity",toned(asset("sample"+s.color),boardToneValue(s,0),"pb-identitypic"),div("pb-kind",text(s.park?"ПАРК":"ДЕРЕВЯННЫЙ ПИРС","#aabbc7"),((s.threeBoards?[s.color,s.color2,s.color3]:s.twoBoards?[s.color,s.color2]:[s.color]).map(i=>names[i]).join(" / "))+"   ·   "+t.area.toFixed(1)+" м²")),
-     detail("Высота настила",t.height.toFixed(2)+" м"),
+     detail("Высота настила",t.height.toFixed(2)+(t.heightTop-t.height>=.05?" – "+t.heightTop.toFixed(2):"")+" м"),
      detail("Сваи",t.piles||0),detail("Скамейки / табуреты",(t.benches||0)+" / "+((t.seats||0)-(t.benches||0))),
      detail("Перила",s.rail?(t.railTypes.find(x=>x.id===s.railFence)?.label||"Есть"):"Нет"),
      detail("Доски / зазор",Math.round(100*s.width)+" см / "+Math.round(s.gap*100)+" см"),
@@ -870,10 +848,19 @@ function Panel(){
       onClick:()=>send(pickedKey+i),
       onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint("")},toned(asset("sample"+i),boardToneValue(s,picked),"pb-swatchpic"))),
     h("button",{title:"Готово",className:"pb5-button pb-boardok",onClick:()=>setBoardPick(-1)},icon("check",12))));
+ // The game leaves the kind out until a contour can float, and then there is nothing to choose.
+ const kinds=[["piles","На сваях","pile"],["pontoon","Понтон","boat"]];
+ const chosen=(t.contours||[]).find(item=>item.on);
+ const floats=chosen?.kind==="pontoon";
+ // The marina belongs to the contour chosen in the first column, on piles or afloat.
+ const marina=t.marina;
+ const kindRow=chosen&&kinds.some(([id])=>id===chosen.kind)&&div("pb-kinds",...kinds.map(([id,name,glyph])=>
+   h("button",{key:id,title:"Выбранный контур: "+name.toLowerCase(),className:"pb5-button"+(chosen.kind===id?" pb5-active":""),onClick:()=>send("contourKind:"+id),
+     onMouseEnter:()=>setHint(id==="pontoon"?"Плавучий настил, держится на уровне воды":"Обычный настил на сваях"),onMouseLeave:()=>setHint("")},icon(glyph,16),name)));
  const contours=(t.contours||[]).length?div("pb-contours",
    ...(t.contours||[]).map((item,i)=>h("div",{key:i,className:"pb-contourwrap"},
-     h("button",{className:"pb-contour"+(item.on?" pb-contouron":""),title:String(i+1),onClick:()=>send("contour:"+i)},
-       h("img",{src:asset("contourBlueprint")}),div("pb-styleshade"),div("pb-stylename",String(i+1))),
+     h("button",{className:"pb-contour"+(item.kind==="pontoon"?" pb-contourfloat":"")+(item.on?" pb-contouron":""),title:item.kind==="pontoon"?"Понтон "+(i+1):String(i+1),onClick:()=>send("contour:"+i)},
+       h("img",{src:asset(item.kind==="pontoon"?"contourPontoon":"contourBlueprint")}),div("pb-styleshade"),div("pb-stylename",String(i+1))),
      h("button",{className:"pb-contourtrash",title:"Удалить контур № "+(i+1),
        onMouseEnter:()=>setHint("Удалить контур № "+(i+1)),onMouseLeave:()=>setHint(""),
        onClick:()=>{setHint("");send("removeContour:"+i)}},icon("trash",14))))):null;
@@ -927,7 +914,7 @@ function Panel(){
    move(e);
  };
  const wood=div("pb-column pb-samples",
-   contours&&div("pb-heading","Контуры"),contours,
+   contours&&div("pb-heading","Понтоны и контуры"),contours,kindRow,
    line(div("pb-heading","Шаблоны пирсов"),text(t.styleSlot>=0&&saved[t.styleSlot]?savedLabel(saved[t.styleSlot]):(boards>1?boardLabel(s):woodLabel(s.color)),"#5ad5fc")),
    h("div",{className:"pb-stylerow",style:{height:styleViewH+"rem"}},
      h("div",{className:"pb-styles",ref:styleView,style:{height:styleViewH+"rem"},onWheel:styleWheel},
@@ -954,15 +941,15 @@ function Panel(){
  const postTextureTurn=h("button",{title:"Развернуть текстуру опор на 90°",className:"pb5-button pb-boardturn"+(s.postTextureTurn?" pb5-active":""),
    onMouseEnter:()=>setHint("Развернуть текстуру опор на 90°"),onMouseLeave:()=>setHint(""),
    onClick:()=>send("postTextureTurn")},icon("textureTurn",18));
- const textureTint=(side,apply)=>apply?boardPaint(s,side==="post"):null;
+ const textureTint=side=>boardPaint(s,side==="post");
  const textureFace=(card,tint)=>{
    const preview=texturePreview(card,tint);
    if(preview)return h("img",{src:preview.src,alt:"",className:(preview.gen?"pb-texturegenmap":"")+(preview.color?" pb-texturecolor":"")});
    return h("span",{className:"pb-texturegen"});
  };
- const textureRow=(side,slot,turn,apply)=>{
+ const textureRow=(side,slot,turn)=>{
    const custom=textures.length>presetCount;
-   const tint=textureTint(side,apply);
+   const tint=textureTint(side);
    return div("pb-texturerow pb-texturepick",
      ...textures.map((card,index)=>h("button",{key:side+index,title:card.preset?card.name:card.name+" · нажмите ещё раз, чтобы настроить",
        className:"pb5-button pb-texturepic"+(slot===index?" pb5-active":""),
@@ -987,25 +974,34 @@ function Panel(){
        onClick:()=>{if(custom)send("dropTexture:"+side)},onMouseEnter:()=>setHint(custom?"Убрать текстуру":"Готовую текстуру убрать нельзя"),onMouseLeave:()=>setHint("")},"−"),
      turn);
  };
- const textureBlock=(side,slot,turn)=>{
-   const apply=side==="post"?s.postTextureColor!==false:s.textureColor!==false;
-   const editing=compact&&t.textureEdit>=2&&(side==="post"?t.textureSide==="post":t.textureSide!=="post");
-   return h("div",{className:"pb-textureblock"},textureRow(side,slot,turn,apply),
-     textureTip&&textureTipSide===side&&h("div",{className:"pb-texturetip"+(textureTip.gen?" pb-texturetipgen":""),style:{left:(textureTip.left||0)+"rem"}},h("img",{src:textureTip.src,alt:"",className:textureTip.color?"pb-texturecolor":""})),
-     !editing&&flag(side==="post"?"postTextureColor":"textureColor","Применить цвет"));
- };
+ const textureBlock=(side,slot,turn)=>
+   h("div",{className:"pb-textureblock"},textureRow(side,slot,turn),
+     textureTip&&textureTipSide===side&&h("div",{className:"pb-texturetip"+(textureTip.gen?" pb-texturetipgen":""),style:{left:(textureTip.left||0)+"rem"}},h("img",{src:textureTip.src,alt:"",className:textureTip.color?"pb-texturecolor":""})));
  const customRails=!!(s.rail&&customRail(s.railFence));
+ // What the marina comes to stands with the totals, and below its settings in the compact view, which has no totals.
+ const berths=()=>{
+   const m=marina;
+   if(!m||!m.on)return [];
+   const total=(title,name,value)=>h("div",{className:"pb-berth",title,onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")},h("strong",null,String(value)),h("span",null,name));
+   return [div("pb-heading pb-berthhead","Места у пирса"),
+     div("pb-berths",total("Сколько судов помещается у пирса","мест",m.capacity),
+       total("Сколько мест занято при этой заполненности","заполнено",m.filled),
+       total("У скольких занятых мест модель судна доступна","видно",m.visible)),
+     m.blocked.length>0&&div("pb-note","Закрыто мест "+m.blocked.reduce((sum,item)=>sum+item.count,0)+" из "+m.places+": "+m.blocked.map(item=>berthBlocks[item.id]+" — "+item.count).join(", ")+"."),
+     ...m.notes.map(item=>h("div",{key:item.id,className:"pb-note pb-warning"},marinaNotes[item.id](item.count)))];
+ };
  const railInk=railPaint(s);
  const railPic=customRails?railMap(s,railInk):"";
- const summary=div("pb-column pb-side pb-summary",
+ const railView=customRails?h("div",{className:"pb-railmap","data-color":railInk},railPic&&h("img",{src:railPic,alt:""})):null;
+ const summary=compact?null:div("pb-column pb-side pb-summary",
    div("pb-heading","Итог"),
    detail("Высота настила",(Number(t.height)||0).toFixed(2)+" м"),
    detail("Сваи",t.piles||0),
    detail("Скамейки / табуреты",(t.benches||0)+" / "+Math.max(0,(t.seats||0)-(t.benches||0))),
-   customRails?h("div",{className:"pb-railmap","data-color":railInk},railPic&&h("img",{src:railPic,alt:""})):null);
+   ...berths(),
+   railView);
  const editPosts=t.textureSide==="post";
- const editApply=editPosts?s.postTextureColor!==false:s.textureColor!==false;
- const textureMap=editCard&&woodMap(editCard,textureTint(editPosts?"post":"deck",editApply));
+ const textureMap=editCard&&woodMap(editCard,textureMapTint?textureTint(editPosts?"post":"deck"):null);
  function textureHeading(card){
    if(card.preset)return div("pb-heading",card.name||"Текстура");
    const slot=t.textureEdit;
@@ -1034,7 +1030,6 @@ function Panel(){
        editCard.preset&&h("button",{className:"pb-close",title:"Сбросить до дефолта",onClick:()=>send("resetTexture:"+(editPosts?"post":"deck")+":"+t.textureEdit)},h("img",{src:asset("reset"),alt:""})),
        !editCard.preset&&h("button",{className:"pb-close",title:"Удалить текстуру",onClick:()=>send("dropTexture:"+(editPosts?"post":"deck")+":"+t.textureEdit)},h("img",{src:asset("trash"),alt:""})),
        h("button",{className:"pb-close",title:"Закрыть",onClick:()=>send("closeTexture")},closeMark()))),
-   flag(editPosts?"postTextureColor":"textureColor","Применить цвет"),
    div("pb-texturegrid",
      setting(caption("textureGrain","Волокно"),h(PierSlider,{field:"textureGrain",value:grain,min:1,max:4,step:1,scale:1,unit:""})),
      setting(caption("textureKnots","Сучки кол-во"),h(PierSlider,{field:"textureKnots",value:knots,min:0,max:5,step:1,scale:1,unit:""})),
@@ -1042,13 +1037,13 @@ function Panel(){
      setting(caption("textureNoise","Шум"),h(PierSlider,{field:"textureNoise",value:noise,min:1,max:10,step:1,scale:1,unit:""})),
      setting(caption("textureWave","Волна"),h(PierSlider,{field:"textureWave",value:wave,min:1,max:6,step:1,scale:1,unit:""})),
      setting(caption("textureSharp","Четкость"),h(PierSlider,{field:"textureSharp",value:sharp,min:1,max:6,step:1,scale:1,unit:""})),
-     setting(caption("textureScale","Масштаб"),h(PierSlider,{field:"textureScale",value:textureScale,min:.1,max:1,step:.05,scale:1,unit:"×"}))),
-   h("div",{className:"pb-texturemap"+(textureMapBig?"":" pb-texturemapsmall"),"data-scale":textureScale},
+     setting(caption("textureScale","Масштаб"),h(PierSlider,{field:"textureScale",value:textureScale,min:.1,max:1,step:.05,scale:1,unit:"×"})),
+   h("div",{className:"pb-texturemap","data-scale":textureScale},
      textureMap?h("img",{src:textureMap,alt:""}):h("span",{className:"pb-texturegen"}),
-     h("button",{className:"pb5-button pb-texturemapzoom",title:textureMapBig?"Уменьшить":"Увеличить",
-       onClick:()=>{const next=!textureMapBig;setTextureMapBig(next);setHint(next?"Крупная карта":"Мелкая карта");},
-       onMouseEnter:()=>setHint(textureMapBig?"Мелкая карта":"Крупная карта"),onMouseLeave:()=>setHint("")},
-       icon(textureMapBig?"textureMapOut":"textureMapIn",18))));
+     h("button",{className:"pb5-button pb-texturemaptint"+(textureMapTint?" pb5-active":""),title:textureMapTint?"Показать без цвета":"Показать в цвете доски",
+       onClick:()=>{setTextureMapTint(!textureMapTint);setHint(textureMapTint?"Карта без цвета":"Карта в цвете доски");},
+       onMouseEnter:()=>setHint("Цвет только на этой карте, пирс не меняется"),onMouseLeave:()=>setHint("")},
+       icon("tone",14)))));
  const fold=(index,title,aside,headClass,...body)=>{
    const heading=div("pb-heading"+(headClass?" "+headClass:""),title);
    if(compact)return [aside?line(heading,aside):heading,...body];
@@ -1073,7 +1068,7 @@ function Panel(){
    ...names.map((name,i)=>h("button",{key:"rail"+name,title:"Цвет перил: "+name,
      className:"pb-swatch"+(s.railColorSet&&s.railColor===i?" pb-swatchon":""),
      onClick:()=>send("railColor:"+i),onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint("")},h("img",{src:asset("sample"+i),className:"pb-swatchpic"}))));
- const misc=[
+ const railPart=[
    div("pb-railhead",flag("rail","Перила"),mute(!s.rail,rails[0])),
    compact&&railTint&&h("div",{className:"pb-railnamerow",ref:railTintBox},
      h("div",{className:"pb-railnameline"},
@@ -1083,29 +1078,30 @@ function Panel(){
      railTintOpen&&railPalette),
    customRail(s.railFence)&&mute(!s.rail,compact?div("pb-compactrow",number("railHeight","Высота перил",.5,1.6,.05),railLook(s).baluster?number("railPostStep","Шаг стоек",.8,3,.1):number("railStep","Шаг стоек",.8,3,.1),railLook(s).baluster?number("railStep","Шаг штакет",.20,.50,.05,100,"см"):null):[number("railHeight","Высота перил",.5,1.6,.05),railLook(s).baluster?number("railPostStep","Шаг стоек",.8,3,.1):number("railStep","Шаг стоек",.8,3,.1),railLook(s).baluster?number("railStep","Шаг штакет",.20,.50,.05,100,"см"):null]),
    !compact&&railPalette,
-   div("pb-gap"),line(div("pb-heading","Мебель"),div("pb-seats",...[[1,"garden03","Деревянная скамейка · GardenBench03"],[4,"garden04","Лавка без спинки · GardenBench04"],[8,"garden01","Скамейка с подлокотниками · GardenBench01"],[2,"stool","Табуреты"]].map(([bit,id,label])=>{
+   compact&&railView];
+ const seatPart=[
+   line(div("pb-heading","Мебель"),div("pb-seats",...[[1,"garden03","Деревянная скамейка · GardenBench03"],[4,"garden04","Лавка без спинки · GardenBench04"],[8,"garden01","Скамейка с подлокотниками · GardenBench01"],[2,"stool","Табуреты"]].map(([bit,id,label])=>{
      return h("button",{key:bit,title:label,className:"pb5-button"+((s.seating&bit)?" pb5-active":""),
        onMouseEnter:()=>setHint(label),onMouseLeave:()=>setHint(""),onClick:()=>send("seating:"+bit)},icon(id,bit===2?16:20))
    }))),mute(!s.seating,flag("randomSeats","Случайный спавн")),
    mute(!s.seating,compact?div("pb-compactrow",number("seatSpacing","Шаг сидений",2.5,15,.5),s.randomSeats&&cycle("skipChance","Шанс пропуска","skipChance",s.skipChance??25,compactSteps.skipChance,1,"%")):number("seatSpacing","Шаг сидений",2.5,15,.5)),
    !compact&&mute(!s.seating||!s.randomSeats,setting(caption("skipChance","Шанс пропуска"),
      h(PierSlider,{key:"skipChance",field:"skipChance",value:s.skipChance??25,min:0,max:100,step:5,scale:1,unit:"%"})))];
- const marina=t.marina;
  const marinaBody=()=>{
    const m=marina;
+   // Every command names the contour it was made for. The game drops it once another one is chosen.
+   const to="marina:@"+encodeURIComponent(m.selected)+":";
    const pick=(command,title,on,label,glyph,off)=>h("button",{key:command,title,className:"pb5-button"+(on?" pb5-active":"")+(off?" pb-muted":""),
-     onClick:()=>{if(!off)send("marina:"+command)},onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")},glyph&&icon(glyph,16),label);
-   const turn=(command,title,on,glyph)=>h("button",{className:"pb-setting pb-switchrow",title,onClick:()=>send("marina:"+command)},
+     onClick:()=>{if(!off)send(to+command)},onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")},glyph&&icon(glyph,16),label);
+   const turn=(command,title,on,glyph)=>h("button",{className:"pb-setting pb-switchrow",title,onClick:()=>send(to+command)},
      caption(glyph,title),div("pb-switch"+(on?" pb-on":""),div("pb-ball")));
    const metres=v=>Number.isFinite(v)?(Math.round(v*10)/10).toString().replace(".",",")+" м":"?";
-   const tabs=m.sections.length>1&&div("pb-marinarow",text("Понтон"),
-     ...m.sections.map(item=>pick("select:"+item.id,"Понтон "+item.name+(item.on?" · марина":" · без судов"),item.id===m.selected,item.name)));
-   const head=[tabs,turn("on","Суда у понтона",m.on,"boat")];
-   if(!m.on)return [...head,div("pb-note","Пустой понтон. Выбор судов и настройки сохраняются.")];
-   const sideHint="Лево и право — по ходу от начала понтона к концу";
+   const head=[turn("on","Суда у пирса",m.on,"boat")];
+   if(!m.on)return [...head,div("pb-note","Пирс без судов. Выбор судов и настройки сохраняются.")];
+   const sideHint="Лево и право — по ходу от начала пирса к концу";
    const sides=moorSides.map(([id,name,glyph])=>pick("side:"+id,name+" · "+sideHint,m.side===id,compact?null:id==="both"?"Обе":name,glyph));
    const lies=[["end","Торцом",false],["along","Вдоль",true]].map(([id,name,along])=>
-     pick("lie:"+id,name+" к понтону",m.alongside===along,compact?null:name,along?"lieAlong":"lieEnd"));
+     pick("lie:"+id,name+" к пирсу",m.alongside===along,compact?null:name,along?"lieAlong":"lieEnd"));
    const sizes=boatSizes.map(([id,name,range])=>{
      const size=m.sizes.find(item=>item.id===id)||{},all=size.count||0,on=size.picked||0;
      return pick("size:"+id,name+" · "+range+(all?" · выбрано "+on+" из "+all:" · таких моделей нет"),on>0,name+" "+(on>0?on+"/":"")+all,null,!all);
@@ -1115,29 +1111,31 @@ function Panel(){
      const title=[boat.name,metres(boat.length)+" × "+metres(boat.width),
        boat.draft>=0?"осадка "+metres(boat.draft):"осадка неизвестна",state,!boat.icon&&"без миниатюры"].filter(Boolean).join(" · ");
      return h("button",{key:boat.key,title,className:"pb-boat"+(boat.picked?" pb-boaton":"")+(boat.state==="missing"?" pb-boatgone":""),
-       onClick:()=>send("marina:type:"+boat.key),onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")},
+       onClick:()=>send(to+"type:"+boat.key),onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")},
        h(BoatPic,{key:boat.icon||"none",src:boat.icon}),div("pb-boatname",boat.name),div("pb-boatsize"+(state?" pb-boatstate":""),state||metres(boat.length)));
    });
    const level=(field,title,glyph,value,max,step,steps,unit)=>compact
-     ?cycle("marina:"+field,title,glyph,value,steps,1,unit)
-     :setting(caption(glyph,title),h(PierSlider,{key:m.selected+field,field:"marina:"+field,value,min:0,max,step,scale:1,unit}));
+     ?cycle(to+field,title,glyph,value,steps,1,unit)
+     :setting(caption(glyph,title),h(PierSlider,{key:m.selected+field,field:to+field,rest:field==="fill"?75:3,value,min:0,max,step,scale:1,unit}));
    const levels=[level("fill","Заполненность","berthFill",m.fill,100,5,[0,25,50,75,100],"%"),
      level("interval","Интервал","berthGap",m.interval,10,.5,[0,1,2,3,5,8,10],"м")];
-   const total=(title,name,value)=>h("div",{className:"pb-berth",title,onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")},h("strong",null,String(value)),h("span",null,name));
    return [...head,
-     div("pb-marinarow",...sides,h("div",{className:"pb-marinagap"}),...lies),
+     div("pb-marinarow",...(m.around?[]:[...sides,h("div",{className:"pb-marinagap"})]),...lies),
      div("pb-marinarow",...sizes),
      cards.length>0&&div("pb-boats",...cards),
      ...(compact?[div("pb-compactrow",...levels)]:levels),
-     turn("random","Случайный выбор судов",m.random,"randomShades"),
-     div("pb-berths",total("Сколько судов помещается у понтона","мест",m.capacity),
-       total("Сколько мест занято при этой заполненности","заполнено",m.filled),
-       total("У скольких занятых мест модель судна доступна","видно",m.visible)),
-     m.blocked.length>0&&div("pb-note","Закрыто мест "+m.blocked.reduce((sum,item)=>sum+item.count,0)+" из "+m.places+": "+m.blocked.map(item=>berthBlocks[item.id]+" — "+item.count).join(", ")+"."),
-     ...m.notes.map(item=>h("div",{key:item.id,className:"pb-note pb-warning"},marinaNotes[item.id](item.count)))];
+     turn("random","Случайный выбор судов",m.random,"randomShades")];
  };
+ const supports=fold(1,"Опоры и подкосы",null,"pb-supports",
+     div("pb-frame",flag("posts","Сваи"),mute(!s.posts,flag("braces","Подкосы"))),
+     mute(!s.posts,compact?div("pb-compactrow",number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см"),s.braces&&number("braceHeight","Высота подкосов",.5,4.5,.1)):[number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см")]),
+     !compact&&mute(!s.posts||!s.braces,number("braceHeight","Высота подкосов",.5,4.5,.1)),
+     mute(!s.posts,textureBlock("post",s.postTextureSlot??0,postTextureTurn)));
+ const marinaPart=marina?fold(3,"Марина",null,"pb-supports",...marinaBody(),...(compact?berths():[])):null;
  const deck=div("pb-column pb-deck",
-   fold(0,"Настил",boardTurn,"",
+   fold(0,"Настил и контур",boardTurn,"",
+     floats?line(caption("level","Высота контура"),text("по уровню воды")):h("div",{onMouseEnter:()=>setHint("Высота только этого контура, от общей высоты пирса"),onMouseLeave:()=>setHint("")},
+       compact?div("pb-compactrow",number("level","Высота контура",-5,5,.1)):number("level","Высота контура",-5,5,.1)),
      compact?div("pb-compactrow",
        number("rim","Вынос борта",0,1.5,.05,100,"см"),number("width","Ширина доски",.2,1.5,.01,100,"см"),
        number("gap","Зазор между досками",.01,.10,.01,100,"см"),number("thickness","Толщина",.04,.4,.01,100,"см"),
@@ -1159,15 +1157,10 @@ function Panel(){
        h(PierSlider,{key:picked===2?"shade3":picked===1?"shade2":"shade",field:picked===2?"shade3":picked===1?"shade2":"shade",value:picked===2?s.shade3:picked===1?s.shade2:s.shade,min:0,max:200,step:1,scale:1,unit:"%"})),
      div("pb-frame pb-shaderow",flag("variation","Оттенки досок"),mute(!s.variation,flag("randomShades","Случайный порядок"))),
      textureBlock("deck",s.textureSlot??0,textureTurn)),
-   fold(1,"Опоры и подкосы",null,"pb-supports",
-     div("pb-frame",flag("posts","Сваи"),mute(!s.posts,flag("braces","Подкосы"))),
-     mute(!s.posts,compact?div("pb-compactrow",number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см"),s.braces&&number("braceHeight","Высота подкосов",.5,4.5,.1)):[number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см")]),
-     !compact&&mute(!s.posts||!s.braces,number("braceHeight","Высота подкосов",.5,4.5,.1)),
-     mute(!s.posts,textureBlock("post",s.postTextureSlot??0,postTextureTurn))),
-   ...(compact?misc:fold(2,"Перила и мебель",null,"",...misc)),
-   ...(marina&&!compact?fold(3,"Марина",null,"pb-supports",...marinaBody()):[]));
- // The compact deck column is as tall as the screen allows, so the marina stands over the totals there.
- const side=marina&&compact?div("pb-column pb-side",div("pb-heading","Марина"),...marinaBody(),summary):summary;
+   ...(compact?[supports,div("pb-gap"),...railPart,div("pb-gap"),...seatPart]:[supports,fold(2,"Перила и мебель",null,"",...railPart,div("pb-gap"),...seatPart),marinaPart]));
+ // The compact view has no totals: the marina takes their column, and without one there is no column.
+ const more=compact&&marinaPart&&div("pb-column pb-deck pb-more",marinaPart);
+ const columns=[deck,textureWindow||(s.rail&&rails[1])||summary||more];
  const controls=div("pb-block pb-controls",
     line(div("pb-heading",t.area.toFixed(1)+" м²"),h("button",{className:"pb5-button pb-trash",title:edit?"Удалить пирс":"Очистить контур",onClick:()=>send("remove")},icon("trash",17))),
     btn("Точки","nodes",pointsOn&&!t.placing&&!t.pathMode,"nodes"),
@@ -1195,7 +1188,7 @@ function Panel(){
      const node=e.target;
      if(node&&node.closest&&node.closest(".pb-boardrow"))return;
      setBoardPick(-1);
-   }},wood,deck,textureWindow||(s.rail&&rails[1])||side),costs))
+   }},wood,...columns),costs))
 }
 export const hasCSS=true;
 export default function register(registry){

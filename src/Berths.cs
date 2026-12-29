@@ -9,13 +9,16 @@ namespace PierBuilder
     // Why nothing fits into a berth. Ordered by how far the checks got.
     internal enum BerthIssue { None, Deck, Passage, Boat, Land, Shallow, UnknownDepth, UnknownDraft }
 
-    // A pontoon by its axis. Left and right are those of somebody walking along it.
-    // Every pontoon has its own boats and its own settings.
+    // A walkway by its axis, left and right being those of somebody walking along it,
+    // or a contour by its ring, with boats along every outer edge that has room for them.
+    // Every one has its own boats and its own settings.
     internal sealed class Branch
     {
         internal string id;
         internal List<Vector2> axis;
         internal float width=2.5f;
+        // A contour, walked either way from any corner. The axis, the width and the sides mean nothing then.
+        internal List<Vector2> ring;
         internal MoorSide sides=MoorSide.Both;
         internal List<BoatType> types=new List<BoatType>();
         // Boats lie along the edge, or with an end to it.
@@ -46,6 +49,7 @@ namespace PierBuilder
     internal sealed class Berth
     {
         // The branch, the segment of its axis, the side and the number on that side.
+        // On a contour the edge, counted from the leftmost corner against the clock, and the number on it. No side there.
         internal string key,branch;
         internal MoorSide side;
         internal int segment,index;
@@ -90,7 +94,11 @@ namespace PierBuilder
             for(int i=1;i<branches.Count;i++)if(branches[i].id==branches[i-1].id)throw new ArgumentException("Branch id twice: "+branches[i].id);
             var decks=new List<List<Vector2>>(m.decks??new List<List<Vector2>>());
             var sides=new List<(List<Vector2> left,List<Vector2> right)>();
+            var rings=new List<List<Vector2>>();
             foreach(var branch in branches){
+                var ring=branch.ring==null?null:Ring(branch.ring);
+                rings.Add(ring);
+                if(branch.ring!=null){sides.Add((null,null));if(ring!=null)decks.Add(ring);continue;}
                 WalkPath.Sides(branch.axis,branch.width,out var left,out var right);
                 sides.Add((left,right));
                 if(left!=null)for(int i=0;i+1<left.Count;i++)decks.Add(new List<Vector2>{left[i],left[i+1],right[i+1],right[i]});
@@ -111,6 +119,8 @@ namespace PierBuilder
                             result.Row(m,branch,usable,segment,side,line[segment],line[segment+1],
                                 (line[segment+1]+other[segment+1]-line[segment]-other[segment])*.5f,cell,decks,taken);
                         }
+                if(cell>0&&rings[i]!=null)
+                    for(int edge=0;edge<rings[i].Count;edge++)result.Edge(m,branch,usable,edge,rings[i],cell,decks,taken);
                 result.Choose(branch,usable,result.all.GetRange(start,result.all.Count-start));
             }
             return result;
@@ -134,13 +144,97 @@ namespace PierBuilder
             var span=to-from;float length=span.magnitude;
             // A corner can turn a short inner edge inside out.
             if(length<cell-.001f||Vector2.Dot(span,axis)<=0)return;
-            var u=span/length;float interval=Interval(branch);
-            var outward=side==MoorSide.Left?new Vector2(-u.y,u.x):new Vector2(u.y,-u.x);
+            var u=span/length;
+            Fill(m,branch,usable,segment,side,0,from,u,side==MoorSide.Left?new Vector2(-u.y,u.x):new Vector2(u.y,-u.x),0,length,cell,decks,taken);
+        }
+        // One edge of a contour. What other decks and passages leave of it gets a grid of its own,
+        // so a neighbour at one end does not cost the other end its places.
+        void Edge(Marina m,Branch branch,List<int> usable,int edge,List<Vector2> ring,float cell,List<List<Vector2>> decks,List<Taken> taken){
+            var from=ring[edge];var span=ring[(edge+1)%ring.Count]-from;float length=span.magnitude;
+            if(length<cell-.001f)return;
+            var u=span/length;var outward=new Vector2(u.y,-u.x);
+            float away=float.MaxValue;
+            foreach(int t in usable){Measure(branch,branch.types[t].model,out _,out float deep);away=Math.Min(away,deep);}
+            var shut=new List<Vector2>();
+            foreach(var deck in decks)Shade(deck,from,u,outward,Touching,away+2*Fender,Fender,length,shut);
+            if(m.zones!=null)foreach(var zone in m.zones)Shade(zone,from,u,outward,Fender+Touching,away+Fender,0,length,shut);
+            shut.Sort((a,b)=>a.x.CompareTo(b.x));
+            float at=0;int number=0;
+            foreach(var s in shut){
+                if(s.x>at)number=Fill(m,branch,usable,edge,0,number,from,u,outward,at,Math.Min(s.x,length),cell,decks,taken);
+                at=Math.Max(at,s.y);
+            }
+            Fill(m,branch,usable,edge,0,number,from,u,outward,at,length,cell,decks,taken);
+        }
+        // Less than this is contact, not water taken away.
+        const float Touching=.02f;
+        // Parts of the edge in front of which the area comes between two distances from it, widened by the margin.
+        static void Shade(List<Vector2> area,Vector2 from,Vector2 u,Vector2 outward,float near,float far,float margin,float length,List<Vector2> shut){
+            if(area==null||area.Count<3)return;
+            int n=area.Count;var p=new List<Vector2>(n);var cuts=new List<float>{-margin,length+margin};
+            bool reaches=false;
+            foreach(var q in area){var local=new Vector2(Vector2.Dot(q-from,u),Vector2.Dot(q-from,outward));p.Add(local);reaches|=local.y>near;}
+            if(!reaches)return;
+            // Between two neighbouring cuts the area looks the same all the way, so the middle speaks for the whole.
+            for(int i=0;i<n;i++){
+                Vector2 a=p[i],b=p[(i+1)%n];cuts.Add(a.x);
+                foreach(float level in new[]{near,far})if(a.y>level!=b.y>level)cuts.Add(a.x+(b.x-a.x)*((level-a.y)/(b.y-a.y)));
+            }
+            cuts.Sort();
+            var heights=new List<float>();
+            for(int i=0;i+1<cuts.Count;i++){
+                float lo=Math.Max(cuts[i],-margin),hi=Math.Min(cuts[i+1],length+margin),x=(lo+hi)*.5f;
+                if(hi-lo<1e-4f)continue;
+                heights.Clear();
+                for(int k=0;k<n;k++){Vector2 a=p[k],b=p[(k+1)%n];if(a.x>x!=b.x>x)heights.Add(a.y+(b.y-a.y)*((x-a.x)/(b.x-a.x)));}
+                heights.Sort();
+                for(int k=0;k+1<heights.Count;k+=2)if(heights[k]<far&&heights[k+1]>near){shut.Add(new Vector2(lo-margin,hi+margin));break;}
+            }
+        }
+        // The same ring whichever corner it starts at and whichever way it is walked: against the clock from
+        // the leftmost corner, and without points that stand in the middle of a straight edge.
+        static List<Vector2> Ring(List<Vector2> points){
+            var p=new List<Vector2>();
+            foreach(var q in points){
+                if(!Finite(q.x)||!Finite(q.y))return null;
+                if(p.Count==0||(p[p.Count-1]-q).sqrMagnitude>1e-6f)p.Add(q);
+            }
+            while(p.Count>1&&(p[0]-p[p.Count-1]).sqrMagnitude<=1e-6f)p.RemoveAt(p.Count-1);
+            int n=p.Count,first=0;double area=0;
+            if(n<3)return null;
+            for(int i=0;i<n;i++){
+                Vector2 a=p[i]-p[0],b=p[(i+1)%n]-p[0];area+=(double)a.x*b.y-(double)a.y*b.x;
+                if(p[i].x<p[first].x||p[i].x==p[first].x&&p[i].y<p[first].y)first=i;
+            }
+            if(Math.Abs(area)<.02)return null;
+            int step=area>0?1:n-1;
+            var ring=new List<Vector2>{p[first]};var passed=new List<Vector2>();
+            for(int i=1;i<n;i++){
+                var q=p[(first+i*step)%n];var next=p[(first+(i+1)*step)%n];
+                passed.Add(q);
+                Vector2 a=ring[ring.Count-1],way=next-a;float length=way.magnitude;
+                // All the points left out so far have to lie on the new edge, or a slow curve would come out straight.
+                bool straight=length>.001f;
+                foreach(var o in passed){
+                    if(!straight)break;
+                    var d=o-a;float along=Vector2.Dot(d,way)/length;
+                    straight=along>=0&&along<=length&&Math.Abs(d.x*way.y-d.y*way.x)/length<.01f;
+                }
+                if(!straight){ring.Add(q);passed.Clear();}
+            }
+            return ring.Count<3?null:ring;
+        }
+        // A row between two marks on an edge, in the middle of them. Returns the number for the next place.
+        int Fill(Marina m,Branch branch,List<int> usable,int segment,MoorSide side,int number,Vector2 from,Vector2 u,Vector2 outward,
+            float start,float end,float cell,List<List<Vector2>> decks,List<Taken> taken){
+            float length=end-start,interval=Interval(branch);
+            if(length<cell-.001f)return number;
             int count=(int)Math.Floor((length+interval)/(cell+interval)+1e-4f);
-            float first=(length-count*cell-(count-1)*interval)*.5f+cell*.5f;
-            for(int k=0;k<count;k++){
-                var berth=new Berth{branch=branch.id,key=branch.id+"/"+segment+(side==MoorSide.Left?"/L/":"/R/")+k,segment=segment,side=side,index=k,
-                    edge=from+u*(first+k*(cell+interval)),outward=outward};
+            float first=start+(length-count*cell-(count-1)*interval)*.5f+cell*.5f;
+            for(int i=0;i<count;i++){
+                int k=number+i;
+                var berth=new Berth{branch=branch.id,key=branch.id+"/"+segment+(side==MoorSide.Left?"/L/":side==MoorSide.Right?"/R/":"/E/")+k,segment=segment,side=side,index=k,
+                    edge=from+u*(first+i*(cell+interval)),outward=outward};
                 float across=0,away=0;
                 foreach(int t in usable){
                     var model=branch.types[t].model;
@@ -158,6 +252,7 @@ namespace PierBuilder
                 // Room for any type that fits, so neither the choice nor the filling moves the neighbours.
                 taken.Add(new Taken{branch=branch.id,hull=Box(berth,across,away,0)});
             }
+            return number+count;
         }
         static void Measure(Branch m,BoatModel model,out float across,out float away){
             across=m.alongside?model.Length:model.Width;away=m.alongside?model.Width:model.Length;

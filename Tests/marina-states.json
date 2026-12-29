@@ -17,6 +17,7 @@
     "on": true,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 100,
     "sizes": [
@@ -72,6 +73,86 @@
       }
     ]
   },
+  "contour": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "around": true,
+    "interval": 3,
+    "fill": 75,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "medium",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "large",
+        "count": 1,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:PropBoat01",
+        "name": "PropBoat01",
+        "icon": "",
+        "size": "large",
+        "state": "ready",
+        "length": 26.15,
+        "width": 7.44,
+        "draft": 2.63,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "ready",
+        "length": 7,
+        "width": 2.5,
+        "draft": 0.8,
+        "picked": true
+      },
+      {
+        "key": "StaticObjectPrefab:Sailboat_LowTri",
+        "name": "Sailboat_LowTri",
+        "icon": "",
+        "size": "medium",
+        "state": "ready",
+        "length": 11,
+        "width": 3.4,
+        "draft": 1.8,
+        "picked": true
+      }
+    ],
+    "places": 18,
+    "capacity": 13,
+    "filled": 10,
+    "visible": 10,
+    "blocked": [
+      {
+        "id": "land",
+        "count": 5
+      }
+    ],
+    "notes": []
+  },
   "depth partly known": {
     "selected": "a",
     "side": "both",
@@ -85,6 +166,7 @@
     "on": true,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 75,
     "sizes": [
@@ -173,6 +255,7 @@
     "on": true,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 75,
     "sizes": [
@@ -257,6 +340,7 @@
     "on": true,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 75,
     "sizes": [
@@ -328,6 +412,7 @@
     "on": false,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 75,
     "sizes": [
@@ -407,6 +492,7 @@
     "on": true,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 40,
     "sizes": [
@@ -486,6 +572,7 @@
     "on": true,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 75,
     "sizes": [
@@ -565,6 +652,7 @@
     "on": true,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 100,
     "sizes": [
@@ -649,6 +737,7 @@
     "on": true,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 100,
     "sizes": [
@@ -728,6 +817,7 @@
     "on": true,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 75,
     "sizes": [
@@ -778,6 +868,7 @@
     "on": true,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 40,
     "sizes": [
@@ -857,6 +948,7 @@
     "on": true,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 75,
     "sizes": [
@@ -941,6 +1033,7 @@
     "on": true,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 75,
     "sizes": [
@@ -1003,6 +1096,7 @@
     "on": true,
     "alongside": true,
     "random": false,
+    "around": false,
     "interval": 1,
     "fill": 100,
     "sizes": [
@@ -1077,6 +1171,7 @@
     "on": true,
     "alongside": false,
     "random": true,
+    "around": false,
     "interval": 3,
     "fill": 75,
     "sizes": [
