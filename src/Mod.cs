@@ -48,6 +48,7 @@ namespace PierBuilder
             tool.KeepExits();
             tool.RefreshRailColors();
             tool.RestoreParks();
+            tool.ConnectParks();
             tool.PickFromDefaultTool();
             var k=Keyboard.current;
             if(k!=null && k.ctrlKey.isPressed && k.altKey.isPressed && k.pKey.wasPressedThisFrame) tool.Toggle();

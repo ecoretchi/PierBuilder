@@ -788,7 +788,7 @@ function Panel(){
      div("pb-meter",...["deckCost","railCost","furnitureCost"].map((k,i)=>h("div",{key:k,style:{width:100*(t[k]||0)/t.price+"%",backgroundColor:["#ffc748","#60bde7","#8cdcab"][i]}}))),
      detail("Настил и опоры",money(t.deckCost)),t.railCost>0&&detail("Перила",money(t.railCost)),t.furnitureCost>0&&detail("Мебель",money(t.furnitureCost))),
    div("pb-bottom",div("pb-total",edit?"Доплата  "+total:total,text("+"+money(monthly)+"/мес.","#92e7bf")),
-     s.park&&t.warning?div("pb-note pb-warning",t.warning):(!s.park||t.unlimited||t.price)?div("pb-note",!s.park?"Без парка строительство бесплатно.":t.unlimited?"Неограниченный бюджет.":"Вход соединяется с тропинкой."):null,
+     s.park&&t.warning?div("pb-note pb-warning",t.warning):(!s.park||t.unlimited||t.price)?div("pb-note",!s.park?"Без парка строительство бесплатно.":t.unlimited?"Неограниченный бюджет.":"Тропинку можно подвести позже."):null,
      div("pb-build",btn(edit?"Отмена":"Назад","back",false,"back"),btn(edit?"Применить":"Построить","finish",true,"check"))));
  const snapItems=snaps.filter(([k])=>!edit||k!=="magnet").map(([key,name])=>h("button",{
    key,title:name,onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint(""),className:"pb5-button"+(t[key]?" pb5-active":""),onClick:()=>send(key)},icon(key,19)));

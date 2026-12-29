@@ -45,7 +45,7 @@ namespace PierBuilder
             plan.Ensure();
             var heights=terrain.GetHeightData(true);
             var old=editing==null?Entity.Null:GateOf(editing.Id);
-            bool kept=false;
+            bool kept=false,onPath=false;
             bool any=false;
             foreach(var part in plan.parts){
             part.style.Ensure(part.points.Count);
@@ -57,20 +57,63 @@ namespace PierBuilder
                 var start=ring[gate.edge];
                 var edge=ring[(gate.edge+1)%ring.Count]-start;
                 var entrance=start+edge.normalized*part.style.Center(edge.magnitude,gate.t);
-                var target=new float3(entrance.x,plan.height,entrance.y);
+                var target=new float3(entrance.x,plan.Level(part),entrance.y);
                 Transform spot;
+                bool linked=false;
                 if(!kept&&old!=Entity.Null&&EntityManager.HasComponent<Transform>(old)&&math.distance(EntityManager.GetComponentData<Transform>(old).m_Position,target)<12f){
                     spot=EntityManager.GetComponentData<Transform>(old);kept=true;location=spot;
-                }else if(!site.Frontage(target,out spot)){
-                    return "Нет тропинки в 12 м от входа";
-                }else if(!kept){location=spot;kept=true;}
+                    linked=EntityManager.HasComponent<Game.Buildings.Building>(old)&&EntityManager.GetComponentData<Game.Buildings.Building>(old).m_RoadEdge!=Entity.Null;
+                    onPath=linked;
+                }else if(site.Frontage(target,out spot)){
+                    linked=true;
+                    if(!onPath){location=spot;kept=true;onPath=true;}
+                }else{
+                    spot=new Transform{m_Position=target,m_Rotation=quaternion.identity};
+                    if(!kept){location=spot;kept=true;}
+                }
+                if(!linked)continue;
                 spot.m_Position.y=TerrainUtils.SampleHeight(ref heights,spot.m_Position);
-                if(math.abs(spot.m_Position.y-plan.height)>2)return "Перепад высоты у входа больше 2 м";
+                if(math.abs(spot.m_Position.y-plan.Level(part))>2)return "Перепад высоты у входа больше 2 м";
             }
             }
             if(!any||!kept)return "Укажите вход на краю пирса";
-            location.m_Position.y=TerrainUtils.SampleHeight(ref heights,location.m_Position);
+            if(onPath)location.m_Position.y=TerrainUtils.SampleHeight(ref heights,location.m_Position);
             return null;
+        }
+        float nextConnect;
+        internal void ConnectParks(){
+            if(store==null||UnityEngine.Time.unscaledTime<nextConnect)return;
+            nextConnect=UnityEngine.Time.unscaledTime+1f;
+            foreach(var item in store.Items){
+                if(item.Style==null||!item.Style.park||item.Plan==null)continue;
+                var gate=GateOf(item.Id);
+                if(gate==Entity.Null||!EntityManager.HasComponent<Game.Buildings.Building>(gate))continue;
+                if(EntityManager.GetComponentData<Game.Buildings.Building>(gate).m_RoadEdge!=Entity.Null)continue;
+                if(!PathSpot(item.Plan,out var spot,out float level))continue;
+                var heights=terrain.GetHeightData(true);
+                spot.m_Position.y=TerrainUtils.SampleHeight(ref heights,spot.m_Position);
+                if(math.abs(spot.m_Position.y-level)>2)continue;
+                EntityManager.SetComponentData(gate,spot);
+                if(!EntityManager.HasComponent<Updated>(gate))EntityManager.AddComponent<Updated>(gate);
+            }
+        }
+        bool PathSpot(Plan plan,out Transform location,out float level){
+            location=default;level=plan.height;
+            plan.Ensure();
+            foreach(var part in plan.parts){
+                part.style.Ensure(part.points.Count);
+                if(!part.style.openEntry)continue;
+                level=plan.Level(part);
+                var ring=part.style.Border(part.points);
+                foreach(var gate in part.style.entries){
+                    if(gate.edge<0||gate.edge>=ring.Count)continue;
+                    var start=ring[gate.edge];
+                    var edge=ring[(gate.edge+1)%ring.Count]-start;
+                    var entrance=start+edge.normalized*part.style.Center(edge.magnitude,gate.t);
+                    if(site.Frontage(new float3(entrance.x,level,entrance.y),out location))return true;
+                }
+            }
+            return false;
         }
         float nextGateCheck;
         string warning;
