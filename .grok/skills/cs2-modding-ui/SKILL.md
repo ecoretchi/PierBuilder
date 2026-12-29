@@ -33,6 +33,7 @@ It is optional; everything here works without it.
 - A `GetterValueBinding` added with `AddBinding` keeps its first value until you call its `Update()`: add it with `AddUpdateBinding`, and call `base.OnUpdate()` in any `UISystemBase.OnUpdate` override. [symbol: Game.UI.UISystemBase]
 - Every UI mod's images share the one `coui://ui-mods/` host, so another mod's image at the same path can show in place of yours: give image files names unique to the mod. [symbol: Colossal.UI.DefaultResourceHandler] [symbol: Game.Modding.ModManager]
 - A literal `font-size` ignores the player's text-scale setting: use the game's `--fontSize*` tokens, or `calc(<n>rem * var(--fontScale))`. [symbol: none]
+- Cohtml drops `display:grid` and `grid-template-*`. `Logs/UI.log` writes `Unable to parse declaration: display - grid`. A browser preview still lays the grid out, so the live panel can look right while the game stacks the cells in one column. Lay columns out with flex and a fixed cell width, and keep `display:grid` out of the mod stylesheet.
 
 ## Building and iterating
 
@@ -41,4 +42,4 @@ Creating the UI project and hooking its build into the mod's `dotnet build` is `
 
 ## This repo
 
-PierBuilder ships `UI/PierBuilder.mjs`, `UI/PierBuilderKnotGrain.mjs` and `UI/PierBuilder.css` directly. The official webpack build that writes into the Mods folder is not this project's install. Copy those files only after Cities2 exits. The live panel check is `tools/panel-live.html`.
+PierBuilder ships `UI/PierBuilder.mjs`, `UI/PierBuilderKnotGrain.mjs` and `UI/PierBuilder.css` directly. The official webpack build that writes into the Mods folder is not this project's install. Copy those files only after Cities2 exits. The live panel check is `tools/panel-live.html`. The game UI drops `display:grid`, so panel columns use flex.

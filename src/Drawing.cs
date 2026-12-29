@@ -206,13 +206,18 @@ namespace PierBuilder
                 q=SnapContour(Match(ray.GetPoint(t).xz()));
             }
             if(pathAxis.Count>0)segment=(q-pathAxis[pathAxis.Count-1]).magnitude;
+            if(pathAxis.Count>=2&&segment<.3f){
+                q=pathAxis[pathAxis.Count-1];
+                segment=0;closing=true;
+            }
             top=new Vector3(q.x,draft.height,q.y);
             var data=terrain.GetHeightData(true);
             foot=new Vector3(q.x,TerrainUtils.SampleHeight(ref data,new float3(q.x,draft.height,q.y)),q.y);
             shown=true;
             if(mouse.leftButton.wasPressedThisFrame){
+                if(closing){Finish();return;}
                 if(pathAxis.Count>=PointLimit){Status="Максимум "+PointLimit+" точек";return;}
-                if(pathAxis.Count>0&&segment<.3f){Status="Слишком близко к последней точке";return;}
+                if(pathAxis.Count>0&&segment<.3f){Status=pathAxis.Count<2?"Для дорожки нужны две точки":"Слишком близко к последней точке";return;}
                 if(pathAxis.Count==0&&shapes.Count==0)liftBase=draft.height-liftCm*.01f;
                 if(pathAxis.Count==0)BeginNextContour();
                 pathAxis.Add(q);last=null;dirty=true;Status="";

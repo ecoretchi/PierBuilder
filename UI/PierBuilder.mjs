@@ -53,6 +53,55 @@ const woodKnot=(u,v,knots,knotSize)=>{
  }
  return best*best;
 };
+const crcTable=(()=>{const table=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;table[n]=c;}return table;})();
+const crc32=(bytes,start,end)=>{let c=0xffffffff;for(let i=start;i<end;i++)c=crcTable[(c^bytes[i])&255]^(c>>>8);return (c^0xffffffff)>>>0;};
+const b64=bytes=>{
+ const chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+ let out="";
+ for(let i=0;i<bytes.length;i+=3){
+  const a=bytes[i],b=i+1<bytes.length?bytes[i+1]:0,c=i+2<bytes.length?bytes[i+2]:0,n=(a<<16)|(b<<8)|c;
+  out+=chars[(n>>18)&63]+chars[(n>>12)&63]+(i+1<bytes.length?chars[(n>>6)&63]:"=")+(i+2<bytes.length?chars[n&63]:"=");
+ }
+ return out;
+};
+const pngChunk=(type,data)=>{
+ const chunk=new Uint8Array(12+data.length);
+ chunk[0]=data.length>>>24;chunk[1]=data.length>>>16&255;chunk[2]=data.length>>>8&255;chunk[3]=data.length&255;
+ for(let i=0;i<4;i++)chunk[4+i]=type.charCodeAt(i);
+ chunk.set(data,8);
+ const crc=crc32(chunk,4,8+data.length);
+ chunk[8+data.length]=crc>>>24;chunk[9+data.length]=crc>>>16&255;chunk[10+data.length]=crc>>>8&255;chunk[11+data.length]=crc&255;
+ return chunk;
+};
+const pngUrl=(width,height,rgba)=>{
+ const raw=new Uint8Array((width*4+1)*height);
+ for(let y=0;y<height;y++){raw[y*(width*4+1)]=0;raw.set(rgba.subarray(y*width*4,(y+1)*width*4),y*(width*4+1)+1);}
+ const blocks=[];
+ for(let offset=0;offset<raw.length;){
+  const len=Math.min(65535,raw.length-offset),block=new Uint8Array(5+len);
+  block[0]=offset+len>=raw.length?1:0;block[1]=len&255;block[2]=len>>8;block[3]=~len&255;block[4]=(~len>>8)&255;
+  block.set(raw.subarray(offset,offset+len),5);blocks.push(block);offset+=len;
+ }
+ let zlen=6;for(const block of blocks)zlen+=block.length;
+ const z=new Uint8Array(zlen);z[0]=0x78;z[1]=0x01;let p=2;
+ for(const block of blocks){z.set(block,p);p+=block.length;}
+ let a=1,b=0;for(let i=0;i<raw.length;i++){a=(a+raw[i])%65521;b=(b+a)%65521;}
+ z[p++]=b>>8;z[p++]=b&255;z[p++]=a>>8;z[p]=a&255;
+ const ihdr=new Uint8Array(13);
+ ihdr[0]=width>>>24;ihdr[1]=width>>>16&255;ihdr[2]=width>>>8&255;ihdr[3]=width&255;
+ ihdr[4]=height>>>24;ihdr[5]=height>>>16&255;ihdr[6]=height>>>8&255;ihdr[7]=height&255;
+ ihdr[8]=8;ihdr[9]=6;
+ const parts=[new Uint8Array([137,80,78,71,13,10,26,10]),pngChunk("IHDR",ihdr),pngChunk("IDAT",z),pngChunk("IEND",new Uint8Array())];
+ let size=0;for(const part of parts)size+=part.length;
+ const png=new Uint8Array(size);let at=0;for(const part of parts){png.set(part,at);at+=part.length;}
+ return "data:image/png;base64,"+b64(png);
+};
+const canvasUrl=(canvas,rgba,width,height)=>{
+ if(typeof canvas.toDataURL==="function"){
+  try{const url=canvas.toDataURL("image/png");if(url)return url;}catch{}
+ }
+ return rgba?pngUrl(width,height,rgba):"";
+};
 const woodMap=(card,tint)=>{
  if(!card||typeof document==="undefined"||!document.createElement)return "";
  const grainStep=Math.max(1,Math.min(4,card.grain||4)),knots=Math.max(0,Math.min(5,card.knots??5)),knotSize=Math.max(1,Math.min(6,card.knotSize||3));
@@ -61,34 +110,42 @@ const woodMap=(card,tint)=>{
  const key=[grainStep,knots,knotSize,noiseStep,waveStep,sharpStep,scale,tint?tint.map(v=>v.toFixed(3)).join(","):""].join(":");
  if(woodMaps.has(key))return woodMaps.get(key);
  const canvas=document.createElement("canvas");
- if(!canvas.getContext)return "";
+ if(!canvas.getContext){woodMaps.set(key,"");return "";}
  const size=160;canvas.width=canvas.height=size;
  const ctx=canvas.getContext("2d");
- if(!ctx)return "";
+ if(!ctx){woodMaps.set(key,"");return "";}
  const grainHz=[22,30,38,46][grainStep-1],fineHz=grainHz*(118/46),fiberHz=grainHz*(28/46);
  const chaos=[.2,.55,1,1.7,2.5,3.4,4.4,5.5,6.7,8][noiseStep-1],wave=[.018,.036,.055,.080,.110,.145][waveStep-1],sharp=[.55,.78,1,1.28,1.62,2.05][sharpStep-1];
- const image=ctx.createImageData(size,size);
- for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  const u=.5+(x/size-.5)*scale,v=.5+(y/size-.5)*scale;
-  const [wu,wv]=warpKnotGrain(u,v,knots,knotSize);
-  const bend=wave*Math.sin(wu*Math.PI*4);
-  const warp=(woodNoise(wu*3.1,wv*1.7)*.045+woodNoise(wu*9.4,wv*4.2)*.012)*chaos;
-  const sine=Math.sin((wv+bend+warp)*Math.PI*grainHz);
-  const grain=.5+.5*sine;
-  const fine=.5+.5*Math.sin((wv+bend+warp*1.8)*Math.PI*fineHz+woodNoise(wu*18,wv*18)*2.4*chaos);
-  const fiber=woodNoise(wu*2.2,wv*fiberHz);
-  const knot=woodKnot(u,v,knots,knotSize);
-  const tone=Math.max(0,Math.min(1,.5+((.78+.16*grain+.05*fine+.04*fiber-.38*knot)-.5)*sharp));
-  const i=(y*size+x)*4,gray=Math.round(tone*255);
-  image.data[i]=tint?Math.round(gray*tint[0]):gray;
-  image.data[i+1]=tint?Math.round(gray*tint[1]):gray;
-  image.data[i+2]=tint?Math.round(gray*tint[2]):gray;
-  image.data[i+3]=255;
+ const rgba=new Uint8ClampedArray(size*size*4);
+ try{
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+   const u=.5+(x/size-.5)*scale,v=.5+(y/size-.5)*scale;
+   const [wu,wv]=warpKnotGrain(u,v,knots,knotSize);
+   const bend=wave*Math.sin(wu*Math.PI*4);
+   const warp=(woodNoise(wu*3.1,wv*1.7)*.045+woodNoise(wu*9.4,wv*4.2)*.012)*chaos;
+   const sine=Math.sin((wv+bend+warp)*Math.PI*grainHz);
+   const grain=.5+.5*sine;
+   const fine=.5+.5*Math.sin((wv+bend+warp*1.8)*Math.PI*fineHz+woodNoise(wu*18,wv*18)*2.4*chaos);
+   const fiber=woodNoise(wu*2.2,wv*fiberHz);
+   const knot=woodKnot(u,v,knots,knotSize);
+   const tone=Math.max(0,Math.min(1,.5+((.78+.16*grain+.05*fine+.04*fiber-.38*knot)-.5)*sharp));
+   const gray=Math.round(tone*255),i=(y*size+x)*4;
+   rgba[i]=tint?Math.round(gray*tint[0]):gray;
+   rgba[i+1]=tint?Math.round(gray*tint[1]):gray;
+   rgba[i+2]=tint?Math.round(gray*tint[2]):gray;
+   rgba[i+3]=255;
+  }
+  if(typeof ctx.createImageData==="function"&&typeof ctx.putImageData==="function"&&typeof canvas.toDataURL==="function"){
+   const image=ctx.createImageData(size,size);image.data.set(rgba);ctx.putImageData(image,0,0);
+  }
+  const url=canvasUrl(canvas,rgba,size,size);
+  woodMaps.set(key,url);
+  return url;
+ }catch(error){
+  console.error("[PierBuilder] wood map",error);
+  woodMaps.set(key,"");
+  return "";
  }
- ctx.putImageData(image,0,0);
- const url=canvas.toDataURL("image/png");
- woodMaps.set(key,url);
- return url;
 };
 const toneValue=shade=>{
   shade=shade??-20;
@@ -122,6 +179,65 @@ const railLook=style=>{
  if(style.railFence==="custom")return {bar:true,baluster:false,vee:false,cross:false};
  return {bar:false,baluster:false,vee:false,cross:false};
 };
+const railInkRgb=color=>{
+ const hex=String(color||"#4e5d68").replace("#","");
+ const n=parseInt(hex.length===3?hex.split("").map(c=>c+c).join(""):hex,16);
+ return Number.isFinite(n)?[n>>16&255,n>>8&255,n&255]:[78,93,104];
+};
+const paintRail=(look,color,height,step,postStep,midH,w,h)=>{
+ const rgba=new Uint8ClampedArray(w*h*4),ink=railInkRgb(color);
+ const put=(x,y,r,g,b,a)=>{
+  x=Math.round(x);y=Math.round(y);
+  if(x<0||y<0||x>=w||y>=h)return;
+  const i=(y*w+x)*4,src=a/255,dst=rgba[i+3]/255,out=src+dst*(1-src);
+  if(out<=0)return;
+  rgba[i]=Math.round((r*src+rgba[i]*dst*(1-src))/out);
+  rgba[i+1]=Math.round((g*src+rgba[i+1]*dst*(1-src))/out);
+  rgba[i+2]=Math.round((b*src+rgba[i+2]*dst*(1-src))/out);
+  rgba[i+3]=Math.round(out*255);
+ };
+ const fill=(x,y,fw,fh,r,g,b,a=255,clipRight=w)=>{
+  const x0=Math.max(0,Math.floor(x)),y0=Math.max(0,Math.floor(y)),x1=Math.min(clipRight,Math.ceil(x+fw)),y1=Math.min(h,Math.ceil(y+fh));
+  for(let py=y0;py<y1;py++)for(let px=x0;px<x1;px++)put(px,py,r,g,b,a);
+ };
+ for(let y=0;y<h;y++){
+  const t=h<=1?0:y/(h-1);
+  const r=Math.round(0x9a+(0x6a-0x9a)*t),g=Math.round(0xaf+(0x82-0xaf)*t),b=Math.round(0xc0+(0x96-0xc0)*t);
+  for(let x=0;x<w;x++){const i=(y*w+x)*4;rgba[i]=r;rgba[i+1]=g;rgba[i+2]=b;rgba[i+3]=255;}
+ }
+ const ground=h-18,railH=Math.round(52+height*42),top=ground-railH,left=16,right=w-16,span=right-left;
+ fill(0,ground,w,h-ground,46,64,78,Math.round(.35*255));
+ const postW=8,meters=6.6,px=span/meters,posts=[];
+ for(let x=0;left+x*px-postW/2<right;x+=postStep)posts.push(left+x*px);
+ fill(left,top,span,7,ink[0],ink[1],ink[2],255,right);
+ const midY=ground-railH*(midH/height);
+ if(look.bar)fill(left,midY,span,6,ink[0],ink[1],ink[2],255,right);
+ const line=(x0,y0,x1,y1)=>{
+  const steps=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)));
+  for(let i=0;i<=steps;i++){
+   const x=x0+(x1-x0)*i/steps,y=y0+(y1-y0)*i/steps;
+   fill(x-1.5,y-1.5,3,3,ink[0],ink[1],ink[2],255,right);
+  }
+ };
+ if(look.vee||look.cross){
+  const mid=midY,high=top+7;
+  for(let i=0;i<posts.length-1;i++){
+   const a=posts[i],b=posts[i+1];
+   if(Math.abs(b-a)<2)continue;
+   if(look.cross){line(a,mid,b,high);line(a,high,b,mid);}
+   if(look.vee){const c=(a+b)*.5;line(a,high,c,mid);line(c,mid,b,high);}
+  }
+ }
+ if(look.baluster){
+  for(let x=step;left+x*px-1.6<right;x+=step){
+   const pxAt=left+x*px;
+   if(posts.some(p=>Math.abs(p-pxAt)<postW))continue;
+   fill(pxAt-1.6,top+7,3.2,ground-top-11,ink[0],ink[1],ink[2],255,right);
+  }
+ }
+ for(const x of posts)fill(x-postW/2,top-5,postW,ground-(top-5),ink[0],ink[1],ink[2],255,right);
+ return rgba;
+};
 const railMap=(style,color)=>{
  if(!style||typeof document==="undefined"||!document.createElement)return "";
  const look=railLook(style);
@@ -132,55 +248,71 @@ const railMap=(style,color)=>{
  const midH=Math.max(.18,Math.min(height-.18,Number(style.railMid)||height*.48));
  const key=[color,look.bar?"m":"",baluster?"b":"",look.vee?"v":"",look.cross?"x":"",height.toFixed(2),midH.toFixed(2),step.toFixed(2),postStep.toFixed(2)].join("|");
  if(railMaps.has(key))return railMaps.get(key);
- const canvas=document.createElement("canvas");
- if(!canvas.getContext)return "";
- const w=240,h=150;canvas.width=w;canvas.height=h;
- const ctx=canvas.getContext("2d");
- if(!ctx)return "";
- const wash=ctx.createLinearGradient(0,0,0,h);
- wash.addColorStop(0,"#9aafc0");
- wash.addColorStop(1,"#6a8296");
- ctx.fillStyle=wash;ctx.fillRect(0,0,w,h);
- const ground=h-18,railH=Math.round(52+height*42),top=ground-railH,left=16,right=w-16,span=right-left;
- ctx.fillStyle="rgba(46,64,78,.35)";ctx.fillRect(0,ground,w,h-ground);
- ctx.fillStyle=color;
- const postW=8,meters=6.6,px=span/meters;
- const posts=[];
- for(let x=0;left+x*px-postW/2<right;x+=postStep)posts.push(left+x*px);
- ctx.save();
- ctx.beginPath();ctx.rect(0,0,right,h);ctx.clip();
- ctx.fillRect(left,top,span,7);
- const midY=ground-railH*(midH/height);
- if(look.bar)ctx.fillRect(left,midY,span,6);
- if(look.vee||look.cross){
-  const mid=midY, high=top+7;
-  ctx.strokeStyle=color;ctx.lineWidth=3;ctx.lineCap="round";
-  for(let i=0;i<posts.length-1;i++){
-   const a=posts[i],b=posts[i+1];
-   if(Math.abs(b-a)<2)continue;
-   if(look.cross){
-    ctx.beginPath();ctx.moveTo(a,mid);ctx.lineTo(b,high);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(a,high);ctx.lineTo(b,mid);ctx.stroke();
-   }
-   if(look.vee){
-    const c=(a+b)*.5;
-    ctx.beginPath();ctx.moveTo(a,high);ctx.lineTo(c,mid);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(c,mid);ctx.lineTo(b,high);ctx.stroke();
+ const w=240,h=150;
+ let canvas=null,ctx=null,rgba=null;
+ try{
+  if(typeof document!=="undefined"&&document.createElement){
+   canvas=document.createElement("canvas");
+   if(canvas&&canvas.getContext){
+    canvas.width=w;canvas.height=h;
+    ctx=canvas.getContext("2d");
    }
   }
- }
- if(baluster){
-  for(let x=step;left+x*px-1.6<right;x+=step){
-   const pxAt=left+x*px;
-   if(posts.some(p=>Math.abs(p-pxAt)<postW))continue;
-   ctx.fillRect(pxAt-1.6,top+7,3.2,ground-top-11);
+  if(ctx){
+   const wash=ctx.createLinearGradient(0,0,0,h);
+   wash.addColorStop(0,"#9aafc0");
+   wash.addColorStop(1,"#6a8296");
+   ctx.fillStyle=wash;ctx.fillRect(0,0,w,h);
+   const ground=h-18,railH=Math.round(52+height*42),top=ground-railH,left=16,right=w-16,span=right-left;
+   ctx.fillStyle="rgba(46,64,78,.35)";ctx.fillRect(0,ground,w,h-ground);
+   ctx.fillStyle=color;
+   const postW=8,meters=6.6,px=span/meters;
+   const posts=[];
+   for(let x=0;left+x*px-postW/2<right;x+=postStep)posts.push(left+x*px);
+   ctx.save();
+   ctx.beginPath();ctx.rect(0,0,right,h);ctx.clip();
+   ctx.fillRect(left,top,span,7);
+   const midY=ground-railH*(midH/height);
+   if(look.bar)ctx.fillRect(left,midY,span,6);
+   if(look.vee||look.cross){
+    const mid=midY, high=top+7;
+    ctx.strokeStyle=color;ctx.lineWidth=3;ctx.lineCap="round";
+    for(let i=0;i<posts.length-1;i++){
+     const a=posts[i],b=posts[i+1];
+     if(Math.abs(b-a)<2)continue;
+     if(look.cross){
+      ctx.beginPath();ctx.moveTo(a,mid);ctx.lineTo(b,high);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(a,high);ctx.lineTo(b,mid);ctx.stroke();
+     }
+     if(look.vee){
+      const c=(a+b)*.5;
+      ctx.beginPath();ctx.moveTo(a,high);ctx.lineTo(c,mid);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(c,mid);ctx.lineTo(b,high);ctx.stroke();
+     }
+    }
+   }
+   if(baluster){
+    for(let x=step;left+x*px-1.6<right;x+=step){
+     const pxAt=left+x*px;
+     if(posts.some(p=>Math.abs(p-pxAt)<postW))continue;
+     ctx.fillRect(pxAt-1.6,top+7,3.2,ground-top-11);
+    }
+   }
+   for(const x of posts)ctx.fillRect(x-postW/2,top-5,postW,ground-(top-5));
+   ctx.restore();
+   if(typeof ctx.getImageData==="function"){
+    try{rgba=ctx.getImageData(0,0,w,h).data;}catch{}
+   }
   }
+  if(!rgba)rgba=paintRail(look,color,height,step,postStep,midH,w,h);
+  const url=canvas?canvasUrl(canvas,rgba,w,h):pngUrl(w,h,rgba);
+  railMaps.set(key,url);
+  return url;
+ }catch(error){
+  console.error("[PierBuilder] rail map",error);
+  railMaps.set(key,"");
+  return "";
  }
- for(const x of posts)ctx.fillRect(x-postW/2,top-5,postW,ground-(top-5));
- ctx.restore();
- const url=canvas.toDataURL("image/png");
- railMaps.set(key,url);
- return url;
 };
 const fallbackRails=[
  {id:"custom",label:"Кастомные перила",icon:"rail"},
@@ -822,9 +954,10 @@ function Panel(){
  };
  const textureBlock=(side,slot,turn)=>{
    const apply=side==="post"?s.postTextureColor!==false:s.textureColor!==false;
+   const editing=compact&&t.textureEdit>=2&&(side==="post"?t.textureSide==="post":t.textureSide!=="post");
    return h("div",{className:"pb-textureblock"},textureRow(side,slot,turn,apply),
      textureTip&&textureTipSide===side&&h("div",{className:"pb-texturetip"+(textureTip.gen?" pb-texturetipgen":""),style:{left:(textureTip.left||0)+"rem"}},h("img",{src:textureTip.src,alt:"",className:textureTip.color?"pb-texturecolor":""})),
-     flag(side==="post"?"postTextureColor":"textureColor","Применить цвет"));
+     !editing&&flag(side==="post"?"postTextureColor":"textureColor","Применить цвет"));
  };
  const customRails=!!(s.rail&&customRail(s.railFence));
  const railInk=railPaint(s);
@@ -982,8 +1115,10 @@ function Panel(){
 }
 export const hasCSS=true;
 export default function register(registry){
- registry.append("GameTopLeft",protectedView(Launcher));
- registry.append("Game",protectedView(Panel));
+ try{
+  registry.append("GameTopLeft",protectedView(Launcher));
+  registry.append("Game",protectedView(Panel));
+ }catch(error){console.error("[PierBuilder] UI register",error);}
 }
 
 

@@ -11,7 +11,7 @@ namespace PierBuilder
             if(t==null||!t.Ready||!t.Active||t.Selected!=null||t.Hovered!=null||
                t.Placing||t.Editing||!t.shown||Controller.hover)return;
             height.value=LocalizedString.Value($"До грунта  {t.top.y-t.foot.y:F2} м");
-            length.value=LocalizedString.Value(t.closing?"ЛКМ — замкнуть пирс":$"{t.segment:F1} м  {t.SnapLabel}");
+            length.value=LocalizedString.Value(t.closing?(t.pathMode?"ЛКМ — завершить дорожку":"ЛКМ — замкнуть пирс"):$"{t.segment:F1} м  {t.SnapLabel}");
             AddMouseTooltip(height);AddMouseTooltip(length);
         }
     }
