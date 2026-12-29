@@ -88,6 +88,7 @@ namespace PierBuilder
             InitAreas();
             parks=World.GetOrCreateSystemManaged<ParkCatalog>();
             World.GetOrCreateSystemManaged<PierFenceCatalog>();
+            World.GetOrCreateSystemManaged<PierBoatCatalog>();
             citySystem=World.GetOrCreateSystemManaged<Game.Simulation.CitySystem>();
             InitRails();
             railChoices=null;

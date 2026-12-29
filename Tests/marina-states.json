@@ -1,0 +1,1146 @@
+{
+  "all gone": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      },
+      {
+        "id": "b",
+        "name": "2",
+        "on": false
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 100,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "medium",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "large",
+        "count": 0,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "missing",
+        "length": 7,
+        "width": 2.5,
+        "draft": 0.8,
+        "picked": true
+      },
+      {
+        "key": "StaticObjectPrefab:Sailboat_LowTri",
+        "name": "Sailboat_LowTri",
+        "icon": "",
+        "size": "medium",
+        "state": "missing",
+        "length": 11,
+        "width": 3.4,
+        "draft": 1.8,
+        "picked": true
+      }
+    ],
+    "places": 18,
+    "capacity": 18,
+    "filled": 18,
+    "visible": 0,
+    "blocked": [],
+    "notes": [
+      {
+        "id": "missing",
+        "count": 2
+      }
+    ]
+  },
+  "depth partly known": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 75,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "medium",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "large",
+        "count": 1,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:PropBoat01",
+        "name": "PropBoat01",
+        "icon": "",
+        "size": "large",
+        "state": "ready",
+        "length": 26.15,
+        "width": 7.44,
+        "draft": 2.63,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "ready",
+        "length": 7,
+        "width": 2.5,
+        "draft": 0.8,
+        "picked": true
+      },
+      {
+        "key": "StaticObjectPrefab:Sailboat_LowTri",
+        "name": "Sailboat_LowTri",
+        "icon": "",
+        "size": "medium",
+        "state": "ready",
+        "length": 11,
+        "width": 3.4,
+        "draft": 1.8,
+        "picked": true
+      }
+    ],
+    "places": 18,
+    "capacity": 8,
+    "filled": 6,
+    "visible": 6,
+    "blocked": [
+      {
+        "id": "shallow",
+        "count": 4
+      },
+      {
+        "id": "unknownDepth",
+        "count": 6
+      }
+    ],
+    "notes": [
+      {
+        "id": "unknownDepth",
+        "count": 1
+      }
+    ]
+  },
+  "depth unknown": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 75,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "medium",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "large",
+        "count": 1,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:PropBoat01",
+        "name": "PropBoat01",
+        "icon": "",
+        "size": "large",
+        "state": "ready",
+        "length": 26.15,
+        "width": 7.44,
+        "draft": 2.63,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "ready",
+        "length": 7,
+        "width": 2.5,
+        "draft": 0.8,
+        "picked": true
+      },
+      {
+        "key": "StaticObjectPrefab:Sailboat_LowTri",
+        "name": "Sailboat_LowTri",
+        "icon": "",
+        "size": "medium",
+        "state": "ready",
+        "length": 11,
+        "width": 3.4,
+        "draft": 1.8,
+        "picked": true
+      }
+    ],
+    "places": 18,
+    "capacity": 0,
+    "filled": 0,
+    "visible": 0,
+    "blocked": [
+      {
+        "id": "unknownDepth",
+        "count": 18
+      }
+    ],
+    "notes": [
+      {
+        "id": "unknownDepth",
+        "count": 1
+      }
+    ]
+  },
+  "draft unknown": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 75,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "medium",
+        "count": 0,
+        "picked": 0
+      },
+      {
+        "id": "large",
+        "count": 0,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "ready",
+        "length": 7,
+        "width": 2.5,
+        "draft": -1,
+        "picked": true
+      }
+    ],
+    "places": 22,
+    "capacity": 0,
+    "filled": 0,
+    "visible": 0,
+    "blocked": [
+      {
+        "id": "unknownDraft",
+        "count": 22
+      }
+    ],
+    "notes": [
+      {
+        "id": "unknownDraft",
+        "count": 1
+      },
+      {
+        "id": "allBlocked",
+        "count": 1
+      }
+    ]
+  },
+  "empty pontoon": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": false
+      },
+      {
+        "id": "b",
+        "name": "2",
+        "on": false
+      }
+    ],
+    "on": false,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 75,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 0
+      },
+      {
+        "id": "medium",
+        "count": 1,
+        "picked": 0
+      },
+      {
+        "id": "large",
+        "count": 1,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:PropBoat01",
+        "name": "PropBoat01",
+        "icon": "",
+        "size": "large",
+        "state": "ready",
+        "length": 26.15,
+        "width": 7.44,
+        "draft": 2.63,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "ready",
+        "length": 7,
+        "width": 2.5,
+        "draft": 0.8,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:Sailboat_LowTri",
+        "name": "Sailboat_LowTri",
+        "icon": "",
+        "size": "medium",
+        "state": "ready",
+        "length": 11,
+        "width": 3.4,
+        "draft": 1.8,
+        "picked": false
+      }
+    ],
+    "places": 0,
+    "capacity": 0,
+    "filled": 0,
+    "visible": 0,
+    "blocked": [],
+    "notes": []
+  },
+  "large boats": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      },
+      {
+        "id": "b",
+        "name": "2",
+        "on": false
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 40,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "medium",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "large",
+        "count": 1,
+        "picked": 1
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:PropBoat01",
+        "name": "PropBoat01",
+        "icon": "",
+        "size": "large",
+        "state": "ready",
+        "length": 26.15,
+        "width": 7.44,
+        "draft": 2.63,
+        "picked": true
+      },
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "ready",
+        "length": 7,
+        "width": 2.5,
+        "draft": 0.8,
+        "picked": true
+      },
+      {
+        "key": "StaticObjectPrefab:Sailboat_LowTri",
+        "name": "Sailboat_LowTri",
+        "icon": "",
+        "size": "medium",
+        "state": "ready",
+        "length": 11,
+        "width": 3.4,
+        "draft": 1.8,
+        "picked": true
+      }
+    ],
+    "places": 12,
+    "capacity": 12,
+    "filled": 5,
+    "visible": 5,
+    "blocked": [],
+    "notes": []
+  },
+  "marina": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      },
+      {
+        "id": "b",
+        "name": "2",
+        "on": false
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 75,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "medium",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "large",
+        "count": 1,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:PropBoat01",
+        "name": "PropBoat01",
+        "icon": "",
+        "size": "large",
+        "state": "ready",
+        "length": 26.15,
+        "width": 7.44,
+        "draft": 2.63,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "ready",
+        "length": 7,
+        "width": 2.5,
+        "draft": 0.8,
+        "picked": true
+      },
+      {
+        "key": "StaticObjectPrefab:Sailboat_LowTri",
+        "name": "Sailboat_LowTri",
+        "icon": "",
+        "size": "medium",
+        "state": "ready",
+        "length": 11,
+        "width": 3.4,
+        "draft": 1.8,
+        "picked": true
+      }
+    ],
+    "places": 18,
+    "capacity": 18,
+    "filled": 14,
+    "visible": 14,
+    "blocked": [],
+    "notes": []
+  },
+  "model changed": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      },
+      {
+        "id": "b",
+        "name": "2",
+        "on": false
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 100,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "medium",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "large",
+        "count": 1,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:PropBoat01",
+        "name": "PropBoat01",
+        "icon": "",
+        "size": "large",
+        "state": "ready",
+        "length": 26.15,
+        "width": 7.44,
+        "draft": 2.63,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "ready",
+        "length": 7,
+        "width": 2.5,
+        "draft": 0.8,
+        "picked": true
+      },
+      {
+        "key": "StaticObjectPrefab:Sailboat_LowTri",
+        "name": "Sailboat_LowTri",
+        "icon": "",
+        "size": "medium",
+        "state": "changed",
+        "length": 13,
+        "width": 3.4,
+        "draft": 1.8,
+        "picked": true
+      }
+    ],
+    "places": 18,
+    "capacity": 18,
+    "filled": 18,
+    "visible": 9,
+    "blocked": [],
+    "notes": [
+      {
+        "id": "changed",
+        "count": 1
+      }
+    ]
+  },
+  "model gone": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      },
+      {
+        "id": "b",
+        "name": "2",
+        "on": false
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 100,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "medium",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "large",
+        "count": 1,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:PropBoat01",
+        "name": "PropBoat01",
+        "icon": "",
+        "size": "large",
+        "state": "ready",
+        "length": 26.15,
+        "width": 7.44,
+        "draft": 2.63,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "ready",
+        "length": 7,
+        "width": 2.5,
+        "draft": 0.8,
+        "picked": true
+      },
+      {
+        "key": "StaticObjectPrefab:Sailboat_LowTri",
+        "name": "Sailboat_LowTri",
+        "icon": "",
+        "size": "medium",
+        "state": "missing",
+        "length": 11,
+        "width": 3.4,
+        "draft": 1.8,
+        "picked": true
+      }
+    ],
+    "places": 18,
+    "capacity": 18,
+    "filled": 18,
+    "visible": 9,
+    "blocked": [],
+    "notes": [
+      {
+        "id": "missing",
+        "count": 1
+      }
+    ]
+  },
+  "no models": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 75,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 0,
+        "picked": 0
+      },
+      {
+        "id": "medium",
+        "count": 0,
+        "picked": 0
+      },
+      {
+        "id": "large",
+        "count": 0,
+        "picked": 0
+      }
+    ],
+    "boats": [],
+    "places": 0,
+    "capacity": 0,
+    "filled": 0,
+    "visible": 0,
+    "blocked": [],
+    "notes": [
+      {
+        "id": "noModels",
+        "count": 1
+      }
+    ]
+  },
+  "no types": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      },
+      {
+        "id": "b",
+        "name": "2",
+        "on": false
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 40,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 0
+      },
+      {
+        "id": "medium",
+        "count": 1,
+        "picked": 0
+      },
+      {
+        "id": "large",
+        "count": 1,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:PropBoat01",
+        "name": "PropBoat01",
+        "icon": "",
+        "size": "large",
+        "state": "ready",
+        "length": 26.15,
+        "width": 7.44,
+        "draft": 2.63,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "ready",
+        "length": 7,
+        "width": 2.5,
+        "draft": 0.8,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:Sailboat_LowTri",
+        "name": "Sailboat_LowTri",
+        "icon": "",
+        "size": "medium",
+        "state": "ready",
+        "length": 11,
+        "width": 3.4,
+        "draft": 1.8,
+        "picked": false
+      }
+    ],
+    "places": 0,
+    "capacity": 0,
+    "filled": 0,
+    "visible": 0,
+    "blocked": [],
+    "notes": [
+      {
+        "id": "noTypes",
+        "count": 1
+      }
+    ]
+  },
+  "on land": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 75,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "medium",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "large",
+        "count": 1,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:PropBoat01",
+        "name": "PropBoat01",
+        "icon": "",
+        "size": "large",
+        "state": "ready",
+        "length": 26.15,
+        "width": 7.44,
+        "draft": 2.63,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "ready",
+        "length": 7,
+        "width": 2.5,
+        "draft": 0.8,
+        "picked": true
+      },
+      {
+        "key": "StaticObjectPrefab:Sailboat_LowTri",
+        "name": "Sailboat_LowTri",
+        "icon": "",
+        "size": "medium",
+        "state": "ready",
+        "length": 11,
+        "width": 3.4,
+        "draft": 1.8,
+        "picked": true
+      }
+    ],
+    "places": 18,
+    "capacity": 0,
+    "filled": 0,
+    "visible": 0,
+    "blocked": [
+      {
+        "id": "land",
+        "count": 18
+      }
+    ],
+    "notes": [
+      {
+        "id": "allBlocked",
+        "count": 1
+      }
+    ]
+  },
+  "only large": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 75,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 0,
+        "picked": 0
+      },
+      {
+        "id": "medium",
+        "count": 0,
+        "picked": 0
+      },
+      {
+        "id": "large",
+        "count": 1,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:PropBoat01",
+        "name": "PropBoat01",
+        "icon": "",
+        "size": "large",
+        "state": "ready",
+        "length": 26.15,
+        "width": 7.44,
+        "draft": 2.63,
+        "picked": false
+      }
+    ],
+    "places": 0,
+    "capacity": 0,
+    "filled": 0,
+    "visible": 0,
+    "blocked": [],
+    "notes": [
+      {
+        "id": "onlyLarge",
+        "count": 1
+      }
+    ]
+  },
+  "second marina": {
+    "selected": "b",
+    "side": "left",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      },
+      {
+        "id": "b",
+        "name": "2",
+        "on": true
+      }
+    ],
+    "on": true,
+    "alongside": true,
+    "random": false,
+    "interval": 1,
+    "fill": 100,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 0
+      },
+      {
+        "id": "medium",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "large",
+        "count": 1,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:PropBoat01",
+        "name": "PropBoat01",
+        "icon": "",
+        "size": "large",
+        "state": "ready",
+        "length": 26.15,
+        "width": 7.44,
+        "draft": 2.63,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "ready",
+        "length": 7,
+        "width": 2.5,
+        "draft": 0.8,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:Sailboat_LowTri",
+        "name": "Sailboat_LowTri",
+        "icon": "",
+        "size": "medium",
+        "state": "ready",
+        "length": 11,
+        "width": 3.4,
+        "draft": 1.8,
+        "picked": true
+      }
+    ],
+    "places": 5,
+    "capacity": 5,
+    "filled": 5,
+    "visible": 5,
+    "blocked": [],
+    "notes": []
+  },
+  "too short": {
+    "selected": "a",
+    "side": "both",
+    "sections": [
+      {
+        "id": "a",
+        "name": "1",
+        "on": true
+      }
+    ],
+    "on": true,
+    "alongside": false,
+    "random": true,
+    "interval": 3,
+    "fill": 75,
+    "sizes": [
+      {
+        "id": "small",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "medium",
+        "count": 1,
+        "picked": 1
+      },
+      {
+        "id": "large",
+        "count": 1,
+        "picked": 0
+      }
+    ],
+    "boats": [
+      {
+        "key": "StaticObjectPrefab:PropBoat01",
+        "name": "PropBoat01",
+        "icon": "",
+        "size": "large",
+        "state": "ready",
+        "length": 26.15,
+        "width": 7.44,
+        "draft": 2.63,
+        "picked": false
+      },
+      {
+        "key": "StaticObjectPrefab:MotorBoat_LowTri",
+        "name": "MotorBoat_LowTri",
+        "icon": "",
+        "size": "small",
+        "state": "ready",
+        "length": 7,
+        "width": 2.5,
+        "draft": 0.8,
+        "picked": true
+      },
+      {
+        "key": "StaticObjectPrefab:Sailboat_LowTri",
+        "name": "Sailboat_LowTri",
+        "icon": "",
+        "size": "medium",
+        "state": "ready",
+        "length": 11,
+        "width": 3.4,
+        "draft": 1.8,
+        "picked": true
+      }
+    ],
+    "places": 0,
+    "capacity": 0,
+    "filled": 0,
+    "visible": 0,
+    "blocked": [],
+    "notes": [
+      {
+        "id": "noRoom",
+        "count": 1
+      }
+    ]
+  }
+}

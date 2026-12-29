@@ -57,7 +57,11 @@ namespace PierBuilder
             public TextureCard[] textures;
             public int textureEdit=-1;
             public string textureSide;
+            // Left out for every pier without a pontoon.
+            [Newtonsoft.Json.JsonProperty(NullValueHandling=Newtonsoft.Json.NullValueHandling.Ignore)] public MarinaState marina;
         }
+        // Set by the editor of pontoons. Until there is one, no pier has marina settings.
+        internal MarinaPanel marina=null;
         List<WoodPair> woodStyles;
         string[] woodNames;
         Style[] woodTemplates;
@@ -224,7 +228,8 @@ namespace PierBuilder
                 area=selected?.Area??quote.area,height=selected?.Plan.height??draft.height,
                 status=Status,surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
                 deleteContour=removingContour+1,contours=marks,pathMode=pathMode,pathWidth=pathWidth,
-                textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide
+                textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide,
+                marina=selected==null?marina?.State():null
             });
         }
         internal void Command(string command){
@@ -248,6 +253,7 @@ namespace PierBuilder
                 }
                 return;
             }
+            if(command.StartsWith("marina:")){if(marina!=null&&marina.Command(command.Substring(7)))dirty=true;return;}
             if(command=="zonePreview"){PreviewZones();return;}
             var parts=command.Split(':');
             if(command=="newStyle"){

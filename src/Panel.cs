@@ -89,6 +89,24 @@ namespace PierBuilder
             var ext=delta.normalized*w*25;
             buffer.DrawDashedLine(White,new Line3.Segment(p-ext,tip+ext),w*.55f,3*w,3*w);
         }
+        static readonly Color Amber=new Color(1,.74f,.25f,.95f);
+        // The pontoon being set is bright, the others are dimmed. Boats lie on the water, the direction on the deck.
+        void Marina(MarinaPanel panel){
+            var chosen=panel.Chosen;
+            foreach(var mark in panel.Marks){
+                bool axis=mark.kind==MarkKind.Axis||mark.kind==MarkKind.Arrow;
+                float h=axis?mark.section.level:mark.section.water??mark.section.level;
+                var color=axis?Blue:mark.kind==MarkKind.Boat?White:mark.kind==MarkKind.Missing?Amber:Green;
+                if(mark.section!=chosen)color.a*=.45f;
+                float width=Width(At(mark.points[0],h))*(mark.kind==MarkKind.Boat||mark.kind==MarkKind.Arrow?1.8f:1.2f);
+                int n=mark.points.Count;
+                for(int i=mark.closed?0:1;i<n;i++){
+                    var a=At(mark.points[(i+n-1)%n],h);var b=At(mark.points[i],h);
+                    if(mark.kind==MarkKind.Free||mark.kind==MarkKind.Missing)buffer.DrawDashedLine(color,new Line3.Segment(a,b),width,4*width,3*width);
+                    else Line(a,b,color,width);
+                }
+            }
+        }
         internal void Draw(PierTool t){
             var selected=t.Selected;var hovered=t.Hovered;
             if(selected!=null)foreach(var border in selected.Borders)Border(border,selected.Plan.height,t.Removing?Red:White,3);
@@ -98,6 +116,7 @@ namespace PierBuilder
             if(t.zonePreview!=null)
                 foreach(var ring in t.zonePreview.boundaries)
                     Border(ring,t.draftHeight+.05f,Green,1.4f);
+            if(t.marina!=null)Marina(t.marina);
             if(t.Placing){t.DrawEntrance(this);return;}
             int rings=t.ShapeCount+(t.Count>0?1:0);
             for(int ring=0;ring<rings;ring++){

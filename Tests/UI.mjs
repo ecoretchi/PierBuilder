@@ -867,3 +867,85 @@ console.log("PASS wood map draws without createImageData");
  delete globalThis.document;
 }
 console.log("PASS rail preview draws without createImageData");
+
+{
+ window.React.useState=panelState;window.React.useRef=value=>({current:value});
+ const samples=JSON.parse(readFileSync(new URL("./marina-states.json",import.meta.url),"utf8"));
+ const pier={ready:true,active:true,editing:true,count:4,style:{posts:true,rail:true}};
+ const flat=node=>node==null||node===false?"":typeof node!=="object"?String(node):(node.children||[]).map(flat).join(" ");
+ const seek=(node,want)=>!node||typeof node!=="object"?[]:[...(want(node)?[node]:[]),...(node.children||[]).flatMap(child=>seek(child,want))];
+ const show=(marina,compact)=>{
+  state={...pier,...(marina===undefined?{}:{marina})};resetPanel();
+  if(compact)buttons(slots.Game()).find(b=>b.props.title==="Компактно").props.onClick();else openFold("Марина");
+  return slots.Game();
+ };
+ const press=(tree,title)=>{const b=buttons(tree).find(x=>String(x.props.title||"").startsWith(title));assert.ok(b,title);const n=events.length;b.props.onClick();return events.slice(n)};
+ // An ordinary pier knows nothing about marinas, whatever stands in the field.
+ const bare=JSON.stringify(show(undefined,false)),bareCompact=JSON.stringify(show(undefined,true));
+ for(const broken of [null,0,"x",[],{},{selected:null},{selected:1}]){
+  assert.equal(JSON.stringify(show(broken,false)),bare,"no marina on an ordinary pier");
+  assert.equal(JSON.stringify(show(broken,true)),bareCompact,"no marina in the compact view");
+ }
+ assert.ok(!bare.includes("Марина")&&!bareCompact.includes("marina"));
+ // Half a state does not take the panel down.
+ for(const half of [{selected:"a"},{selected:"a",on:true},{selected:"a",on:true,boats:[null,{},{key:"k"}],sizes:"?",notes:[{id:"new",count:1},null],blocked:[{id:"new",count:2}],interval:"3",fill:null,side:"up"}])
+  for(const compact of [false,true])assert.ok(flat(show(half,compact)).includes("Суда у понтона"));
+ let seen=0;
+ for(const [name,m] of Object.entries(samples))for(const compact of [false,true]){
+  const tree=show(m,compact),words=flat(tree);check(tree);seen++;
+  assert.ok(!/undefined|NaN|\[object/.test(words),name+" "+words);
+  assert.deepEqual(press(tree,"Суда у понтона"),["marina:on"]);
+  assert.equal(buttons(tree).filter(b=>/^Понтон \d/.test(b.props.title||"")).length,m.sections.length>1?m.sections.length:0,name+" tabs");
+  if(!m.on){assert.ok(words.includes("Пустой понтон")&&!words.includes("Заполненность")&&!words.includes("мест")||compact&&words.includes("Пустой понтон"),name);continue}
+  // The three counts stand apart.
+  assert.deepEqual(seek(tree,n=>n.props?.className==="pb-berth").map(flat),[m.capacity+" мест",m.filled+" заполнено",m.visible+" видно"],name+" counts");
+  for(const [command,title] of [["side:left","Слева"],["side:both","Обе"],["side:right","Справа"],["lie:end","Торцом"],["lie:along","Вдоль"],["random","Случайный выбор"]])
+   assert.deepEqual(press(tree,title),["marina:"+command]);
+  const active=title=>buttons(tree).find(b=>String(b.props.title||"").startsWith(title)).props.className.includes("pb5-active");
+  assert.deepEqual([active("Слева"),active("Обе"),active("Справа"),active("Торцом"),active("Вдоль")],[m.side==="left",m.side==="both",m.side==="right",!m.alongside,m.alongside],name+" modes");
+  for(const [id,title] of [["small","Малые"],["medium","Средние"],["large","Крупные"]]){
+   const size=m.sizes.find(x=>x.id===id);
+   assert.deepEqual(press(tree,title),size.count?["marina:size:"+id]:[],name+" "+title);
+  }
+  const cards=buttons(tree).filter(b=>String(b.props.className).startsWith("pb-boat"));
+  assert.equal(cards.length,m.boats.length,name+" cards");
+  m.boats.forEach((boat,i)=>{
+   assert.equal(cards[i].props.className.includes("pb-boaton"),boat.picked);
+   assert.equal(flat(cards[i]).includes("нет в игре"),boat.state==="missing");
+   assert.equal(flat(cards[i]).includes("размеры изменились"),boat.state==="changed");
+   assert.equal(cards[i].props.title.includes("осадка неизвестна"),boat.draft<0);
+   assert.ok(cards[i].props.title.includes("без миниатюры"),"no thumbnail is told");
+   const n=events.length;cards[i].props.onClick();assert.deepEqual(events.slice(n),["marina:type:"+boat.key]);
+  });
+  // Every note of the model has its text here, and every closed place its reason.
+  assert.equal(seek(tree,n=>String(n.props?.className||"")==="pb-note pb-warning").length,m.notes.length,name+" notes");
+  if(m.blocked.length)assert.ok(words.includes("Закрыто мест "+m.blocked.reduce((sum,b)=>sum+b.count,0)+" из "+m.places),name+" closed places");
+  if(compact){
+   assert.match(press(tree,"Заполненность")[0],/^marina:fill:\d+$/);assert.match(press(tree,"Интервал")[0],/^marina:interval:\d+$/);
+  }else{
+   const slider=field=>seek(tree,n=>n.props?.field===field)[0];
+   assert.equal(slider("marina:fill").props.value,m.fill);assert.equal(slider("marina:interval").props.value,m.interval);
+  }
+ }
+ const words=(name,compact=false)=>flat(show(samples[name],compact));
+ assert.ok(words("no models").includes("Моделей судов не найдено"));
+ assert.ok(words("only large").includes("Крупные сами не подставляются"));
+ assert.ok(words("depth unknown").includes("Глубина под частью мест неизвестна")&&words("depth unknown").includes("глубина неизвестна —"));
+ assert.ok(words("all gone",true).includes("Их места сохранены"));
+ // Two pontoons: the other one is a click away, and its slider starts from its own value.
+ assert.deepEqual(press(show(samples["marina"],false),"Понтон 2"),["marina:select:b"]);
+ const keys=["marina","second marina"].map(name=>seek(show(samples[name],false),n=>n.props?.field==="marina:fill")[0].props.key);
+ assert.notEqual(keys[0],keys[1],"a slider is not shared between pontoons");
+ // A thumbnail that does not load gives way to the glyph.
+ const [card]=seek(show({...samples["marina"],boats:[{...samples["marina"].boats[0],icon:"coui://thumb"}]},false),n=>n.props?.src==="coui://thumb");
+ resetPanel();panelHook=0;const pic=card.tag(card.props);assert.equal(pic.props.src,"coui://thumb");
+ pic.props.onError();panelHook=0;assert.ok(card.tag(card.props).props.src.endsWith("/boat.svg"));
+ // The compact marina leaves the deck column alone, and the totals stay below it.
+ const compactTree=show(samples["marina"],true),bodies=seek(compactTree,n=>String(n.props?.className||"").startsWith("pb-column"));
+ assert.ok(!flat(bodies.find(n=>n.props.className.includes("pb-deck"))).includes("Марина"));
+ assert.match(flat(bodies.find(n=>n.props.className==="pb-column pb-side")),/Марина.*Итог/s);
+ // The accordion opens one part, the marina included.
+ show(samples["marina"],false);openFold("Настил");assert.ok(!flat(slots.Game()).includes("Торцом"));
+ resetPanel();
+ console.log("PASS marina settings: "+seen+" views of the shared states, both panels, empty states, ordinary piers untouched");
+}

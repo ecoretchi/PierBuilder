@@ -314,6 +314,41 @@ const railMap=(style,color)=>{
   return "";
  }
 };
+const boatSizes=[["small","Малые","до 9 м"],["medium","Средние","9–18 м"],["large","Крупные","от 18 м"]];
+const moorSides=[["left","Слева","moorLeft"],["both","Обе стороны","moorBoth"],["right","Справа","moorRight"]];
+const berthBlocks={deck:"занято настилом",passage:"нужно проходу",boat:"занято другим судном",land:"суша",shallow:"мелко",unknownDepth:"глубина неизвестна",unknownDraft:"осадка неизвестна"};
+const marinaNotes={
+ noModels:()=>"Моделей судов не найдено. Понтон останется пустым. Проверьте, включён ли пакет с судами.",
+ onlyLarge:()=>"Малых и средних судов нет. Крупные сами не подставляются: включите их, если они подходят.",
+ noTypes:()=>"Выберите хотя бы одно судно. Пока понтон останется пустым.",
+ missing:n=>"Недоступных моделей: "+n+". Их места сохранены, суда вернутся вместе с пакетом.",
+ changed:n=>"Изменились размеры моделей: "+n+". Нажмите на карточку, чтобы пересчитать места.",
+ unknownDraft:n=>"Осадка неизвестна у моделей: "+n+". Такие суда не ставятся.",
+ noRoom:()=>"Понтон слишком короткий для выбранных судов.",
+ unknownDepth:()=>"Глубина под частью мест неизвестна. Эти места закрыты.",
+ allBlocked:()=>"Свободных мест нет."
+};
+// The other side of MarinaState in src/MarinaPanel.cs. Without a pontoon there is nothing to show.
+const marinaOf=raw=>{
+ if(!raw||typeof raw!=="object"||typeof raw.selected!=="string")return null;
+ const list=(value,good)=>Array.isArray(value)?value.filter(item=>item&&typeof item==="object"&&good(item)):[];
+ const whole=value=>Number.isFinite(value)?Math.max(0,Math.round(value)):0;
+ const counted=value=>list(value,item=>typeof item.id==="string"&&item.count>0);
+ return {selected:raw.selected,on:!!raw.on,alongside:!!raw.alongside,random:!!raw.random,
+  side:moorSides.some(([id])=>id===raw.side)?raw.side:"both",
+  interval:Number.isFinite(raw.interval)?raw.interval:3,fill:Math.min(100,whole(raw.fill)),
+  sections:list(raw.sections,item=>typeof item.id==="string"),
+  sizes:list(raw.sizes,item=>typeof item.id==="string"),
+  boats:list(raw.boats,item=>typeof item.key==="string"),
+  places:whole(raw.places),capacity:whole(raw.capacity),filled:whole(raw.filled),visible:whole(raw.visible),
+  blocked:counted(raw.blocked).filter(item=>berthBlocks[item.id]),notes:counted(raw.notes).filter(item=>marinaNotes[item.id])};
+};
+// A thumbnail that is absent or does not load gives way to the common boat glyph.
+function BoatPic({src}){
+ const [failed,setFailed]=R.useState(false);
+ const real=!!src&&!failed;
+ return h("img",{src:real?src:asset("boat"),alt:"",className:"pb-boatpic"+(real?"":" pb-boatglyph"),onError:()=>{if(real)setFailed(true)}});
+}
 const fallbackRails=[
  {id:"custom",label:"Кастомные перила",icon:"rail"},
  {id:"customBaluster",label:"Кастомные балясины",icon:"customBaluster"},
@@ -339,7 +374,7 @@ function useState(){
    const styles=Array.isArray(state.styles)?state.styles.filter(item=>item&&Number.isFinite(item.color)):[];
    const woodNames=names.map((name,i)=>state.woodNames&&typeof state.woodNames[i]==="string"&&state.woodNames[i]?state.woodNames[i]:name);
    const namingKind=state.namingKind==="wood"||state.namingKind==="style"?state.namingKind:"";
-   return {...state,style,railTypes,styles,woodNames,namingKind,namingIndex:Number.isFinite(state.namingIndex)?state.namingIndex:-1,makingStyle:!!state.makingStyle,styleSlot:Number.isFinite(state.styleSlot)?state.styleSlot:-1,readyWood:Number.isFinite(state.readyWood)?state.readyWood:(!style.twoBoards?style.color:-1),area:Number(state.area)||0,height:Number(state.height)||0,count:Number(state.count)||0,status:typeof state.status==="string"?state.status:""};
+   return {...state,marina:marinaOf(state.marina),style,railTypes,styles,woodNames,namingKind,namingIndex:Number.isFinite(state.namingIndex)?state.namingIndex:-1,makingStyle:!!state.makingStyle,styleSlot:Number.isFinite(state.styleSlot)?state.styleSlot:-1,readyWood:Number.isFinite(state.readyWood)?state.readyWood:(!style.twoBoards?style.color:-1),area:Number(state.area)||0,height:Number(state.height)||0,count:Number(state.count)||0,status:typeof state.status==="string"?state.status:""};
  }catch{return {}}
 }
 class Guard extends R.Component{
@@ -505,7 +540,7 @@ function PierSlider({field,value,min,max,step,scale,unit,locked,mark,steps}){
    move(e);
  }
  return h("div",{className:"pb5-sliderow",style:row},
-   h("div",{className:"pb5-slider",onMouseDown:start,onDoubleClick:()=>{if(!locked)send(field+":"+(field==="tone"?-20:field==="shade"||field==="shade2"||field==="shade3"?100:field==="tileSize"?50:field==="pathWidth"?2.4:0))}},
+   h("div",{className:"pb5-slider",onMouseDown:start,onDoubleClick:()=>{if(!locked)send(field+":"+(field==="tone"?-20:field==="shade"||field==="shade2"||field==="shade3"?100:field==="tileSize"?50:field==="pathWidth"?2.4:field==="marina:interval"?3:field==="marina:fill"?75:0))}},
      h("div",{className:"pb5-track"},
        h("div",{className:"pb5-fill",style:{width:pos}}),
        markPos&&h("div",{className:"pb5-mark",style:{left:markPos}}),
@@ -1055,6 +1090,52 @@ function Panel(){
    mute(!s.seating,compact?div("pb-compactrow",number("seatSpacing","Шаг сидений",2.5,15,.5),s.randomSeats&&cycle("skipChance","Шанс пропуска","skipChance",s.skipChance??25,compactSteps.skipChance,1,"%")):number("seatSpacing","Шаг сидений",2.5,15,.5)),
    !compact&&mute(!s.seating||!s.randomSeats,setting(caption("skipChance","Шанс пропуска"),
      h(PierSlider,{key:"skipChance",field:"skipChance",value:s.skipChance??25,min:0,max:100,step:5,scale:1,unit:"%"})))];
+ const marina=t.marina;
+ const marinaBody=()=>{
+   const m=marina;
+   const pick=(command,title,on,label,glyph,off)=>h("button",{key:command,title,className:"pb5-button"+(on?" pb5-active":"")+(off?" pb-muted":""),
+     onClick:()=>{if(!off)send("marina:"+command)},onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")},glyph&&icon(glyph,16),label);
+   const turn=(command,title,on,glyph)=>h("button",{className:"pb-setting pb-switchrow",title,onClick:()=>send("marina:"+command)},
+     caption(glyph,title),div("pb-switch"+(on?" pb-on":""),div("pb-ball")));
+   const metres=v=>Number.isFinite(v)?(Math.round(v*10)/10).toString().replace(".",",")+" м":"?";
+   const tabs=m.sections.length>1&&div("pb-marinarow",text("Понтон"),
+     ...m.sections.map(item=>pick("select:"+item.id,"Понтон "+item.name+(item.on?" · марина":" · без судов"),item.id===m.selected,item.name)));
+   const head=[tabs,turn("on","Суда у понтона",m.on,"boat")];
+   if(!m.on)return [...head,div("pb-note","Пустой понтон. Выбор судов и настройки сохраняются.")];
+   const sideHint="Лево и право — по ходу от начала понтона к концу";
+   const sides=moorSides.map(([id,name,glyph])=>pick("side:"+id,name+" · "+sideHint,m.side===id,compact?null:id==="both"?"Обе":name,glyph));
+   const lies=[["end","Торцом",false],["along","Вдоль",true]].map(([id,name,along])=>
+     pick("lie:"+id,name+" к понтону",m.alongside===along,compact?null:name,along?"lieAlong":"lieEnd"));
+   const sizes=boatSizes.map(([id,name,range])=>{
+     const size=m.sizes.find(item=>item.id===id)||{},all=size.count||0,on=size.picked||0;
+     return pick("size:"+id,name+" · "+range+(all?" · выбрано "+on+" из "+all:" · таких моделей нет"),on>0,name+" "+(on>0?on+"/":"")+all,null,!all);
+   });
+   const cards=m.boats.map(boat=>{
+     const state=boat.state==="missing"?"нет в игре":boat.state==="changed"?"размеры изменились":"";
+     const title=[boat.name,metres(boat.length)+" × "+metres(boat.width),
+       boat.draft>=0?"осадка "+metres(boat.draft):"осадка неизвестна",state,!boat.icon&&"без миниатюры"].filter(Boolean).join(" · ");
+     return h("button",{key:boat.key,title,className:"pb-boat"+(boat.picked?" pb-boaton":"")+(boat.state==="missing"?" pb-boatgone":""),
+       onClick:()=>send("marina:type:"+boat.key),onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")},
+       h(BoatPic,{key:boat.icon||"none",src:boat.icon}),div("pb-boatname",boat.name),div("pb-boatsize"+(state?" pb-boatstate":""),state||metres(boat.length)));
+   });
+   const level=(field,title,glyph,value,max,step,steps,unit)=>compact
+     ?cycle("marina:"+field,title,glyph,value,steps,1,unit)
+     :setting(caption(glyph,title),h(PierSlider,{key:m.selected+field,field:"marina:"+field,value,min:0,max,step,scale:1,unit}));
+   const levels=[level("fill","Заполненность","berthFill",m.fill,100,5,[0,25,50,75,100],"%"),
+     level("interval","Интервал","berthGap",m.interval,10,.5,[0,1,2,3,5,8,10],"м")];
+   const total=(title,name,value)=>h("div",{className:"pb-berth",title,onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")},h("strong",null,String(value)),h("span",null,name));
+   return [...head,
+     div("pb-marinarow",...sides,h("div",{className:"pb-marinagap"}),...lies),
+     div("pb-marinarow",...sizes),
+     cards.length>0&&div("pb-boats",...cards),
+     ...(compact?[div("pb-compactrow",...levels)]:levels),
+     turn("random","Случайный выбор судов",m.random,"randomShades"),
+     div("pb-berths",total("Сколько судов помещается у понтона","мест",m.capacity),
+       total("Сколько мест занято при этой заполненности","заполнено",m.filled),
+       total("У скольких занятых мест модель судна доступна","видно",m.visible)),
+     m.blocked.length>0&&div("pb-note","Закрыто мест "+m.blocked.reduce((sum,item)=>sum+item.count,0)+" из "+m.places+": "+m.blocked.map(item=>berthBlocks[item.id]+" — "+item.count).join(", ")+"."),
+     ...m.notes.map(item=>h("div",{key:item.id,className:"pb-note pb-warning"},marinaNotes[item.id](item.count)))];
+ };
  const deck=div("pb-column pb-deck",
    fold(0,"Настил",boardTurn,"",
      compact?div("pb-compactrow",
@@ -1083,7 +1164,10 @@ function Panel(){
      mute(!s.posts,compact?div("pb-compactrow",number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см"),s.braces&&number("braceHeight","Высота подкосов",.5,4.5,.1)):[number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см")]),
      !compact&&mute(!s.posts||!s.braces,number("braceHeight","Высота подкосов",.5,4.5,.1)),
      mute(!s.posts,textureBlock("post",s.postTextureSlot??0,postTextureTurn))),
-   ...(compact?misc:fold(2,"Перила и мебель",null,"",...misc)));
+   ...(compact?misc:fold(2,"Перила и мебель",null,"",...misc)),
+   ...(marina&&!compact?fold(3,"Марина",null,"pb-supports",...marinaBody()):[]));
+ // The compact deck column is as tall as the screen allows, so the marina stands over the totals there.
+ const side=marina&&compact?div("pb-column pb-side",div("pb-heading","Марина"),...marinaBody(),summary):summary;
  const controls=div("pb-block pb-controls",
     line(div("pb-heading",t.area.toFixed(1)+" м²"),h("button",{className:"pb5-button pb-trash",title:edit?"Удалить пирс":"Очистить контур",onClick:()=>send("remove")},icon("trash",17))),
     btn("Точки","nodes",pointsOn&&!t.placing&&!t.pathMode,"nodes"),
@@ -1111,7 +1195,7 @@ function Panel(){
      const node=e.target;
      if(node&&node.closest&&node.closest(".pb-boardrow"))return;
      setBoardPick(-1);
-   }},wood,deck,textureWindow||(s.rail&&rails[1])||summary),costs))
+   }},wood,deck,textureWindow||(s.rail&&rails[1])||side),costs))
 }
 export const hasCSS=true;
 export default function register(registry){

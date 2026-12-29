@@ -1242,7 +1242,15 @@ Console.WriteLine("PASS path width, rim fit and contour join");
         return o.y+u.y*(d.x*v0.z-d.y*v0.x)/det+v0.y*(u.x*d.y-u.z*d.x)/det;
     }
     // Two timbers share a volume: they overlap in plan, and somewhere over that overlap also in height.
+    // Apart by their bounds they share nothing, and most pairs are: that spares the exact cut.
+    bool Apart(Block a,Block b){
+        float ax=float.MaxValue,aX=float.MinValue,az=ax,aZ=aX,bx=ax,bX=aX,bz=ax,bZ=aX;
+        foreach(var q in a.top){ax=Math.Min(ax,q.x);aX=Math.Max(aX,q.x);az=Math.Min(az,q.z);aZ=Math.Max(aZ,q.z);}
+        foreach(var q in b.top){bx=Math.Min(bx,q.x);bX=Math.Max(bX,q.x);bz=Math.Min(bz,q.z);bZ=Math.Max(bZ,q.z);}
+        return ax>bX+.01f||bx>aX+.01f||az>bZ+.01f||bz>aZ+.01f;
+    }
     bool Clash(Block a,Block b){
+        if(Apart(a,b))return false;
         var plan=new List<Vector2>(Array.ConvertAll(b.top,Flat3));
         var both=Deck.Common(Array.ConvertAll(a.top,Flat3),plan);
         return both!=null&&Array.Exists(both,at=>Math.Min(Lift(a,at),Lift(b,at))-Math.Max(Lift(a,at)-a.depth,Lift(b,at)-b.depth)>.002f);
@@ -1277,7 +1285,7 @@ Console.WriteLine("PASS path width, rim fit and contour join");
             var plan=new List<Vector2>(Array.ConvertAll(a.top,Flat3));
             Is(!Join.InteriorsOverlap(strip,plan),what+" deck rail in the walkway");
             Is(!Join.InteriorsOverlap(f.cut,plan),what+" deck rail over the cut");
-            foreach(var b in own)Is(!Clash(a,b),$"{what} two timbers in one place, {a.top[0]} {a.top[2]} and {b.top[0]} {b.top[2]}");
+            foreach(var b in own)if(Clash(a,b))Is(false,$"{what} two timbers in one place, {a.top[0]} {a.top[2]} and {b.top[0]} {b.top[2]}");
         }
         // No post face lies in the plane where the sides and steps of the flight end.
         foreach(var b in own)if(Math.Abs(b.depth-FlightShape.RailDepth)>1e-4f&&b.depth>.5f)foreach(var v0 in b.top){
@@ -1326,4 +1334,784 @@ Console.WriteLine("PASS path width, rim fit and contour join");
     Furnish.Layout(lane,benches1,(c,u,w,d,l,t0)=>{},bench=>left1++,shared:Passage.Openings(laneRings,1,lane,laneLink),keep:Passage.Zones(laneLink,1),railCuts:laneCuts);
     Is(left1>3,"furniture along the side "+left1);
     Console.WriteLine($"PASS rail joints: {joints} flights against the rails of both decks, {hung} as wide as the path, handrail unbroken");
+}
+{
+    void Is(bool ok,string what){if(!ok)throw new Exception(what);}
+    // Numbers of the two boats that ship with the game, read from its data.
+    BoatSource Hull(string name,string tag="",int order=0)=>new BoatSource{id="StaticObjectPrefab:"+name+tag,name=name,order=order,floating=true,
+        min=new Vector3(-3.72f,-2.626f,-12.217f),max=new Vector3(3.72f,10.989f,13.937f)};
+    string Keys(BoatCatalog c){var k=new List<string>();foreach(var m in c.Models)k.Add(m.key);return string.Join("|",k);}
+    foreach(var none in new[]{BoatCatalog.Build(null),BoatCatalog.Build(new List<BoatSource>())}){
+        Is(none.Models.Count==0&&none.Rejected.Count==0&&none.Missing.Count==BoatCatalog.Names.Length,"empty boat catalog");
+        Is(none.Find("StaticObjectPrefab:PropBoat01","PropBoat01")==null&&none.Find(null)==null,"nothing to find in an empty catalog");
+    }
+    var hull=BoatCatalog.Build(new[]{Hull("PropBoat01")}).Models[0];
+    Is(hull.AlongZ&&Math.Abs(hull.Length-26.154f)<.001f&&Math.Abs(hull.Width-7.44f)<.001f,"boat size");
+    Is(Math.Abs(hull.Middle.x)<.001f&&Math.Abs(hull.Middle.y-.86f)<.001f,"boat middle is off its origin");
+    Is(hull.TryDraft(out float draft1)&&Math.Abs(draft1-2.626f)<.001f&&hull.TryAir(out float air1)&&Math.Abs(air1-10.989f)<.001f,"boat draft from the water level");
+    var raised=Hull("PropBoat01");raised.lift=.5f;
+    Is(BoatCatalog.Build(new[]{raised}).Models[0].TryDraft(out draft1)&&Math.Abs(draft1-2.126f)<.001f,"boat raised over the water");
+    raised.lift=5;Is(BoatCatalog.Build(new[]{raised}).Models[0].TryDraft(out draft1)&&draft1==0,"boat wholly above the water");
+    var dry=Hull("Sailboat_LowTri");dry.floating=false;
+    Is(!BoatCatalog.Build(new[]{dry}).Models[0].TryDraft(out _)&&!BoatCatalog.Build(new[]{dry}).Models[0].TryAir(out _),"draft of a boat that does not float is unknown");
+    var broadside=Hull("PropBoat02");broadside.min=new Vector3(-6,-1,-1);broadside.max=new Vector3(4,2,2);
+    var turned2=BoatCatalog.Build(new[]{broadside}).Models[0];
+    Is(!turned2.AlongZ&&turned2.Length==10&&turned2.Width==3,"boat along x");
+    // Broken sizes: none, reversed, not a number, endless, a toy, a giant.
+    int broken=0;
+    foreach(float bad in new[]{0f,-5f,float.NaN,float.PositiveInfinity,.01f,500f})for(int axis=0;axis<3;axis++){
+        var s=Hull("PropBoat01");s.max[axis]=s.min[axis]+bad;
+        var c=BoatCatalog.Build(new[]{s,Hull("PropBoat02")});broken++;
+        Is(Keys(c)=="StaticObjectPrefab:PropBoat02"&&c.Rejected.Count==1&&c.Rejected[0].Value==BoatIssue.Size&&!((ICollection<string>)c.Missing).Contains("PropBoat01"),$"boat size {bad} axis {axis}");
+    }
+    var sunk=Hull("PropBoat01");sunk.lift=float.NaN;Is(BoatCatalog.Build(new[]{sunk}).Models.Count==0,"boat lift is not a number");
+    foreach(var issue in new[]{BoatIssue.Placeholder,BoatIssue.Unavailable,BoatIssue.Archetype}){
+        var s=Hull("PropBoat01");s.issue=issue;var c=BoatCatalog.Build(new[]{s});
+        Is(c.Models.Count==0&&c.Rejected[0].Value==issue,"boat "+issue);
+    }
+    // Names that only look like boats, and prefabs without an id.
+    var odd=BoatCatalog.Build(new[]{Hull("BoatFishing01"),Hull("PropBoat01 Mesh"),Hull("propboat01"),new BoatSource{name="PropBoat01"},default});
+    Is(odd.Models.Count==0&&odd.Rejected.Count==0&&odd.Missing.Count==BoatCatalog.Names.Length,"foreign names");
+    // Order does not depend on the order of the scan.
+    var fleet=new List<BoatSource>();foreach(var name in BoatCatalog.Names){fleet.Add(Hull(name,"",fleet.Count));fleet.Add(Hull(name," (b)",fleet.Count));}
+    string order1=Keys(BoatCatalog.Build(fleet));var dice=new System.Random(5);
+    for(int turn=0;turn<200;turn++){
+        for(int i=fleet.Count-1;i>0;i--){int j=dice.Next(i+1);(fleet[i],fleet[j])=(fleet[j],fleet[i]);}
+        Is(Keys(BoatCatalog.Build(fleet))==order1,"boat order");
+    }
+    // Same id twice: one model, the earlier usable one. Same name, other id: two models.
+    var twin=Hull("PropBoat01","",7);twin.max.x=5;
+    Is(BoatCatalog.Build(new[]{twin,Hull("PropBoat01","",3)}) is {Models:{Count:1}} one&&one.Models[0].order==3,"boat registered twice");
+    var gone=Hull("PropBoat01","",3);gone.issue=BoatIssue.Unavailable;
+    Is(BoatCatalog.Build(new[]{twin,gone}).Models[0].order==7,"the usable twin stays");
+    var pair=BoatCatalog.Build(new[]{Hull("Sailboat_LowTri"," (1)"),Hull("Sailboat_LowTri"," (2)")});
+    Is(pair.Models.Count==2&&pair.Find("StaticObjectPrefab:Sailboat_LowTri (2)","Sailboat_LowTri")==pair.Models[1],"boat by its id");
+    Is(pair.Find("StaticObjectPrefab:Sailboat_LowTri (9)","Sailboat_LowTri")==null,"an ambiguous name picks nothing");
+    // The package goes away and comes back, then comes back from another source.
+    var saved1=pair.Models[0];
+    Is(BoatCatalog.Build(new[]{Hull("PropBoat01")}).Find(saved1.key,saved1.name)==null,"boat package gone");
+    Is(BoatCatalog.Build(new[]{Hull("PropBoat01"),Hull("Sailboat_LowTri"," (1)")}).Find(saved1.key,saved1.name)?.key==saved1.key,"boat package back");
+    Is(BoatCatalog.Build(new[]{Hull("Sailboat_LowTri"," (7)")}).Find(saved1.key,saved1.name)==null,"a namesake from another source is not the saved boat");
+    // A and B, then B alone, then both again: A is A or nothing.
+    var bAlone=BoatCatalog.Build(new[]{Hull("Sailboat_LowTri"," (2)")});
+    Is(pair.Find(saved1.key,saved1.name)==saved1&&bAlone.Find(saved1.key,saved1.name)==null&&!bAlone.Holds(saved1),"A is gone, B stays");
+    var both=BoatCatalog.Build(new[]{Hull("Sailboat_LowTri"," (2)"),Hull("Sailboat_LowTri"," (1)")});
+    Is(both.Find(saved1.key,saved1.name)?.key==saved1.key&&both.Holds(saved1),"A is back beside B");
+    foreach(var noKey in new[]{null,""})Is(bAlone.Find(noKey,"Sailboat_LowTri")==bAlone.Models[0]&&pair.Find(noKey,"Sailboat_LowTri")==null,"a name without a key");
+    // The same key with other measures: the old model no longer holds.
+    int changed1=0;
+    foreach(var change in new Func<BoatSource,BoatSource>[]{s=>{s.min.x-=.5f;return s;},s=>{s.max.z+=.5f;return s;},s=>{s.min.y-=.00001f;return s;},s=>{s.lift=.2f;return s;},s=>{s.floating=false;return s;}}){
+        var c=BoatCatalog.Build(new[]{change(Hull("Sailboat_LowTri"," (1)"))});changed1++;
+        Is(!c.Holds(saved1)&&c.Find(saved1.key)!=null&&c.Holds(c.Find(saved1.key)),"stale boat measures "+changed1);
+    }
+    Is(!both.Holds(null),"no model holds nothing");
+    Console.WriteLine($"PASS boat catalog: empty, {broken} broken sizes, 200 shuffles, twins, package gone and back, A+B to B to A+B, {changed1} stale measures");
+}
+{
+    void Is(bool ok,string what){if(!ok)throw new Exception("Berths: "+what);}
+    // A boat with its origin off the middle, along z or along x.
+    BoatModel Craft(string key,float length,float width,float draft,bool alongX=false,bool floats=true,float offX=.4f,float offZ=-1.3f){
+        float sx=alongX?length:width,sz=alongX?width:length;
+        return BoatCatalog.Restore(new BoatSource{id=key,name=key,floating=floats,min=new Vector3(offX-sx/2,-draft,offZ-sz/2),max=new Vector3(offX+sx/2,3,offZ+sz/2)});
+    }
+    BoatType Sort1(BoatModel m,bool here=true)=>new BoatType{model=m,here=here};
+    var small1=Craft("small",8,3,1);var sail1=Craft("sail",10,3.5f,2);var wide1=Craft("wide",9,3.2f,1.2f,true);
+    Marina Port(List<Vector2> axis,params BoatModel[] models){
+        var m=new Marina{depth=_=>5f};
+        m.branches.Add(Arm("a",axis,models));
+        return m;
+    }
+    Branch Arm(string id,List<Vector2> axis,params BoatModel[] models){
+        var arm=new Branch{id=id,axis=axis,seed=11};
+        foreach(var x in models)arm.types.Add(Sort1(x));
+        return arm;
+    }
+    List<Vector2> Line(float x0,float y0,float x1,float y1)=>new List<Vector2>{new(x0,y0),new(x1,y1)};
+    // Corners of the prefab as the game would turn it, by plainLaid trigonometry.
+    List<Vector2> Real(BoatModel m,Berth b){
+        double yaw=Math.Atan2(b.forward.x,b.forward.y),c=Math.Cos(yaw),s=Math.Sin(yaw);
+        Vector2 W(float x,float z)=>new Vector2((float)(x*c+z*s)+b.origin.x,(float)(-x*s+z*c)+b.origin.y);
+        return new List<Vector2>{W(m.min.x,m.min.z),W(m.max.x,m.min.z),W(m.max.x,m.max.z),W(m.min.x,m.max.z)};
+    }
+    string Places(Berths r)=>string.Join(";",r.all.ConvertAll(b=>b.key+":"+b.Open+b.origin+b.type));
+    // Everything a result promises, checked from the outside.
+    int hulls1=0;
+    void Sane(Marina m,Berths r,string what){
+        var keys=new HashSet<string>();var seen=new List<List<Vector2>>();int open=0,full=0,shown=0;
+        foreach(var b in r.all){
+            Is(keys.Add(b.key),what+" key twice");
+            Is(b.Open==(b.issue==BerthIssue.None)&&b.Open==(b.type>=0)&&(b.Open||!b.filled)&&(b.filled||!b.visible),what+" states "+b.key);
+            if(!b.Open)continue;
+            open++;if(b.filled)full++;if(b.visible)shown++;
+            var arm=m.branches.Find(x=>x.id==b.branch);var model=arm.types[b.type].model;var real=Real(model,b);hulls1++;
+            foreach(var q in real){float near=float.MaxValue;foreach(var h in b.hull)near=Math.Min(near,(h-q).magnitude);Is(near<.01f,what+" the prefab lies in its outline");}
+            foreach(var q in real)Is(Vector2.Dot(q-b.edge,b.outward)>Berths.Fender-.01f,what+" off the edge");
+            if(m.decks!=null)foreach(var d in m.decks)Is(!Join.InteriorsOverlap(real,d),what+" boat in a deck");
+            foreach(var branch in m.branches)Is(!Join.InteriorsOverlap(real,WalkPath.Outline(branch.axis,branch.width)),what+" boat in a pontoon");
+            if(m.zones!=null)foreach(var z in m.zones)Is(!Join.InteriorsOverlap(real,z),what+" boat in a passage");
+            foreach(var o in seen)Is(!Join.InteriorsOverlap(real,o),what+" boat in a boat");
+            seen.Add(real);
+            // The longer local axis points away from the edge, or along it when the boat lies alongside.
+            var keel1=(model.AlongZ?real[3]:real[1])-real[0];var want1=arm.alongside?new Vector2(b.outward.y,-b.outward.x):b.outward;
+            Is(Vector2.Dot(keel1.normalized,want1)>.999f,what+" direction of the hull");
+            model.TryDraft(out float draft);
+            for(int i=0;i<=20;i++)for(int j=0;j<=20;j++){
+                var q=real[0]+(real[1]-real[0])*(i/20f)+(real[3]-real[0])*(j/20f);
+                var d=m.depth(q);Is(d.HasValue&&d.Value>=draft,what+" depth under the hull");
+            }
+        }
+        Is(open==r.Capacity&&full==r.Filled&&shown==r.Visible,what+" counts");
+        foreach(var arm in m.branches){
+            var mine=r.all.FindAll(b=>b.branch==arm.id);var count=r.Of(arm.id);
+            Is(count.capacity==mine.FindAll(b=>b.Open).Count&&count.filled==mine.FindAll(b=>b.filled).Count&&count.visible==mine.FindAll(b=>b.visible).Count,what+" counts of "+arm.id);
+            Is(count.filled==(int)Math.Floor(count.capacity*arm.fill+.5f),what+" filling of "+arm.id);
+        }
+    }
+    var straight=Line(0,0,40,0);
+    var plainLaid=Berths.Lay(Port(straight,small1));
+    // 40 m, boats 3 m wide, 3 m between: seven a side, and 0.5 m left at both ends.
+    Is(plainLaid.Capacity==14&&plainLaid.all.Count==14&&plainLaid.Filled==14&&plainLaid.Visible==14&&Math.Abs(plainLaid.all[0].edge.x-2)<.001f,"places on a straight pontoon "+plainLaid.Capacity);
+    Sane(Port(straight,small1),plainLaid,"straight");
+    Is(plainLaid.all.TrueForAll(b=>(b.side==MoorSide.Left)==(b.edge.y>0)),"left is left of the way");
+    var beside=Port(straight,small1,sail1,wide1);beside.branches[0].alongside=true;
+    var besideLaid=Berths.Lay(beside);Is(besideLaid.Capacity==6,"alongside "+besideLaid.Capacity);Sane(beside,besideLaid,"alongside");
+    foreach(var side in new[]{MoorSide.Left,MoorSide.Right}){
+        var m=Port(straight,small1);m.branches[0].sides=side;
+        Is(Berths.Lay(m) is {Capacity:7} r&&r.all.TrueForAll(b=>b.side==side),"one side");
+    }
+    // Nothing to lay, nothing to lay it on.
+    Is(Berths.Lay(Port(straight)).all.Count==0&&Berths.Lay(new Marina()).all.Count==0,"no types");
+    Is(Berths.Lay(Port(Line(0,0,2.9f,0),small1)).all.Count==0&&Berths.Lay(Port(Line(0,0,3.05f,0),small1)).Capacity==2,"short pontoon");
+    Is(Berths.Lay(Port(new List<Vector2>{new(0,0)},small1)).all.Count==0&&Berths.Lay(Port(null,small1)).all.Count==0,"no axis");
+    Is(BoatCatalog.Restore(new BoatSource{id="x",max=new Vector3(float.NaN,1,1)})==null&&BoatCatalog.Restore(default)==null,"broken saved measures");
+    // Walked the other way: the same places, left and right exchanged.
+    var back1=Berths.Lay(Port(Line(40,0,0,0),small1));
+    Is(back1.Capacity==14,"reversed count");
+    foreach(var b in plainLaid.all)Is(back1.all.Exists(o=>(o.edge-b.edge).magnitude<.001f&&o.side!=b.side&&(o.outward-b.outward).magnitude<.001f),"reversed axis moves "+b.key);
+    // Filling: exact counts, nested, and no say in the types and places.
+    foreach(var random in new[]{true,false}){
+        var m=Port(Line(0,0,200,0),small1,sail1,wide1);m.branches[0].random=random;
+        m.branches[0].fill=1;var whole=Berths.Lay(m);var before=new HashSet<string>();Sane(m,whole,"long");
+        for(int p=0;p<=100;p+=5){
+            m.branches[0].fill=p/100f;var r=Berths.Lay(m);
+            Is(r.Capacity==whole.Capacity&&r.Filled==(int)Math.Floor(whole.Capacity*(p/100f)+.5f)&&Places(r)==Places(whole),"filling "+p);
+            var now=new HashSet<string>();foreach(var b in r.all)if(b.filled)now.Add(b.key);
+            Is(now.IsSupersetOf(before),"a higher filling keeps the boats");before=now;
+        }
+        foreach(float odd1 in new[]{-1f,float.NaN})  {m.branches[0].fill=odd1;Is(Berths.Lay(m).Filled==0,"filling "+odd1);}
+        m.branches[0].fill=.5f;
+        string Full(Berths r)=>string.Join(",",r.all.FindAll(b=>b.filled).ConvertAll(b=>b.key));
+        var half=Berths.Lay(m);Is(Places(Berths.Lay(m))==Places(half)&&Full(Berths.Lay(m))==Full(half),"laid twice");
+        m.branches[0].random=!random;Is(Full(Berths.Lay(m))==Full(half),"the draw of types does not touch the filling");m.branches[0].random=random;
+        // A model goes: its boats are unseen, all the rest stands. It comes back: as before.
+        int unseen=half.all.FindAll(b=>b.filled&&b.type==1).Count;
+        m.branches[0].types[1]=Sort1(sail1,false);var lost=Berths.Lay(m);
+        Is(unseen>0&&Places(lost)==Places(half)&&Full(lost)==Full(half)&&lost.Capacity==half.Capacity&&lost.Filled==half.Filled&&lost.Visible==half.Visible-unseen,"model gone");
+        Is(lost.all.TrueForAll(b=>b.visible==(b.filled&&b.type!=1)),"only the missing model is unseen");
+        m.branches[0].types[1]=Sort1(sail1);Is(Berths.Lay(m).Visible==half.Visible,"model back");
+        m.branches[0].seed=12;Is(Full(Berths.Lay(m))!=Full(half),"another seed");m.branches[0].seed=11;
+        // One more type of a smaller size only takes berths over.
+        if(random){
+            m.branches[0].types.Add(Sort1(Craft("new",7,3,1)));var more=Berths.Lay(m);int took=0;
+            for(int i=0;i<more.all.Count;i++){if(more.all[i].type==3)took++;else Is(more.all[i].type==half.all[i].type,"a new type reshuffles");}
+            Is(took>0&&more.Capacity==half.Capacity,"a new type is drawn");
+            var tally=new int[4];foreach(var b in more.all)tally[b.type]++;Is(Array.TrueForAll(tally,x=>x>5),"every type is drawn "+string.Join(",",tally));
+        }else Is(half.all.TrueForAll(b=>b.type==b.index%3),"types take turns");
+    }
+    // Depth: a shoal just under the far end, under an edge, land, and what is not known.
+    var probe=plainLaid.all[0];
+    (Func<Vector2,float?> d,BerthIssue issue,string what)[] beds={
+        (q=>q.y>1.25f+.3f+7.9f?1.2f:5f,BerthIssue.Shallow,"shoal under the far end"),
+        (q=>q.x<.55f?1.29f:5f,BerthIssue.Shallow,"shoal under one edge"),(q=>q.x>3.45f&&q.x<4?1.29f:5f,BerthIssue.Shallow,"shoal under the other edge"),
+        (q=>q.y>9?0f:5f,BerthIssue.Land,"land"),(q=>q.y>9?-3f:5f,BerthIssue.Land,"dry land"),
+        (q=>null,BerthIssue.UnknownDepth,"nothing known"),(q=>q.y>9?null:5f,BerthIssue.UnknownDepth,"a corner not known"),
+        (q=>float.NaN,BerthIssue.UnknownDepth,"not a number"),(q=>q.y>9?null:q.y>8?1f:5f,BerthIssue.Shallow,"shoal beside the unknown"),
+        (null,BerthIssue.UnknownDepth,"no source")};
+    foreach(var bed in beds){
+        var m=Port(straight,small1);m.depth=bed.d;var r=Berths.Lay(m);
+        Is(!r.all[0].Open&&r.all[0].issue==bed.issue&&r.all.Count==14&&r.all[0].key==probe.key,bed.what+" "+r.all[0].issue);
+        if(bed.d!=null)Sane(m,r,bed.what);
+    }
+    {
+        var m=Port(straight,small1);m.depth=q=>1.3f;Is(Berths.Lay(m).Capacity==14,"just enough water");
+        m.underKeel=.31f;Is(Berths.Lay(m).Capacity==0,"too little under the keel");
+        m=Port(straight,Craft("dry",8,3,1,false,false));Is(Berths.Lay(m) is {Capacity:0} r&&r.all[0].issue==BerthIssue.UnknownDraft,"unknown draft is not safe");
+        // The deep boat gives way to the shallow one, the places stay.
+        m=Port(straight,small1,sail1);m.depth=q=>q.x<20?1.5f:5f;var mixedLaid=Berths.Lay(m);Sane(m,mixedLaid,"mixed depth");
+        Is(mixedLaid.Capacity==mixedLaid.all.Count&&mixedLaid.all.TrueForAll(b=>b.fits.Contains(1)==(b.edge.x-1.75f>=20)),"only the shallow boat fits");
+        // Decks, and the passage of a real flight.
+        m=Port(straight,small1);m.decks=new List<List<Vector2>>{new(){new(-5,5),new(8,5),new(8,30),new(-5,30)}};
+        var walled=Berths.Lay(m);Sane(m,walled,"deck");Is(walled.all[0].issue==BerthIssue.Deck&&walled.Capacity==12,"deck in the way "+walled.Capacity);
+        var shore=new List<Vector2>{new(-20,-30),new(0,-30),new(0,30),new(-20,30)};var ponton=WalkPath.Outline(straight,2.5f);
+        Contact.Find(shore,1,2,ponton,FindEdge(ponton),.4f,out var _);
+        int FindEdge(List<Vector2> ring){for(int i=0;i<ring.Count;i++)if(Math.Abs(ring[i].x)<.01f&&Math.Abs(ring[(i+1)%ring.Count].x)<.01f)return i;return -1;}
+        var way1=Flight.Create(shore,1,2,ponton,FindEdge(ponton),.4f,Way.Auto,2,out var why);
+        Is(way1!=null&&way1.landing!=null,"flight to the pontoon "+why);
+        m.decks=new List<List<Vector2>>{shore};m.zones=Passage.Zones(new List<Link>{new Link{partA=0,partB=1,flight=way1}});
+        Sane(m,Berths.Lay(m),"flight");
+        m.zones=new List<List<Vector2>>{new(){new(7,1),new(9,1),new(9,6),new(7,6)}};
+        var keptLaid=Berths.Lay(m);Sane(m,keptLaid,"zone");Is(keptLaid.all.FindAll(b=>b.issue==BerthIssue.Passage).ConvertAll(b=>b.key) is {Count:1} z&&z[0]=="a/0/L/1","passage kept free");
+    }
+    // Two pontoons facing each other with room for one row between them. The order of the call does not matter.
+    foreach(float apart1 in new[]{6f,12f,16f,19.8f,24f}){
+        var m=Port(straight,small1);m.branches.Add(Arm("b",Line(40,apart1,0,apart1),small1));
+        var r=Berths.Lay(m);Sane(m,r,"facing "+apart1);
+        int inner=r.all.FindAll(b=>b.Open&&b.edge.y>0&&b.edge.y<apart1).Count;
+        Is(inner==(apart1<11?0:apart1<19?7:14),"facing "+apart1+" "+inner);
+        if(inner==7)Is(r.all.TrueForAll(b=>b.Open||b.key.StartsWith("b/")&&b.issue==BerthIssue.Boat),"the first branch keeps its boats");
+        m.branches.Reverse();Is(Places(Berths.Lay(m))==Places(r),"order of branches");
+    }
+    try{var m=Port(straight,small1);m.branches.Add(m.branches[0]);Berths.Lay(m);Is(false,"branch id twice");}catch(ArgumentException){}
+    // Two marinas far apart: each has its own settings, and nothing done to one shows in the other.
+    {
+        string Whole(Berths r,string id)=>string.Join(";",r.all.FindAll(b=>b.branch==id).ConvertAll(b=>b.key+b.origin+b.forward+b.type+b.filled+b.visible+b.issue))+r.Of(id).capacity+","+r.Of(id).filled+","+r.Of(id).visible;
+        Marina Pair(float at){var m=new Marina{depth=_=>5f};m.branches.Add(Arm("a",Line(0,0,60,0),small1,sail1));m.branches.Add(Arm("b",Line(0,at,60,at),sail1,wide1));return m;}
+        var two=Pair(500);two.branches[0].fill=0;two.branches[1].fill=1;var split=Berths.Lay(two);Sane(two,split,"two marinas");
+        Is(split.Of("a") is {filled:0,visible:0,capacity:>0}&&split.Of("b") is {capacity:>0} full1&&full1.filled==full1.capacity&&split.Filled==full1.filled&&split.Of("c").capacity==0,"0 and 100 % side by side");
+        var alone=new Marina{depth=_=>5f};alone.branches.Add(two.branches[1]);Is(Whole(Berths.Lay(alone),"b")==Whole(split,"b"),"a marina alone is laid the same");
+        (string what,Action<Branch> set)[] turns={
+            ("wide type",x=>x.types.Add(Sort1(Craft("huge",20,7,1)))),("fewer types",x=>x.types.RemoveAt(0)),("no types",x=>x.types.Clear()),("missing",x=>x.types[0]=Sort1(x.types[0].model,false)),
+            ("alongside",x=>x.alongside=true),("interval",x=>x.interval=1),("filling",x=>x.fill=.4f),("no draw",x=>x.random=false),("seed",x=>x.seed=77),("side",x=>x.sides=MoorSide.Left),("width",x=>x.width=4),("axis",x=>x.axis.Add(new Vector2(70,x.axis[0].y+3)))};
+        foreach(var (what1,set) in turns)for(int k=0;k<2;k++){
+            // Facing marinas share the water: the first one still does not feel the second.
+            foreach(float at in k==0?new[]{500f}:new[]{500f,14f}){
+                var was=Berths.Lay(Pair(at));var m=Pair(at);set(m.branches[k]);var r=Berths.Lay(m);Sane(m,r,what1);
+                string mine=k==0?"a":"b",others=k==0?"b":"a";
+                Is(Whole(r,others)==Whole(was,others),what1+" of "+mine+" shows in "+others);
+                Is(Whole(r,mine)!=Whole(was,mine),what1+" changes nothing in "+mine);
+            }
+        }
+        // Facing marinas with different settings do not meet, with no interval set either.
+        int met=0;
+        foreach(float at in new[]{8f,14f,18f,22f,26f})foreach(bool first in new[]{false,true})foreach(float step1 in new[]{0f,2f}){
+            var m=Pair(at);m.branches[0].alongside=first;m.branches[1].alongside=!first;m.branches[0].interval=step1;m.branches[1].interval=0;m.branches[1].random=false;m.branches[0].fill=.5f;
+            var r=Berths.Lay(m);Sane(m,r,"facing with other settings "+at);met+=r.all.FindAll(b=>b.issue==BerthIssue.Boat).Count;
+            var foes=r.all.FindAll(b=>b.Open&&b.branch=="b");
+            foreach(var b in r.all)if(b.Open&&b.branch=="a")foreach(var o in foes){
+                (float lo,float hi) Reach(Berth w,bool x){float lo=float.MaxValue,hi=float.MinValue;foreach(var q in w.hull){float v0=x?q.x:q.y;lo=Math.Min(lo,v0);hi=Math.Max(hi,v0);}return(lo,hi);}
+                var bx=Reach(b,true);var ox=Reach(o,true);bool level=bx.lo<ox.hi&&ox.lo<bx.hi;float y0=Reach(o,false).lo,y1=Reach(b,false).hi;
+                if(level&&b.outward.y>0&&o.outward.y<0)Is(y0-y1>Berths.Fender-.011f,"a fender between two marinas "+(y0-y1));
+            }
+        }
+        Is(met>20,"facing marinas compete "+met);
+        // 0.1 m would be left between the ends, then 0.4 m. A fender is 0.3 m, whatever the interval.
+        foreach(var (at,room) in new[]{(19.2f,false),(19.5f,true)}){
+            var m=new Marina{depth=_=>5f};
+            foreach(var id in new[]{"a","b"}){var arm=Arm(id,Line(0,id=="a"?0:at,60,id=="a"?0:at),small1);arm.interval=0;m.branches.Add(arm);}
+            var r=Berths.Lay(m);Is(r.Of("a").capacity==40&&r.Of("b").capacity==(room?40:20),"fender between marinas "+at+" "+r.Of("b").capacity);
+        }
+        // A type of unknown draft leaves the grid and the turns alone.
+        foreach(bool random in new[]{true,false}){
+            var m=Pair(500);m.branches[0].random=random;var was=Berths.Lay(m);
+            m.branches[0].types.Add(Sort1(Craft("riddle",30,12,1,false,false)));
+            var r=Berths.Lay(m);Is(Whole(r,"a")==Whole(was,"a"),"unknown draft widens the grid");Sane(m,r,"unknown draft");
+        }
+    }
+    // Bent and turned pontoons over an uneven bed, checked from the outside.
+    var dice1=new System.Random(3);int laid=0,tight=0;float D(float a,float b)=>a+(float)dice1.NextDouble()*(b-a);
+    for(int turn=0;turn<150;turn++){
+        var m=new Marina();
+        for(int k=0;k<2;k++){
+            var axis=new List<Vector2>{new(D(-30,30),D(-30,30))};float head=D(0,6.28f);
+            for(int i=0;i<3;i++){head+=D(-1.6f,1.6f);axis.Add(axis[^1]+new Vector2(MathF.Cos(head),MathF.Sin(head))*D(6,35));}
+            var arm=Arm("p"+k,axis,k==0?new[]{small1,sail1,wide1}:new[]{wide1,small1});
+            arm.width=D(1.5f,4);arm.sides=(MoorSide)(1+dice1.Next(3));arm.alongside=dice1.Next(2)==0;arm.interval=D(0,4);arm.seed=dice1.Next(99);arm.fill=D(0,1);arm.random=dice1.Next(3)>0;
+            m.branches.Add(arm);
+        }
+        m.depth=q=>{float d=3+2*MathF.Sin(q.x*.07f)+2*MathF.Cos(q.y*.05f);return d<.4f?-d:d;};
+        // The finer check of the test looks between the samples: ask for water to spare there.
+        m.underKeel=.3f;
+        var r=Berths.Lay(m);Sane(m,r,"random "+turn);laid+=r.Capacity;tight+=r.all.Count-r.Capacity;
+        Is(Places(Berths.Lay(m))==Places(r),"random twice");
+    }
+    Is(laid>500&&tight>200,"random layouts say something "+laid+" "+tight);
+    Console.WriteLine($"PASS berths: {hulls1} hulls checked, 150 bent layouts ({laid} open, {tight} blocked), filling, missing model, reversed axis, depth, passages, facing branches, separate marinas");
+}
+{
+    void Is(bool ok,string what){if(!ok)throw new Exception("Marina panel: "+what);}
+    BoatSource Boat1(string name,float length,float width,float draft,bool floats=true)=>new BoatSource{id="StaticObjectPrefab:"+name,name=name,floating=floats,
+        min=new Vector3(-width/2,-draft,-length/2),max=new Vector3(width/2,3,length/2)};
+    // The measures are made up: the package is not installed, and only the names are known.
+    var motor=Boat1("MotorBoat_LowTri",7,2.5f,.8f);var sail2=Boat1("Sailboat_LowTri",11,3.4f,1.8f);var large1=Boat1("PropBoat01",26.15f,7.44f,2.63f);
+    BoatCatalog With(params BoatSource[] s)=>BoatCatalog.Build(s);
+    var stock=With(motor,sail2,large1);
+    MarinaScene Scene(){
+        var s=new MarinaScene{depth=_=>5f};
+        s.sections.Add(new MarinaSection{id="a",axis=new List<Vector2>{new(0,0),new(60,0)},width=2.5f});
+        s.sections.Add(new MarinaSection{id="b",axis=new List<Vector2>{new(0,300),new(60,300)},width=2.5f});
+        return s;
+    }
+    var options=new System.Text.Json.JsonSerializerOptions{IncludeFields=true,WriteIndented=true,Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping};
+    string Text(MarinaState s)=>System.Text.Json.JsonSerializer.Serialize(s,options);
+    string Said(MarinaState s)=>string.Join(",",Array.ConvertAll(s.notes,n=>n.id+n.count));
+    var samples=new SortedDictionary<string,MarinaState>(StringComparer.Ordinal);
+    // No pontoon: no panel, and no command does anything.
+    var nobody=new MarinaPanel(new MarinaScene(),()=>stock);
+    Is(nobody.State()==null&&nobody.Layout.all.Count==0,"no pontoon, no state");
+    foreach(var c in new[]{"on","select:a","side:left","fill:5","type:","","x:y"})Is(!nobody.Command(c),"command without a pontoon "+c);
+
+    var scene1=Scene();var panel=new MarinaPanel(scene1,()=>stock);
+    MarinaState Now()=>panel.State();
+    MarinaSettings A()=>scene1.sections[0].boats;MarinaSettings B()=>scene1.sections[1].boats;
+    Is(Now().selected=="a"&&!Now().on&&Now().places==0&&Now().capacity==0&&Now().notes.Length==0&&Now().sections.Length==2,"an empty pontoon");samples["empty pontoon"]=Now();
+    foreach(var c in new[]{"side:left","lie:along","interval:1","fill:5","random","size:small","type:"+motor.id})Is(!panel.Command(c),"an empty pontoon takes "+c);
+    Is(panel.Command("on"),"switch on");
+    Is(Now().on&&!Now().alongside&&Now().side=="both"&&Now().random&&Now().interval==3&&Now().fill==75,"defaults");
+    Is(A().types.Count==2&&!A().types.Exists(m=>m.name=="PropBoat01")&&Now().capacity>0&&Now().filled==(int)Math.Floor(Now().capacity*.75f+.5f)&&Now().visible==Now().filled&&Now().notes.Length==0,"the large boat is not put in unasked");
+    samples["marina"]=Now();
+    Is(ReferenceEquals(Now(),Now())&&ReferenceEquals(panel.Layout,panel.Layout),"state and layout are kept");
+    // One layout behind the counts.
+    void Agree(string what){var count=panel.Layout.Of(Now().selected);Is(count.capacity==Now().capacity&&count.filled==Now().filled&&count.visible==Now().visible,what+" counts are those of the layout");}
+    Agree("marina");
+    string other=Text(Now());
+    // The second pontoon has its own settings.
+    Is(panel.Command("select:b")&&!panel.Command("select:b")&&!panel.Command("select:c")&&Now().selected=="b"&&!Now().on,"choose the second one");
+    Is(panel.Command("on")&&panel.Command("side:left")&&panel.Command("lie:along")&&panel.Command("interval:1.2")&&panel.Command("fill:100")&&panel.Command("random")&&panel.Command("type:"+motor.id),"set the second one");
+    Is(Now().side=="left"&&Now().alongside&&Now().interval==1&&Now().fill==100&&!Now().random&&B().types.Count==1&&Now().filled==Now().capacity&&Now().capacity==5,"second marina "+Now().capacity);Agree("second");
+    samples["second marina"]=Now();
+    panel.Command("select:a");
+    var again=Now();again.sections[1].on=false;Is(Text(again)==other,"the first one has not felt it");panel.Touch();
+    // Limits and nonsense.
+    foreach(var (c,want) in new[]{("interval:-3",0f),("interval:99",MarinaPanel.MaxInterval),("interval:2.7",2.5f)})Is(panel.Command(c)&&Now().interval==want,c);
+    foreach(var (c,want) in new[]{("fill:-5",0),("fill:500",100),("fill:33.4",33)})Is(panel.Command(c)&&Now().fill==want,c);
+    string calm=Text(Now());
+    foreach(var c in new[]{"interval:","interval:NaN","interval:1e99","interval:1,5","fill:x","fill:Infinity","side:up","side:","side:both","lie:","lie:end","size:huge","type:nobody","type:","select:","remove","","interval:2.5","fill:33"})
+        Is(!panel.Command(c)&&Text(Now())==calm,"nonsense "+c);
+    // Pontoon and marina there and back: the choice stays, and nothing is picked a second time.
+    panel.Command("size:small");panel.Command("fill:75");panel.Command("interval:3");var held=Text(Now());int kinds=A().types.Count;
+    Is(panel.Command("on")&&!Now().on&&Now().capacity==0&&A().types.Count==kinds,"back to a pontoon");
+    Is(panel.Command("on")&&Text(Now())==held,"the same marina again");
+    Is(scene1.sections[0].axis.Count==2&&scene1.sections[0].width==2.5f,"the axis stays");
+    // Cancel takes both back, apply keeps both.
+    panel.Cancel();Is(!A().on&&!B().on&&A().types.Count==0&&!Now().on,"cancel both");
+    panel.Command("on");panel.Command("fill:40");panel.Apply();panel.Command("fill:90");panel.Command("size:small");panel.Command("select:b");panel.Command("on");
+    scene1.sections.Add(new MarinaSection{id="c",axis=new List<Vector2>{new(0,600),new(60,600)},width=2.5f});panel.Touch();panel.Command("select:c");panel.Command("on");
+    panel.Cancel();Is(A().on&&Math.Abs(A().fill-.4f)<.001f&&A().types.Count==2&&!B().on&&!scene1.sections[2].boats.on,"cancel after apply");
+    A().types.Clear();panel.Cancel();Is(A().types.Count==2,"the remembered settings are a copy");
+    // The chosen pontoon is removed.
+    scene1.sections.RemoveAt(2);panel.Touch();Is(Now().selected=="a","the chosen pontoon is gone");
+    // Sizes switch whole groups.
+    Is(panel.Command("size:large")&&A().types.Count==3&&Now().sizes[2].picked==1,"large boats on request");samples["large boats"]=Now();
+    Is(panel.Command("size:large")&&panel.Command("size:small")&&panel.Command("size:medium")&&A().types.Count==0&&Said(Now())=="noTypes1","nothing picked");samples["no types"]=Now();
+
+    // The catalog changes under an open panel.
+    var scene2=Scene();var live=stock;var second=new MarinaPanel(scene2,()=>live);
+    second.Command("on");second.Command("fill:100");var full2=second.State();string berths1=string.Join(";",second.Layout.all.ConvertAll(b=>b.key+b.type+b.filled+b.origin));
+    live=With(motor,large1);var part=second.State();
+    Is(part.capacity==full2.capacity&&part.filled==full2.filled&&part.visible<full2.visible&&part.visible>0&&Said(part)=="missing1","a model is gone "+Said(part));
+    Is(string.Join("",Array.ConvertAll(part.boats,b=>b.key))==string.Join("",Array.ConvertAll(full2.boats,b=>b.key))&&string.Join(";",second.Layout.all.ConvertAll(b=>b.key+b.type+b.filled+b.origin))==berths1,"cards and places stand");
+    samples["model gone"]=part;
+    live=With();var none2=second.State();Is(none2.visible==0&&none2.filled==full2.filled&&Said(none2)=="missing2","all models gone");samples["all gone"]=none2;
+    live=stock;Is(Text(second.State())==Text(full2),"all models back");
+    var longer=sail2;longer.max.z+=2;live=With(motor,longer,large1);
+    Is(Said(second.State())=="changed1"&&second.State().visible<full2.visible,"a model has changed");samples["model changed"]=second.State();
+    Is(second.Command("type:"+sail2.id)&&second.State().notes.Length==0&&second.State().visible==second.State().filled&&scene2.sections[0].boats.types.Count==2,"taken anew with its present measures");
+    // A model that is gone can be dropped, and then it cannot be picked.
+    live=With(motor);Is(second.Command("type:"+sail2.id)&&second.State().boats.Length==1&&!second.Command("type:"+sail2.id),"drop a missing model");
+
+    // Empty states.
+    MarinaState First(BoatCatalog c,Action<MarinaScene> set=null){var s=Scene();s.sections.RemoveAt(1);set?.Invoke(s);var p=new MarinaPanel(s,()=>c);p.Command("on");return p.State();}
+    samples["no models"]=First(With());Is(Said(samples["no models"])=="noModels1"&&samples["no models"].capacity==0&&samples["no models"].boats.Length==0,"no models");
+    Is(Said(First(null))=="noModels1","no catalog");
+    samples["only large"]=First(With(large1));Is(Said(samples["only large"])=="onlyLarge1"&&samples["only large"].capacity==0&&!samples["only large"].boats[0].picked,"only large boats: none is put in");
+    samples["depth unknown"]=First(stock,s=>s.depth=null);
+    Is(Said(samples["depth unknown"])=="unknownDepth1"&&samples["depth unknown"].capacity==0&&samples["depth unknown"].blocked.Length==1&&samples["depth unknown"].blocked[0].count==samples["depth unknown"].places,"depth unknown");
+    samples["depth partly known"]=First(stock,s=>s.depth=q=>q.x>40?null:q.x<10?.5f:5f);
+    Is(Said(samples["depth partly known"])=="unknownDepth1"&&samples["depth partly known"].capacity>0&&samples["depth partly known"].blocked.Length==2,"depth partly known");
+    samples["on land"]=First(stock,s=>s.depth=_=>-1f);Is(Said(samples["on land"])=="allBlocked1"&&samples["on land"].blocked[0].id=="land","on land");
+    samples["too short"]=First(stock,s=>s.sections[0].axis=new List<Vector2>{new(0,0),new(2,0)});Is(Said(samples["too short"])=="noRoom1","too short");
+    var strange=motor;strange.floating=false;samples["draft unknown"]=First(With(strange));
+    Is(Said(samples["draft unknown"])=="unknownDraft1,allBlocked1"&&samples["draft unknown"].boats[0].draft==-1,"draft unknown "+Said(samples["draft unknown"]));
+    // Thumbnails come from outside and may be absent.
+    {
+        var s=Scene();var p=new MarinaPanel(s,()=>stock,m=>m.name=="PropBoat01"?"coui://thumb":null);
+        Is(Array.ConvertAll(p.State().boats,b=>b.icon) is var icons&&string.Join("|",icons)=="coui://thumb||","thumbnails");
+    }
+    // The samples are what the panel test reads. PIERBUILDER_SAMPLES=1 writes them anew.
+    string fixture=System.IO.Path.Combine(AppContext.BaseDirectory,"../../../marina-states.json");
+    string fresh=System.Text.Json.JsonSerializer.Serialize(samples,options).Replace("\r\n","\n")+"\n";
+    if(Environment.GetEnvironmentVariable("PIERBUILDER_SAMPLES")=="1")System.IO.File.WriteAllText(fixture,fresh);
+    Is(System.IO.File.Exists(fixture)&&System.IO.File.ReadAllText(fixture).Replace("\r\n","\n")==fresh,"Tests/marina-states.json is out of date, run the tests with PIERBUILDER_SAMPLES=1");
+    Console.WriteLine($"PASS marina panel: two pontoons, commands, cancel and apply, catalog changes, {samples.Count} states shared with the panel test");
+}
+// A pier on the shore, two pontoons joined to it by real flights, and a shoal between them. For the preview and for the whole chain.
+var covePier=new List<Vector2>{new(-12,-6),new(0,-6),new(0,58),new(-12,58)};
+var coveArms=new[]{new List<Vector2>{new(0,0),new(40,0),new(66,-9)},new List<Vector2>{new(0,46),new(62,46)}};
+float? CoveBed(Vector2 q,float shoal)=>q.x<-1?-1:q.x>80?null:(q-new Vector2(30,20)).magnitude<9+shoal?.6f:4;
+MarinaScene Cove(Func<Vector2,float?> bed){
+    var s=new MarinaScene{depth=bed,decks=new List<List<Vector2>>{covePier}};var links=new List<Link>();
+    for(int i=0;i<coveArms.Length;i++){
+        s.sections.Add(new MarinaSection{id=i==0?"a":"b",axis=new List<Vector2>(coveArms[i]),width=2.5f,level=.4f});
+        var ring=WalkPath.Outline(coveArms[i],2.5f);int touch=-1;
+        for(int k=0;k<ring.Count;k++)if(Math.Abs(ring[k].x)<.01f&&Math.Abs(ring[(k+1)%ring.Count].x)<.01f)touch=k;
+        var flight=Flight.Create(covePier,1,2,ring,touch,.4f,Way.Auto,2,out var why);if(flight?.cut==null)throw new Exception("Cove: flight "+why);
+        links.Add(new Link{partA=0,partB=i+1,flight=flight});
+    }
+    s.zones=Passage.Zones(links);return s;
+}
+{
+    void Is(bool ok,string what){if(!ok)throw new Exception("Marina preview: "+what);}
+    BoatSource Boat2(string name,float length,float width,float draft)=>new BoatSource{id="StaticObjectPrefab:"+name,name=name,floating=true,
+        min=new Vector3(-width/2,-draft,-length/2),max=new Vector3(width/2,3,length/2)};
+    var stock1=BoatCatalog.Build(new[]{Boat2("MotorBoat_LowTri",7,2.5f,.8f),Boat2("Sailboat_LowTri",11,3.4f,1.8f)});
+    var poor1=BoatCatalog.Build(new[]{Boat2("MotorBoat_LowTri",7,2.5f,.8f)});
+    var pier1=covePier;var arms=coveArms;float shoal=0;
+    float? Bed(Vector2 q)=>CoveBed(q,shoal);
+    MarinaScene Harbour()=>Cove(Bed);
+    var harbour=Harbour();var now1=stock1;var view=new MarinaPanel(harbour,()=>now1);
+    string Drawn(MarinaPanel p)=>string.Join("|",p.Marks.ConvertAll(m=>m.kind+m.section.id+m.berth?.key+string.Join(",",m.points)));
+    int Count1(MarkKind kind,string id)=>view.Marks.FindAll(m=>m.kind==kind&&m.section.id==id).Count;
+    // Every mark against the layout and the counts of the panel.
+    void Match(string what){
+        var berths=view.Layout;var marks=view.Marks;
+        foreach(var id in new[]{"a","b"}){
+            var c=berths.Of(id);
+            Is(Count1(MarkKind.Boat,id)==c.visible&&Count1(MarkKind.Missing,id)==c.filled-c.visible&&Count1(MarkKind.Free,id)==c.capacity-c.filled,what+" counts "+id);
+            Is(Count1(MarkKind.Axis,id)==1&&Count1(MarkKind.Arrow,id)==harbour.sections[id=="a"?0:1].axis.Count-1,what+" direction "+id);
+        }
+        var drawn=marks.FindAll(m=>m.berth!=null);
+        Is(drawn.TrueForAll(m=>m.closed&&ReferenceEquals(m.points,m.berth.hull)&&berths.all.Contains(m.berth)&&m.berth.branch==m.section.id),what+" outlines of the layout");
+        Is(new HashSet<Berth>(drawn.ConvertAll(m=>m.berth)).Count==drawn.Count,what+" drawn once");
+        var s=view.State();Is(berths.Of(s.selected).capacity==s.capacity&&berths.Of(s.selected).filled==s.filled&&berths.Of(s.selected).visible==s.visible,what+" panel");
+        Is(ReferenceEquals(view.Marks,marks),what+" marks are kept between frames");
+    }
+    Match("empty pontoons");Is(view.Marks.TrueForAll(m=>m.berth==null),"empty pontoons show only the direction");
+    // The arrows point the way of the axis, on the axis, and the nodes stay as they were.
+    foreach(var m in view.Marks)if(m.kind==MarkKind.Arrow){
+        var heads=view.Marks.FindAll(o=>o.kind==MarkKind.Arrow&&o.section==m.section);int seg=heads.FindIndex(o=>ReferenceEquals(o.points,m.points));
+        Vector2 p0=m.section.axis[seg],p1=m.section.axis[seg+1],along1=(p1-p0).normalized,aim=m.points[1]-(m.points[0]+m.points[2])*.5f;
+        Is(Vector2.Dot(aim.normalized,along1)>.999f&&Math.Abs((m.points[1]-p0).x*along1.y-(m.points[1]-p0).y*along1.x)<.001f&&Vector2.Dot(m.points[1]-p0,along1)<(p1-p0).magnitude,"arrow on its segment");
+    }
+    for(int i=0;i<2;i++){Is(harbour.sections[i].axis.Count==arms[i].Count,"nodes");for(int k=0;k<arms[i].Count;k++)Is(harbour.sections[i].axis[k]==arms[i][k],"nodes stand");}
+    // The axis walked the other way: the arrow turns, and what was left becomes right.
+    {
+        var s=new MarinaScene{depth=_=>4};foreach(bool flipped in new[]{false,true}){var line=new List<Vector2>{new(0,0),new(40,0)};if(flipped)line.Reverse();s.sections.Add(new MarinaSection{id=flipped?"t":"s",axis=line,width=2.5f});if(flipped)foreach(int at1 in new[]{0,1})line[at1]+=new Vector2(0,200);}
+        var p=new MarinaPanel(s,()=>stock1);foreach(var id in new[]{"s","t"}){p.Command("select:"+id);p.Command("on");p.Command("side:left");}
+        Is(p.Marks.FindAll(m=>m.berth!=null).TrueForAll(m=>m.berth.outward.y>0==(m.section.id=="s"))&&p.Marks.Exists(m=>m.section.id=="t"&&m.berth!=null),"left goes by the arrow");
+        Is(p.Marks.FindAll(m=>m.kind==MarkKind.Arrow).TrueForAll(m=>(m.points[1].x>m.points[0].x)==(m.section.id=="s")),"arrow turns with the axis");
+    }
+    {
+        var s=new MarinaScene();foreach(var line in new[]{null,new List<Vector2>(),new List<Vector2>{new(1,1)},new List<Vector2>{new(1,1),new(1,1)}})s.sections.Add(new MarinaSection{id="n"+s.sections.Count,axis=line,width=2});
+        Is(new MarinaPanel(s,()=>null).Marks.TrueForAll(m=>m.kind==MarkKind.Axis),"a pontoon not drawn yet has no arrow");
+    }
+    // Set up, then cancel: the preview is what it was, also after an apply.
+    string bare1=Drawn(view);
+    view.Command("on");view.Command("fill:60");Match("first marina");
+    view.Command("select:b");view.Command("on");view.Command("lie:along");view.Command("fill:80");view.Command("interval:1.5");Match("second marina");
+    foreach(var id in new[]{"a","b"})Is(Count1(MarkKind.Boat,id)>0&&Count1(MarkKind.Free,id)>0,"both kinds on "+id);
+    string set1=Drawn(view);Is(set1!=bare1,"settings show");
+    view.Command("select:a");Is(Drawn(view)==set1,"choosing another pontoon moves nothing");
+    view.Cancel();Is(Drawn(view)==bare1,"cancel takes the preview back");Match("cancel");
+    foreach(var c in new[]{"select:a","on","fill:60","select:b","on","lie:along","fill:80","interval:1.5"})view.Command(c);
+    Is(Drawn(view)==set1,"the same settings, the same preview");view.Apply();
+    foreach(var c in new[]{"side:left","fill:0","random","type:StaticObjectPrefab:MotorBoat_LowTri","on"}){Is(view.Command(c)&&Drawn(view)!=set1,"preview follows "+c);Match(c);}
+    view.Cancel();Is(Drawn(view)==set1,"cancel goes back to what was applied");
+    // The depth and the catalog change by themselves, without a command.
+    int before1=view.Layout.Of("a").capacity;shoal=6;Is(Drawn(view)==set1,"not measured anew yet");
+    harbour.depthVersion++;Match("shoal");Is(view.Layout.Of("a").capacity<before1&&view.State().capacity+0<=before1,"the shoal takes places");
+    foreach(var m in view.Marks)if(m.berth!=null)foreach(var spot in m.points)Is(Bed(spot)>.6f,"no boat over the shoal");
+    shoal=0;harbour.depthVersion++;Is(Drawn(view)==set1,"the shoal is gone");
+    now1=poor1;Match("model gone");Is(Count1(MarkKind.Missing,"a")>0&&Drawn(view).Replace("Missing","Boat")==set1,"a missing model changes the kind of line only");
+    now1=BoatCatalog.Build(null);Match("all gone");Is(Count1(MarkKind.Boat,"a")+Count1(MarkKind.Boat,"b")==0,"no models");
+    now1=stock1;Is(Drawn(view)==set1,"models back");
+    // Two views of one plan and the same input agree.
+    {
+        var twin1=new MarinaPanel(Harbour(),()=>stock1);foreach(var c in new[]{"on","fill:60","select:b","on","lie:along","fill:80","interval:1.5"})twin1.Command(c);
+        Is(Drawn(twin1)==set1,"the preview is repeatable");
+    }
+    if(Environment.GetEnvironmentVariable("PIERBUILDER_SAMPLES")=="1"){
+        now1=poor1;var svg=new System.Text.StringBuilder();var inv=System.Globalization.CultureInfo.InvariantCulture;
+        string P(IEnumerable<Vector2> l){var parts=new List<string>();foreach(var q in l)parts.Add(q.x.ToString("0.###",inv)+","+(-q.y).ToString("0.###",inv));return string.Join(" ",parts);}
+        svg.Append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-15 -64 100 86\" width=\"1200\" height=\"1032\" font-family=\"sans-serif\" font-size=\"1.7\" fill=\"#e6edf3\"><rect x=\"-15\" y=\"-64\" width=\"100\" height=\"86\" fill=\"#2f5a74\"/><rect x=\"-15\" y=\"-64\" width=\"14\" height=\"86\" fill=\"#6f8b62\"/><circle cx=\"30\" cy=\"-20\" r=\"9\" fill=\"#b9a26b\"/>\n");
+        svg.Append("<polygon points=\""+P(pier1)+"\" fill=\"#8a5f3c\"/>\n");
+        foreach(var s in harbour.sections)svg.Append("<polygon points=\""+P(WalkPath.Outline(s.axis,s.width))+"\" fill=\"#b98958\"/>\n");
+        foreach(var z in harbour.zones)svg.Append("<polygon points=\""+P(z)+"\" fill=\"#50c4ef\" fill-opacity=\".35\"/>\n");
+        foreach(var m in view.Marks){
+            string ink=m.kind==MarkKind.Boat?"#ffffff":m.kind==MarkKind.Missing?"#ffbd40":m.kind==MarkKind.Free?"#48eb61":"#b0dbff";
+            svg.Append((m.closed?"<polygon":"<polyline")+" points=\""+P(m.points)+"\" fill=\""+(m.kind==MarkKind.Boat?"#ffffff":"none")+"\" fill-opacity=\".18\" stroke=\""+ink+"\" stroke-width=\".25\""+(m.kind==MarkKind.Free||m.kind==MarkKind.Missing?" stroke-dasharray=\"1 .7\"":"")+"/>\n");
+        }
+        string[] legend={"#ffffff","судно","#ffbd40","место занято, модели нет в игре","#48eb61","свободное место","#b0dbff","ось и её направление"};
+        for(int i=0;i<4;i++)svg.Append($"<rect x=\"{-13+new[]{0,12,43,64}[i]}\" y=\"19\" width=\"2\" height=\"1\" fill=\"{legend[i*2]}\"/><text x=\"{-10+new[]{0,12,43,64}[i]}\" y=\"20\">{legend[i*2+1]}</text>\n");
+        svg.Append("<text x=\"25.5\" y=\"-19.4\" fill=\"#40351c\">мель 0,6 м</text></svg>\n");
+        System.IO.File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"../../../../docs/marina/C/03-scene.svg"),svg.ToString());now1=stock1;
+    }
+    Console.WriteLine($"PASS marina preview: {view.Marks.Count} lines from the layout, direction, cancel, depth and catalog changes");
+}
+{
+    void Is(bool ok,string what){if(!ok)throw new Exception("Boat plan: "+what);}
+    BoatSource Boat3(string name,float length,float width,float draft,float lift=0)=>new BoatSource{id="StaticObjectPrefab:"+name,name=name,floating=true,lift=lift,
+        min=new Vector3(-width/2,-draft,-length/2),max=new Vector3(width/2,3,length/2-.6f)};
+    var m0=Boat3("MotorBoat_LowTri",7,2.5f,.8f);var m1=Boat3("Sailboat_LowTri",11,3.4f,1.8f,.25f);
+    var both1=BoatCatalog.Build(new[]{m0,m1});var some=BoatCatalog.Build(new[]{m0});
+    // A pretended game: the records and the objects of two piers, with a boat of the game itself.
+    var world=new Dictionary<long,HeldBoat>();var book=new List<HeldBoat>();long last1=100;
+    var outside=new HeldBoat{id=7,owner="other",branch="a",berth="a/0/L/0",model=m0.id,alive=true,origin=new(3,3),forward=new(1,0)};
+    void Reset(){world.Clear();book.Clear();world[7]=outside;book.Add(outside);}
+    void Do(BoatPlan plan){
+        foreach(var s in plan.steps){
+            if(s.act==BoatAct.Forget){book.RemoveAt(book.FindIndex(h=>h.id==s.id&&h.owner=="me"));continue;}
+            if(s.act==BoatAct.Remove||s.act==BoatAct.Replace){Is(world[s.id].owner=="me","touches a foreign boat");world.Remove(s.id);book.RemoveAll(h=>h.id==s.id);}
+            if(s.act==BoatAct.Remove||s.act==BoatAct.Keep)continue;
+            long id=s.act==BoatAct.Move?s.id:++last1;
+            var made=new HeldBoat{id=id,owner="me",branch=s.branch,berth=s.berth,model=s.model.key,alive=true,origin=s.origin,forward=s.forward,height=s.height};
+            if(s.act==BoatAct.Move){Is(world[id].model==s.model.key,"a move changes the model");book.RemoveAll(h=>h.id==id);}
+            world[id]=made;book.Add(made);
+        }
+        Is(world.ContainsKey(7)&&world[7].Equals(outside)&&book.Contains(outside),"the foreign boat stands");
+    }
+    var bed3=new Func<Vector2,float?>(_=>5f);MarinaScene scene3=null;MarinaPanel panel3=null;var cat3=both1;
+    void Open(){
+        scene3=new MarinaScene{depth=q=>bed3(q)};bed3=_=>5f;cat3=both1;
+        foreach(var (id,y) in new[]{("a",0f),("b",300f)})scene3.sections.Add(new MarinaSection{id=id,axis=new List<Vector2>{new(0,y),new(60,y)},width=2.5f,water=10});
+        panel3=new MarinaPanel(scene3,()=>cat3);
+        foreach(var c in new[]{"on","fill:60","select:b","on","fill:50","lie:along","select:a"})panel3.Command(c);
+        Reset();
+    }
+    BoatPlan Plan1()=>BoatPlan.Make(BoatIntent.Apply,"me",book,scene3,panel3.Layout);
+    string Tally(BoatPlan p){var n=new int[6];foreach(var s in p.steps)n[(int)s.act]++;return string.Join("/",n);}
+    List<HeldBoat> Mine()=>book.FindAll(h=>h.owner=="me");
+    // Built as laid out: every visible boat once, at its place, and a second apply has nothing to do.
+    void Settle(string what){
+        Do(Plan1());var again1=Plan1();Is(again1.Changes==0,what+" twice "+Tally(again1));
+        var ids=again1.steps.ConvertAll(s=>s.id);
+        Do(again1);Is(Tally(Plan1())==Tally(again1),what+" kept");
+        foreach(var b in panel3.Layout.all)if(b.visible){
+            var there=Mine().FindAll(h=>h.berth==b.key);var model=scene3.sections.Find(s=>s.id==b.branch).boats.types[b.type];
+            Is(there.Count==1&&there[0].model==model.key&&(there[0].origin-b.origin).magnitude<.003f&&Math.Abs(there[0].height-10-model.lift)<.051f,what+" boat at "+b.key);
+        }
+    }
+    void Exact(string what){Settle(what);Is(Mine().Count==panel3.Layout.Visible&&world.Count==Mine().Count+1,what+" nothing left over");}
+    Open();var first1=Plan1();
+    Is(first1.steps.TrueForAll(s=>s.act==BoatAct.Create&&s.id==0)&&first1.steps.Count==panel3.Layout.Visible&&first1.waiting.Count==0,"first apply creates");
+    Exact("first");string built=string.Join(",",Mine().ConvertAll(h=>h.id));
+    // Preview, cancel and a plan that is not there touch nothing.
+    panel3.Command("fill:10");
+    foreach(var intent in new[]{BoatIntent.Preview,BoatIntent.Cancel})Is(BoatPlan.Make(intent,"me",book,scene3,panel3.Layout).steps.Count==0,"no steps on "+intent);
+    Is(BoatPlan.Make(BoatIntent.Apply,"me",book).steps.Count==0&&BoatPlan.Make(BoatIntent.Apply,"me",book,scene3).steps.Count==0,"no plan, no verdict");
+    panel3.Command("fill:60");Is(Plan1().Changes==0&&string.Join(",",Mine().ConvertAll(h=>h.id))==built,"back to the old settings: nothing to do");
+    // Filling, one branch at a time.
+    string OfB()=>string.Join(",",Mine().FindAll(h=>h.branch=="b").ConvertAll(h=>h.id));string bIds=OfB();
+    panel3.Command("fill:90");var more1=Plan1();Is(more1.steps.TrueForAll(s=>s.act==BoatAct.Keep||s.act==BoatAct.Create)&&more1.Changes>0,"more boats: the old ones stay");Exact("more");
+    panel3.Command("fill:30");var less=Plan1();Is(less.steps.TrueForAll(s=>s.act==BoatAct.Keep||s.act==BoatAct.Remove)&&less.Changes>0,"fewer boats: only removals");Exact("fewer");
+    Is(OfB()==bIds,"the other branch is not touched");
+    // The water and the axis move the boats, they are not built anew.
+    foreach(var s in scene3.sections)s.water=10.03f;Is(Plan1().Changes==0,"ripples");
+    foreach(var s in scene3.sections)s.water=11;var rise1=Plan1();Is(rise1.steps.TrueForAll(s=>s.act==BoatAct.Move),"the water rises "+Tally(rise1));Do(rise1);Is(Plan1().Changes==0,"risen");foreach(var s in scene3.sections)s.water=10;Exact("water back");
+    for(int i=0;i<2;i++)scene3.sections[0].axis[i]+=new Vector2(0,2);panel3.Touch();
+    var shift=Plan1();Is(shift.steps.TrueForAll(s=>s.act==(s.branch=="a"?BoatAct.Move:BoatAct.Keep)),"a moved branch "+Tally(shift));Exact("moved");
+    // A model dropped or taken anew.
+    panel3.Command("fill:100");Exact("full");
+    panel3.Command("type:"+m1.id);var swap=Plan1();Is(swap.steps.Exists(s=>s.act==BoatAct.Replace||s.act==BoatAct.Create)&&swap.steps.TrueForAll(s=>s.act==BoatAct.Remove||s.model.key==m0.id||s.branch=="b"),"a model is dropped");Exact("dropped model");
+    panel3.Command("type:"+m1.id);Exact("model picked again");
+    // The draw off: some boats change their model in place.
+    panel3.Command("random");var redraw=Plan1();Is(redraw.steps.Exists(s=>s.act==BoatAct.Replace)&&redraw.steps.TrueForAll(s=>s.act==BoatAct.Replace||s.act==BoatAct.Keep),"changed models are replaced in place "+Tally(redraw));Exact("redraw");
+    // The package goes: objects and choice stay. The game loses the objects: they wait, and come back with the package.
+    string full3=string.Join(",",Mine().ConvertAll(h=>h.id));
+    cat3=some;var lost1=Plan1();Is(lost1.Changes==0&&lost1.steps.Exists(s=>s.wait==BoatWait.Model)&&lost1.waiting.Count==0,"package gone");
+    Is(scene3.sections.TrueForAll(s=>s.boats.types.Exists(t=>t.key==m1.id)),"the choice stays");
+    cat3=both1;Is(Plan1().Changes==0&&string.Join(",",Mine().ConvertAll(h=>h.id))==full3,"package back");
+    cat3=some;for(int i=0;i<book.Count;i++)if(book[i].owner=="me"&&book[i].model==m1.id){var h=book[i];h.alive=false;book[i]=h;world.Remove(h.id);}
+    int goneN=Mine().FindAll(h=>!h.alive).Count;var bare3=Plan1();
+    Is(goneN>0&&bare3.steps.FindAll(s=>s.act==BoatAct.Forget).Count==goneN&&bare3.Changes==goneN&&bare3.waiting.Count==goneN&&bare3.waiting.TrueForAll(s=>s.wait==BoatWait.Model&&s.model.key==m1.id&&s.id==0),"lost objects wait for the package");
+    Do(bare3);Is(Plan1().Changes==0,"waiting is not a change");
+    cat3=both1;var home3=Plan1();Is(home3.steps.FindAll(s=>s.act==BoatAct.Create).Count==goneN&&home3.Changes==goneN,"the package brings back what was lost");Exact("restored");
+    // The depth is not known for a while: nothing is removed, replaced or created, on any place.
+    foreach(var unknown in new Func<Vector2,float?>[]{_=>null,q=>q.x<30?null:5f,q=>q.x>50?null:5f}){
+        Open();Exact("before the depth goes");string was3=string.Join(",",Mine().ConvertAll(h=>h.id));
+        bed3=unknown;scene3.depthReady=false;scene3.depthVersion++;
+        var blind=Plan1();Is(blind.Changes==0&&blind.steps.Count==Mine().Count&&blind.steps.Exists(s=>s.wait==BoatWait.Depth),"depth unknown for a while "+Tally(blind));
+        panel3.Command("fill:80");Is(Plan1().Changes==0,"more boats wait for the depth");
+        panel3.Command("fill:60");bed3=_=>5f;scene3.depthReady=true;scene3.depthVersion++;
+        Is(Plan1().Changes==0&&string.Join(",",Mine().ConvertAll(h=>h.id))==was3,"the depth is back");
+    }
+    // What the player takes away goes, known depth or not.
+    foreach(var (c,remain) in new[]{("on",0),("fill:0",0),("size:small",-1),("side:left",-1)}){
+        Open();Settle("before "+c);int total1=Mine().FindAll(h=>h.branch=="a").Count;bed3=_=>null;scene3.depthReady=false;scene3.depthVersion++;
+        panel3.Command(c);var cut1=Plan1();Is(cut1.steps.TrueForAll(s=>s.act==BoatAct.Keep||s.act==BoatAct.Remove&&s.branch=="a")&&cut1.Changes>0,"taken away without a depth "+c);Do(cut1);
+        var rest1=Mine().FindAll(h=>h.branch=="a");Is(remain==0?rest1.Count==0:rest1.Count<total1&&rest1.TrueForAll(h=>c=="size:small"?h.model==m1.id:h.berth.Contains("/L/")),"left after "+c+" "+rest1.Count);
+    }
+    // Measured, and part of it stays unknown, as at the edge of a map: boats there stay, the rest follows the settings.
+    Open();panel3.Command("fill:100");Exact("before the edge");bed3=q=>q.x>40&&q.y<100?null:5f;scene3.depthVersion++;
+    var edge1=Plan1();Is(edge1.steps.Exists(s=>s.wait==BoatWait.Depth)&&edge1.Changes==0,"boats at the edge stay "+Tally(edge1));
+    panel3.Command("fill:20");Is(Plan1().steps.Exists(s=>s.act==BoatAct.Remove)&&Plan1().steps.TrueForAll(s=>s.act!=BoatAct.Remove||world[s.id].origin.x<43),"known places follow the settings");
+    // A shoal that has been measured is a verdict.
+    Open();panel3.Command("fill:100");Exact("before the shoal");bed3=q=>q.x<20?.2f:5f;scene3.depthVersion++;Is(Plan1().steps.FindAll(s=>s.act==BoatAct.Remove).Count>0,"a shoal takes boats");Exact("shoal");
+    // Only the held type lacks the depth, a shorter one would fit: no exchange on half the knowledge.
+    Open();foreach(var c in new[]{"fill:100","size:small"})panel3.Command(c);Exact("long boats");panel3.Command("size:small");
+    bed3=q=>q.y>9?null:5f;scene3.depthVersion++;
+    var half3=Plan1();Is(panel3.Layout.all.Exists(b=>b.branch=="a"&&b.Open&&b.unsure.Count>0&&Mine().Exists(h=>h.berth==b.key))&&!half3.steps.Exists(s=>s.act==BoatAct.Replace&&s.berth.StartsWith("a/0/L")),"no exchange for want of depth");
+    // No water level: boats stay at their height, new ones wait.
+    Open();foreach(var s in scene3.sections)s.water=null;var dry3=Plan1();Is(dry3.steps.Count==0&&dry3.waiting.Count==panel3.Layout.Visible&&dry3.waiting.TrueForAll(s=>s.wait==BoatWait.Water),"no water, no boats yet");
+    foreach(var s in scene3.sections)s.water=10;Exact("water known");foreach(var s in scene3.sections)s.water=null;Is(Plan1().Changes==0,"the water level is lost");
+    // The axis moves while the water or the package is away: nothing follows it onto a stale height, and nothing is put onto what stays.
+    void Slide(float by){for(int i=0;i<2;i++)scene3.sections[0].axis[i]+=new Vector2(by,0);panel3.Touch();}
+    foreach(float? sea1 in new float?[]{null,float.NaN,float.PositiveInfinity,float.NegativeInfinity}){
+        Open();panel3.Command("fill:100");Exact("before the water goes");string ids3=string.Join(",",Mine().ConvertAll(h=>h.id+":"+h.origin+h.height));
+        foreach(var s in scene3.sections)s.water=sea1;Slide(2.5f);var p=Plan1();
+        Is(p.Changes==0&&p.steps.TrueForAll(s=>s.wait==BoatWait.Water&&Math.Abs(s.height)<100)&&p.waiting.Count==0,"no water, no move "+sea1+" "+Tally(p));
+        // Exchanges wait as well, and what the player takes away still goes.
+        panel3.Command("random");p=Plan1();Is(p.Changes==0&&p.steps.TrueForAll(s=>s.wait==BoatWait.Water),"no water, no exchange "+Tally(p));panel3.Command("random");
+        Do(Plan1());Is(string.Join(",",Mine().ConvertAll(h=>h.id+":"+h.origin+h.height))==ids3,"nothing has changed without water");
+        panel3.Command("type:"+m1.id);p=Plan1();Is(p.steps.TrueForAll(s=>s.act==BoatAct.Remove?world[s.id].model==m1.id&&s.branch=="a":s.act==BoatAct.Keep)&&p.Changes>0,"a dropped type goes without water");panel3.Command("type:"+m1.id);
+        panel3.Command("side:left");p=Plan1();Is(p.steps.TrueForAll(s=>(s.act==BoatAct.Remove)==(s.branch=="a"&&s.berth.Contains("/R/")))&&p.Changes>0,"a dropped side goes without water");panel3.Command("side:both");
+        foreach(var s in scene3.sections)s.water=10;p=Plan1();Is(p.steps.TrueForAll(s=>s.act==(s.branch=="a"?BoatAct.Move:BoatAct.Keep)),"the water is back, the boats follow "+Tally(p));Exact("water back after a move");
+    }
+    {
+        Open();panel3.Command("fill:100");Exact("before the package goes");cat3=some;Slide(4);var p=Plan1();
+        Is(p.steps.TrueForAll(s=>s.act==BoatAct.Keep||world[s.id].model==m0.id&&s.act==BoatAct.Move)&&p.steps.Exists(s=>s.wait==BoatWait.Model&&s.branch=="a"),"a boat without a model stays where it is "+Tally(p));
+        Is(p.steps.Exists(s=>s.wait==BoatWait.Room),"the others give way to it");Do(p);Is(Plan1().Changes==0,"settled without the package");
+        cat3=both1;Is(Plan1().steps.Exists(s=>s.act==BoatAct.Move),"the package is back, the boats follow");Exact("package back after a move");
+        // The draw asks for a model that is gone: the boat that is there stays until it can be exchanged.
+        cat3=some;panel3.Command("random");p=Plan1();Is(p.steps.Exists(s=>s.wait==BoatWait.Model&&s.model.key==m0.id)&&!p.steps.Exists(s=>s.act==BoatAct.Remove),"no exchange for a missing model");Do(p);Is(Plan1().Changes==0,"the exchange waits");
+        cat3=both1;Exact("exchanged");
+        var bad=Mine()[0];int at4=book.IndexOf(bad);bad.height=float.NaN;book[at4]=bad;world[bad.id]=bad;Is(Plan1().Changes==1&&Plan1().steps.Exists(s=>s.act==BoatAct.Move&&s.id==bad.id&&s.height<100),"a broken height is mended");Exact("mended");
+    }
+    foreach(bool sounded in new[]{true,false}){
+        // One branch has lost its water and stays, the other one is laid where the boats of the first still are.
+        Open();panel3.Command("fill:100");Exact("before one branch goes dry");
+        void Shift(int k,float by){for(int i=0;i<2;i++)scene3.sections[k].axis[i]+=new Vector2(0,by);panel3.Touch();}
+        scene3.sections[0].water=null;scene3.depthReady=sounded;Shift(0,600);Shift(1,-300);var p=Plan1();
+        Is(p.steps.TrueForAll(s=>s.branch!="a"||s.act==BoatAct.Keep&&s.wait!=BoatWait.None)&&p.steps.Exists(s=>s.branch=="b"&&s.wait==BoatWait.Room),"the wet branch gives way to the dry one "+Tally(p));Do(p);Is(Plan1().Changes==0,"one dry branch settled");
+        // Boats that are there follow the axis while the depth is still being measured.
+        scene3.sections[0].water=10;p=Plan1();Is(p.steps.TrueForAll(s=>s.act==BoatAct.Move||s.branch=="b"&&s.act==BoatAct.Keep&&s.wait==BoatWait.None)&&p.steps.Exists(s=>s.act==BoatAct.Move&&s.branch=="a"),"the dry branch is wet again "+Tally(p));
+        scene3.depthReady=true;Exact("both branches wet");
+    }
+    // Twins, one object under two records, dead objects, a record of a foreign object, no object at all.
+    Open();Exact("before the twins");var model3=Mine()[0];int clean=Mine().Count;
+    var twin3=model3;twin3.id=9001;twin3.origin+=new Vector2(1,0);world[9001]=twin3;book.Insert(0,twin3);
+    var odd3=model3;odd3.id=9002;odd3.model=odd3.model==m0.id?m1.id:m0.id;world[9002]=odd3;book.Insert(0,odd3);
+    var tw=Plan1();Is(tw.Changes==2&&tw.steps.FindAll(s=>s.act==BoatAct.Remove).ConvertAll(s=>s.id) is {Count:2} drop3&&drop3.Contains(9001)&&drop3.Contains(9002),"of twins the right one stays "+Tally(tw));Exact("twins");
+    book.Add(model3);var dup3=Plan1();Is(dup3.Changes==1&&dup3.steps.Exists(s=>s.act==BoatAct.Forget&&s.id==model3.id)&&dup3.steps.Exists(s=>s.act==BoatAct.Keep&&s.id==model3.id)&&!dup3.steps.Exists(s=>s.act==BoatAct.Remove),"one object, two records");Do(dup3);Exact("records");
+    var stolen=model3;stolen.id=7;book.Add(stolen);var st=Plan1();Is(st.steps.FindAll(s=>s.id==7).TrueForAll(s=>s.act==BoatAct.Forget)&&st.Changes==1,"a foreign object under our record");Do(st);
+    var nil=model3;nil.id=0;book.Add(nil);nil.berth=null;book.Add(nil);Is(Tally(Plan1())==clean+"/2/0/0/0/0","records without an object");Do(Plan1());Exact("clean");
+    {var dead=Mine()[0];book.Remove(dead);world.Remove(dead.id);dead.alive=false;book.Add(dead);var p=Plan1();Is(p.Changes==2&&p.steps.Exists(s=>s.act==BoatAct.Create&&s.berth==dead.berth),"a demolished boat is built again");Exact("demolished");}
+    Is(book.Count==clean+1&&BoatPlan.Make(BoatIntent.Apply,"me",null,scene3,panel3.Layout).steps.Count==panel3.Layout.Visible,"no records yet");
+    {
+        // Turned on the spot, and a record that names another branch than its place does.
+        int at3=book.FindIndex(h=>h.owner=="me");var h3=book[at3];h3.forward=-h3.forward;book[at3]=h3;world[h3.id]=h3;var p=Plan1();Is(p.Changes==1&&p.steps.Exists(s=>s.act==BoatAct.Move&&s.id==h3.id),"turned on the spot");Exact("turned");
+        h3=book.Find(h=>h.owner=="me");book.Remove(h3);h3.branch=h3.branch=="a"?"b":"a";book.Add(h3);world[h3.id]=h3;p=Plan1();Is(p.steps.Exists(s=>s.act==BoatAct.Remove&&s.id==h3.id),"a record at odds with itself");Exact("at odds");
+    }
+    // A branch is removed, then the whole pier.
+    scene3.sections.RemoveAt(1);panel3.Touch();var axe=Plan1();Is(axe.steps.TrueForAll(s=>s.act==(s.branch=="b"?BoatAct.Remove:BoatAct.Keep))&&axe.Changes>0,"a removed branch");Exact("branch");
+    var off=BoatPlan.Make(BoatIntent.RemoveOwner,"me",book);Is(off.steps.Count==Mine().Count&&off.steps.TrueForAll(s=>s.act==BoatAct.Remove),"the pier is removed");Do(off);Is(world.Count==1&&book.Count==1,"only the foreign boat is left");
+    // Restored from records in any order: the same steps.
+    Open();Settle("before the shuffle");var order3=new System.Random(4);panel3.Command("fill:35");panel3.Command("random");string Steps(BoatPlan p)=>string.Join(";",p.steps.ConvertAll(s=>s.act+s.berth+s.id));string plan3=Steps(Plan1());
+    for(int turn=0;turn<30;turn++){for(int i=book.Count-1;i>0;i--){int j=order3.Next(i+1);(book[i],book[j])=(book[j],book[i]);}Is(Steps(Plan1())==plan3,"order of records");}
+    Is(Plan1().steps is var sorted&&sorted.FindLastIndex(s=>s.act==BoatAct.Remove)<sorted.FindIndex(s=>s.act>=BoatAct.Move),"removals first");
+    // Nothing is put onto a boat that only stays for want of data. A long play of changes, facing branches included.
+    int acts=0,held3=0,rooms=0,parched=0;
+    List<Vector2> Shape(HeldBoat h){
+        var s=h.model==m0.id?m0:m1;var r=new Vector2(h.forward.y,-h.forward.x);Vector2 W(float x,float z)=>h.origin+r*x+h.forward*z;
+        return new List<Vector2>{W(s.min.x,s.min.z),W(s.max.x,s.min.z),W(s.max.x,s.max.z),W(s.min.x,s.max.z)};
+    }
+    for(int game=0;game<25;game++){
+        Open();var roll=new System.Random(game);foreach(int k in new[]{0,1})scene3.sections[1].axis[k]=new Vector2(k*60,16+game%9);panel3.Touch();
+        for(int move=0;move<16;move++){
+            string[] cs={"fill:"+roll.Next(101),"side:left","side:both","side:right","lie:along","lie:end","random","size:small","size:medium","interval:"+roll.Next(5),"on","select:a","select:b"};
+            panel3.Command(cs[roll.Next(cs.Length)]);
+            int sea=roll.Next(4);float cut3=roll.Next(60);
+            bed3=sea==0?_=>5f:sea==1?q=>q.x>cut3?null:5f:sea==2?q=>q.x<cut3?1.5f:5f:_=>null;scene3.depthReady=roll.Next(3)>0;scene3.depthVersion++;cat3=roll.Next(4)==0?some:both1;
+            foreach(var s in scene3.sections)s.water=new float?[]{10,10,10.5f,null,float.NaN}[roll.Next(5)];
+            if(roll.Next(3)==0){foreach(int k in new[]{0,1})scene3.sections[0].axis[k]=new Vector2(k*60+roll.Next(7),0);panel3.Touch();}
+            var p=Plan1();acts+=p.Changes;parched+=p.steps.FindAll(s=>s.wait==BoatWait.Water).Count;held3+=p.steps.FindAll(s=>s.wait==BoatWait.Depth).Count;rooms+=p.steps.FindAll(s=>s.wait==BoatWait.Room).Count+p.waiting.FindAll(s=>s.wait==BoatWait.Room).Count;
+            Do(p);Is(Plan1().Changes==0,"game "+game+" move "+move+" settles "+Tally(Plan1()));
+            var shapes3=Mine().ConvertAll(Shape);
+            for(int i=0;i<shapes3.Count;i++)for(int j=0;j<i;j++)Is(!Join.InteriorsOverlap(shapes3[i],shapes3[j]),"game "+game+" move "+move+" boats collide");
+            Is(new HashSet<string>(Mine().ConvertAll(h=>h.berth)).Count==Mine().Count,"one boat a place");
+        }
+        bed3=_=>5f;scene3.depthReady=true;scene3.depthVersion++;cat3=both1;foreach(var s in scene3.sections)s.water=10;Exact("game "+game+" ends");
+    }
+    Is(acts>500&&held3>200&&rooms>0&&parched>200,"the games say something "+acts+" "+held3+" "+rooms);
+    Console.WriteLine($"PASS boat plan: 25 games of 16 moves, {acts} changes, {held3} boats held for want of depth, {parched} for water, {rooms} for room, foreign boat untouched");
+
+    // The whole chain: catalog, two branches on the panel, preview, plan, pretended world. Then the package goes,
+    // the pier is opened again from what was kept in memory, and the package comes back.
+    int matched=0,reopened=0,passages5=0;
+    var game5=Boat3("PropBoat01",26,7.4f,2.6f);var catalogs=new Dictionary<string,BoatCatalog>{
+        ["all"]=BoatCatalog.Build(new[]{m0,m1,game5}),["part"]=BoatCatalog.Build(new[]{m0,game5}),["none"]=BoatCatalog.Build(new[]{game5})};
+    BoatSource stray5=m1,grown5=m1;stray5.id="OtherPrefab:"+m1.name;grown5.max.z+=1;
+    catalogs["namesake"]=BoatCatalog.Build(new[]{m0,stray5,game5});catalogs["grown"]=BoatCatalog.Build(new[]{m0,grown5,game5});
+    // Compared as numbers, for the objects may be a rounding away from the drawing.
+    bool Near5(Vector2 a,Vector2 c)=>(a-c).magnitude<.003f;
+    string Places()=>string.Join(";",panel3.Layout.all.ConvertAll(b=>b.key+(b.type<0?"-":scene3.sections.Find(s=>s.id==b.branch).boats.types[b.type].key)+b.filled+b.origin+b.forward));
+    string Objects(){var all=Mine();all.Sort((x,y)=>x.id.CompareTo(y.id));return string.Join(";",all.ConvertAll(h=>h.id+h.berth+h.model+h.origin+h.forward+h.height));}
+    // Every outline of the preview against the object at that place, and every object against the outlines.
+    // kept: objects of a model that is gone are still there under the outlines of the missing boats.
+    void Same(string what,bool kept){
+        var mine=Mine();int drawn5=0;
+        Is(new HashSet<string>(mine.ConvertAll(h=>h.berth)).Count==mine.Count&&new HashSet<long>(mine.ConvertAll(h=>h.id)).Count==mine.Count&&world.Count==mine.Count+1,what+": one object and one record a place");
+        foreach(var m in panel3.Marks){
+            if(m.berth==null)continue;
+            var there=mine.FindAll(h=>h.berth==m.berth.key);
+            if(m.kind==MarkKind.Free||m.kind==MarkKind.Missing&&!kept){Is(there.Count==0,what+": an object at an empty place "+m.berth.key);continue;}
+            Is(there.Count==1&&there[0].branch==m.section.id,what+": no object at "+m.berth.key);var h=there[0];
+            var type=m.section.boats.types[m.berth.type];
+            Is(h.model==type.key&&world[h.id].Equals(h)&&Near5(h.origin,m.berth.origin)&&Near5(h.forward,m.berth.forward)&&Math.Abs(h.height-m.section.water.Value-type.lift)<.051f,what+": not as drawn "+m.berth.key);
+            var body=Shape(h);Is(body.TrueForAll(q=>m.points.Exists(c=>Near5(c,q)))&&m.points.TrueForAll(q=>body.Exists(c=>Near5(c,q))),what+": the hull is not the outline "+m.berth.key);
+            drawn5++;
+        }
+        Is(drawn5==mine.Count,what+": objects without an outline");matched+=drawn5;
+        var bodies=mine.ConvertAll(Shape);
+        for(int i=0;i<bodies.Count;i++){
+            for(int j=0;j<i;j++)Is(!Join.InteriorsOverlap(bodies[i],bodies[j]),what+": boats collide");
+            foreach(var zone in scene3.zones)Is(!Join.InteriorsOverlap(bodies[i],zone),what+": a boat in a passage");
+            Is(!Join.InteriorsOverlap(bodies[i],covePier)&&bodies[i].TrueForAll(q=>q.x>-1),what+": a boat in the pier");
+            foreach(var c in bodies[i])Is(CoveBed(c,0)>1,what+": a boat aground");
+        }
+    }
+    // The flights of the harbour close no place, so another passage leaves the first branch half way.
+    MarinaScene Pier5(){var s=Cove(q=>CoveBed(q,0));s.zones.Add(new List<Vector2>{new(18,1.25f),new(20,1.25f),new(20,8),new(18,8)});return s;}
+    // The parameters as plain values, nothing of the old scene or catalog among them. Not a save format, that is M1.
+    Func<MarinaScene> Keep5(){
+        var rows=scene3.sections.ConvertAll(s=>(s.id,s.boats.on,s.boats.started,s.boats.sides,s.boats.alongside,s.boats.random,s.boats.interval,s.boats.fill,s.boats.seed,
+            types:s.boats.types.ConvertAll(m=>new BoatSource{id=m.key,name=m.name,order=m.order,min=m.min,max=m.max,floating=m.floating,lift=m.lift})));
+        return ()=>{
+            var s=Pier5();s.sections.Reverse();
+            foreach(var r in rows){var part=s.sections.Find(o=>o.id==r.id);part.water=10;
+                part.boats=new MarinaSettings{on=r.on,started=r.started,sides=r.sides,alongside=r.alongside,random=r.random,interval=r.interval,fill=r.fill,seed=r.seed,types=r.types.ConvertAll(BoatCatalog.Restore)};}
+            return s;
+        };
+    }
+    foreach(var setting in new[]{"","lie:along","random","side:left","fill:100","interval:0"})foreach(var without in new[]{"part","none"})foreach(bool lose in new[]{false,true}){
+        string at5=$"chain '{setting}' {without} {(lose?"lost":"kept")}";
+        // Two branches with settings of their own, through the panel alone.
+        Reset();cat3=catalogs["all"];scene3=Pier5();foreach(var s in scene3.sections)s.water=10;panel3=new MarinaPanel(scene3,()=>cat3);
+        foreach(var c in new[]{"on","fill:80","select:b","on","lie:along","side:left","fill:60","select:a",setting})if(c!="")panel3.Command(c);
+        Is(BoatPlan.Make(BoatIntent.Preview,"me",book,scene3,panel3.Layout).steps.Count==0&&world.Count==1,at5+": the preview builds nothing");
+        string places5=Places();passages5+=panel3.Layout.all.FindAll(b=>b.issue==BerthIssue.Passage).Count;Do(Plan1());panel3.Apply();
+        Same(at5,false);Is(Mine().Exists(h=>h.branch=="a")&&Mine().Exists(h=>h.branch=="b")&&Mine().Exists(h=>h.model==m0.id)&&Mine().Exists(h=>h.model==m1.id)&&!Mine().Exists(h=>h.model==game5.id),at5+": both branches, both models, no large boats");
+        Is(Plan1().Changes==0,at5+": a second apply");string built5=Objects();var reopen=Keep5();
+        void Again(string cat,bool sounded=true,bool wet=true){
+            cat3=catalogs[cat];scene3=reopen();panel3=new MarinaPanel(scene3,()=>cat3);
+            if(!sounded){scene3.depthReady=false;scene3.depth=_=>null;}if(!wet)foreach(var s in scene3.sections)s.water=null;
+            reopened++;
+        }
+        // The package goes while the panel is open, and the pier is opened again without it.
+        cat3=catalogs[without];Is(Plan1().Changes==0&&Places()==places5,at5+": the package goes");Same(at5+" gone",true);
+        Again(without);Is(Places()==places5,at5+": opened without the package, other places");
+        panel3.Command("select:a");Is(Array.FindAll(panel3.State().boats,b=>b.picked&&b.state=="missing").Length==(without=="part"?1:2),at5+": the panel shows the picked models as missing");
+        // Off and on again without the package: the choice is the kept one, nothing is picked anew.
+        panel3.Command("on");panel3.Command("on");Is(Places()==places5,at5+": off and on");panel3.Command("fill:5");panel3.Cancel();Is(Places()==places5,at5+": cancel");
+        if(lose){
+            for(int i=0;i<book.Count;i++)if(book[i].owner=="me"&&cat3.Find(book[i].model)==null){var h=book[i];h.alive=false;book[i]=h;world.Remove(h.id);}
+            int gone5=Mine().FindAll(h=>!h.alive).Count;var p=Plan1();Is(gone5>0&&p.Changes==gone5&&p.waiting.Count==gone5&&p.steps.TrueForAll(s=>s.act==BoatAct.Forget||s.act==BoatAct.Keep),at5+": lost objects are only forgotten "+Tally(p));Do(p);
+        }
+        Is(Plan1().Changes==0,at5+": nothing to do without the package");Same(at5+" reopened",!lose);
+        string bare5=Objects();
+        // A namesake and a model of other measures are not the boat that was picked.
+        foreach(var wrong in new[]{"namesake","grown"})if(without=="part"){
+            Again(wrong);var p=Plan1();Is(p.Changes==0&&Places()==places5&&Objects()==bare5,at5+": "+wrong+" stands in "+Tally(p));Same(at5+" "+wrong,!lose);
+        }
+        // Back with the package. First nothing is measured yet, as right after loading.
+        foreach(var (sounded,wet) in new[]{(false,false),(false,true),(true,false)}){
+            Again("all",sounded,wet);var early=Plan1();Is(early.Changes==0&&(!lose||early.waiting.Count>0||!sounded),at5+$": opened with depth {sounded} and water {wet} "+Tally(early));
+        }
+        Again("all");Is(Places()==places5,at5+": the package is back, other places");var back5=Plan1();
+        Is(lose?back5.Changes>0&&back5.steps.TrueForAll(s=>s.act==BoatAct.Create||s.act==BoatAct.Keep):back5.Changes==0,at5+": the package is back "+Tally(back5));
+        Do(back5);Same(at5+" back",false);Is(lose||Objects()==built5,at5+": the same objects");Is(Plan1().Changes==0,at5+": settled");
+        Again("all");Is(Plan1().Changes==0,at5+": opened once more");
+        Do(BoatPlan.Make(BoatIntent.RemoveOwner,"me",book));Is(world.Count==1&&book.Count==1,at5+": removed with the pier");
+    }
+    Is(passages5>0,"the chain has a passage in the way");
+    Console.WriteLine($"PASS marina chain: 24 runs with two branches, {matched} boats as drawn, {reopened} openings from memory, {passages5} places left to passages, package gone and back, objects kept or lost");
 }
