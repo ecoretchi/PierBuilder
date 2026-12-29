@@ -1,6 +1,6 @@
 const listeners=new Set();
 const state={
-  ready:true,active:true,editing:true,editNodes:false,drawing:false,count:8,area:463.3,height:4,
+  ready:true,active:true,editing:true,editNodes:false,drawing:false,placing:false,count:8,area:463.3,height:4,piles:18,benches:4,seats:6,
   grid:true,lengthStep:1,pathMode:false,pathWidth:2.4,liftCm:0,liftStep:50,
   status:"Контур закреплён. Можно менять параметры пирса",
   attraction:1,leisure:1,wellbeing:1,coverage:250,capacity:100,
@@ -19,14 +19,17 @@ const state={
   ],
   style:{
     posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
-    color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,rail:true,railFence:"FenceCityParkHigh01",
-    railHeight:1.05,railStep:2.2,openEntry:true,entryWidth:4,seating:1,randomSeats:true,seatSpacing:5,
+    color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureColor:true,rail:true,railCross:false,railParts:true,railBar:false,railBaluster:false,railV:false,railFence:"FenceCityParkHigh01",
+    railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,openEntry:true,entryWidth:4,seating:1,randomSeats:true,seatSpacing:5,
     skipChance:25,park:false,walkWidth:5,tileSize:50,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0,
-    textureSlot:2,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0
+    textureSlot:2,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true
   },
-  textures:[{name:"Мелкое",preset:true,photo:1,grain:4,knots:5,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:2,grain:4,knots:5,noise:3,wave:3,sharp:3,scale:1},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:0,grain:3,knots:4,noise:4,wave:3,sharp:4,scale:1},{name:"Кедр",preset:true,photo:0,grain:2,knots:2,noise:2,wave:4,sharp:3,scale:1},{name:"Тик",preset:true,photo:0,grain:3,knots:1,noise:5,wave:2,sharp:5,scale:1},{name:"Ясень",preset:true,photo:0,grain:1,knots:0,noise:2,wave:5,sharp:4,scale:1}],
-  textureEdit:-1
+  textures:[{name:"Мелкое",preset:true,photo:1,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:2,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:0,grain:3,knots:4,knotSize:3,noise:4,wave:3,sharp:4,scale:1},{name:"Кедр",preset:true,photo:0,grain:2,knots:2,knotSize:3,noise:2,wave:4,sharp:3,scale:1},{name:"Тик",preset:true,photo:0,grain:3,knots:1,knotSize:3,noise:5,wave:2,sharp:3,scale:1},{name:"Ясень",preset:true,photo:0,grain:1,knots:0,knotSize:3,noise:2,wave:5,sharp:4,scale:1}],
+  textureEdit:-1,namingKind:"",namingIndex:-1,styleSlot:-1,readyWood:1,
+  woodNames:["Сосна","Дуб","Тик","Орех","Ясень","Графит","Кедр","Берёза"]
 };
+let nextTextureNumber=1;
+const presetDefaults=state.textures.map(card=>({...card}));
 const rawCreate=React.createElement;
 React.createElement=(tag,props,...children)=>{
   if(props&&typeof props.src==="string"&&props.src.startsWith("coui://ui-mods/"))
@@ -45,7 +48,8 @@ window["cs2/api"]={
     else if(parts[0]==="color2"&&Number.isFinite(num)){style.color2=num;style.twoBoards=true;}
     else if(parts[0]==="color3"&&Number.isFinite(num)){style.color3=num;style.twoBoards=true;style.threeBoards=true;}
     else if(parts[0]==="wood"&&Number.isFinite(num)){style.color=num;style.color2=num;style.color3=num;style.twoBoards=false;style.threeBoards=false;state.readyWood=num;}
-    else if(parts[0]==="railType"&&parts[1]){style.rail=true;style.railFence=parts[1];}
+    else if(parts[0]==="railType"&&parts[1]){style.rail=true;style.railFence=parts[1];style.railParts=true;if(parts[1]==="customBaluster"){style.railFence="custom";style.railBar=false;style.railBaluster=true;style.railV=false;style.railCross=false;if(style.railStep<.20||style.railStep>.50)style.railStep=.25;if(!(style.railPostStep>=.8)||style.railPostStep>3)style.railPostStep=2.2;}else if(parts[1]==="customDiagonal"){style.railFence="custom";style.railBar=true;style.railBaluster=false;style.railV=!style.railCross;if(style.railStep<.8||style.railStep>3)style.railStep=2;}else if(parts[1]==="custom"){style.railBar=true;style.railBaluster=false;style.railV=false;style.railCross=false;if(style.railStep<.8||style.railStep>3)style.railStep=2;}else{style.railBar=false;style.railBaluster=false;style.railV=false;style.railCross=false;}}
+    else if(parts[0]==="railBar"||parts[0]==="railBaluster"||parts[0]==="railV"||parts[0]==="railCross"){style.rail=true;style.railFence="custom";style.railParts=true;if(parts[0]==="railBar")style.railBar=!style.railBar;else if(parts[0]==="railV"){style.railV=!style.railV;style.railCross=false;}else if(parts[0]==="railCross"){style.railCross=!style.railCross;style.railV=false;}else if(!style.railBaluster){if(style.railStep>=.8)style.railPostStep=style.railStep;style.railStep=.25;style.railBaluster=true;}else{style.railBaluster=false;style.railStep=style.railPostStep>=.8?style.railPostStep:2;}}
     else if(parts[0]==="railColor"&&Number.isFinite(num)){if(num<0)style.railColorSet=false;else{style.railColor=num;style.railColorSet=true;}}
     else if(parts[0]==="removeContour"){state.confirming=true;state.confirmReset=false;state.deleteContour=num+1;}
     else if(command==="remove"){state.confirming=true;state.confirmReset=false;state.deleteContour=0;}
@@ -53,7 +57,7 @@ window["cs2/api"]={
     else if(command==="cancelRemove"){state.confirming=false;state.confirmReset=false;state.deleteContour=0;}
     else if(command==="confirm"&&state.confirmReset){
       const keep={park:style.park,walkWidth:style.walkWidth,tileSize:style.tileSize};
-      Object.assign(style,{posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,rail:true,railFence:"FenceCityParkHigh01",railHeight:1.05,railStep:2.2,openEntry:true,entryWidth:4,seating:1,randomSeats:true,seatSpacing:5,skipChance:25,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0},keep);
+      Object.assign(style,{posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureColor:true,postTextureColor:true,postTextureKnotSize:3,rail:true,railCross:false,railParts:true,railBar:false,railBaluster:false,railV:false,railFence:"FenceCityParkHigh01",railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,openEntry:true,entryWidth:4,seating:1,randomSeats:true,seatSpacing:5,skipChance:25,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0},keep);
       state.confirming=false;state.confirmReset=false;
     }
     else if(command==="confirm"&&state.deleteContour){
@@ -70,33 +74,75 @@ window["cs2/api"]={
     else if(command==="boardTurn")style.boardTurn=!style.boardTurn;
     else if(command==="textureTurn")style.textureTurn=!style.textureTurn;
     else if(command==="postTextureTurn")style.postTextureTurn=!style.postTextureTurn;
+    else if(command==="textureColor")style.textureColor=style.textureColor===false;
+    else if(command==="postTextureColor")style.postTextureColor=style.postTextureColor===false;
     else if(command==="closeTexture"){state.textureEdit=-1;state.textureSide=null;}
     else if(parts[0]==="pickTexture"&&parts.length>2){
       const posts=parts[1]==="post", slot=Number(parts[2]), card=state.textures[slot];
       if(card){
+        if(!state.textureBack)state.textureBack=[];
+        if(state.textureBack.at(-1)!==style.textureSlot)state.textureBack.push(style.textureSlot);
         const prefix=posts?"postT":"t";
-        if(posts){style.postTextureSlot=slot;style.postTexturePhoto=card.photo;style.postTextureGrain=card.grain;style.postTextureKnots=card.knots;style.postTextureNoise=card.noise;style.postTextureWave=card.wave;style.postTextureSharp=card.sharp;style.postTextureScale=card.scale;}
-        else {style.textureSlot=slot;style.texturePhoto=card.photo;style.textureGrain=card.grain;style.textureKnots=card.knots;style.textureNoise=card.noise;style.textureWave=card.wave;style.textureSharp=card.sharp;style.textureScale=card.scale;}
+        if(posts){style.postTextureSlot=slot;style.postTexturePhoto=card.photo;style.postTextureGrain=card.grain;style.postTextureKnots=card.knots;style.postTextureKnotSize=card.knotSize;style.postTextureNoise=card.noise;style.postTextureWave=card.wave;style.postTextureSharp=card.sharp;style.postTextureScale=card.scale;}
+        else {style.textureSlot=slot;style.texturePhoto=card.photo;style.textureGrain=card.grain;style.textureKnots=card.knots;style.textureKnotSize=card.knotSize;style.textureNoise=card.noise;style.textureWave=card.wave;style.textureSharp=card.sharp;style.textureScale=card.scale;}
+        state.textureEdit=card.photo===0?slot:-1;state.textureSide=posts?"post":"deck";
+      }
+    }
+    else if(parts[0]==="resetTexture"&&parts.length>2){
+      const posts=parts[1]==="post", slot=Number(parts[2]), base=presetDefaults[slot];
+      if(slot>=2&&slot<7&&base&&base.photo===0){
+        state.textures[slot]={...base};
+        const current=posts?style.postTextureSlot:style.textureSlot;
+        if(current===slot||state.textureEdit===slot){
+          if(posts){style.postTextureSlot=slot;style.postTexturePhoto=0;style.postTextureGrain=base.grain;style.postTextureKnots=base.knots;style.postTextureKnotSize=base.knotSize;style.postTextureNoise=base.noise;style.postTextureWave=base.wave;style.postTextureSharp=base.sharp;style.postTextureScale=base.scale;}
+          else {style.textureSlot=slot;style.texturePhoto=0;style.textureGrain=base.grain;style.textureKnots=base.knots;style.textureKnotSize=base.knotSize;style.textureNoise=base.noise;style.textureWave=base.wave;style.textureSharp=base.sharp;style.textureScale=base.scale;}
+        }
       }
     }
     else if(parts[0]==="editTexture"&&parts.length>2){
-      const posts=parts[1]==="post", slot=Number(parts[2]);
-      if(slot>=7){state.textureEdit=slot-7;state.textureSide="deck";style.textureSlot=slot;}
+      const posts=parts[1]==="post", slot=Number(parts[2]), card=state.textures[slot];
+      if(slot>=2&&card&&card.photo===0){
+        state.textureEdit=slot;state.textureSide=posts?"post":"deck";
+        if(posts){style.postTextureSlot=slot;style.postTexturePhoto=card.photo;style.postTextureGrain=card.grain;style.postTextureKnots=card.knots;style.postTextureKnotSize=card.knotSize;style.postTextureNoise=card.noise;style.postTextureWave=card.wave;style.postTextureSharp=card.sharp;style.postTextureScale=card.scale;}
+        else {style.textureSlot=slot;style.texturePhoto=card.photo;style.textureGrain=card.grain;style.textureKnots=card.knots;style.textureKnotSize=card.knotSize;style.textureNoise=card.noise;style.textureWave=card.wave;style.textureSharp=card.sharp;style.textureScale=card.scale;}
+      }
+    }
+    else if(parts[0]==="renameTexture"){
+      const card=state.textures[Number(parts[1])];
+      if(card&&!card.preset)card.name=parts.slice(2).join(":");
     }
     else if(parts[0]==="addTexture"){
+      const custom=state.textures.filter(card=>!card.preset);
+      if(custom.length>=6)return;
+      for(const card of custom){
+        const match=/^Текстура (\d+)$/i.exec(card.name);
+        if(match)nextTextureNumber=Math.max(nextTextureNumber,Number(match[1])+1);
+      }
       const posts=parts[1]==="post";
-      const card={name:"Текстура "+(state.textures.length-6),preset:false,photo:0,grain:style.textureGrain,knots:style.textureKnots,noise:style.textureNoise,wave:style.textureWave,sharp:style.textureSharp,scale:style.textureScale};
+      if(!state.textureBack)state.textureBack=[];
+      if(state.textureBack.at(-1)!==style.textureSlot)state.textureBack.push(style.textureSlot);
+      const card={name:"Текстура "+nextTextureNumber++,preset:false,photo:0,grain:posts?style.postTextureGrain:style.textureGrain,knots:posts?style.postTextureKnots:style.textureKnots,knotSize:posts?style.postTextureKnotSize:style.textureKnotSize,noise:posts?style.postTextureNoise:style.textureNoise,wave:posts?style.postTextureWave:style.textureWave,sharp:posts?style.postTextureSharp:style.textureSharp,scale:posts?style.postTextureScale:style.textureScale};
       state.textures.push(card);
       const slot=state.textures.length-1;
-      state.textureEdit=slot-7;state.textureSide="deck";
-      style.textureSlot=slot;
+      state.textureEdit=slot;state.textureSide=posts?"post":"deck";
+      if(posts){style.postTextureSlot=slot;style.postTexturePhoto=0;style.postTextureGrain=card.grain;style.postTextureKnots=card.knots;style.postTextureKnotSize=card.knotSize;style.postTextureNoise=card.noise;style.postTextureWave=card.wave;style.postTextureSharp=card.sharp;style.postTextureScale=card.scale;}
+      else {style.textureSlot=slot;style.texturePhoto=0;style.textureGrain=card.grain;style.textureKnots=card.knots;style.textureKnotSize=card.knotSize;style.textureNoise=card.noise;style.textureWave=card.wave;style.textureSharp=card.sharp;style.textureScale=card.scale;}
     }
     else if(parts[0]==="dropTexture"){
-      const posts=parts[1]==="post", slot=posts?style.postTextureSlot:style.textureSlot;
-      if(slot>=7){
+      if(state.textures.length>7){
+        const slot=parts.length>2?Number(parts[2]):state.textures.length-1;
+        if(!Number.isInteger(slot)||slot<7||slot>=state.textures.length)return;
         state.textures.splice(slot,1);
-        if(style.textureSlot===slot)style.textureSlot=0;else if(style.textureSlot>slot)style.textureSlot--;
-        if(style.postTextureSlot===slot)style.postTextureSlot=0;else if(style.postTextureSlot>slot)style.postTextureSlot--;
+        let next=Math.max(0,slot-1);
+        if(!state.textureBack)state.textureBack=[];
+        while(state.textureBack.length){
+          let prev=state.textureBack.pop();
+          if(prev===slot)continue;
+          if(prev>slot)prev--;
+          if(prev>=0){next=prev;break;}
+        }
+        if(style.textureSlot===slot)style.textureSlot=next;else if(style.textureSlot>slot)style.textureSlot--;
+        if(style.postTextureSlot===slot)style.postTextureSlot=Math.max(0,slot-1);else if(style.postTextureSlot>slot)style.postTextureSlot--;
         state.textureEdit=-1;
       }
     }
@@ -105,25 +151,38 @@ window["cs2/api"]={
     else if(command==="braces")style.braces=!style.braces;
     else if(command==="randomSeats")style.randomSeats=!style.randomSeats;
     else if(command==="park")style.park=!style.park;
-    else if(command==="path")state.pathMode=!state.pathMode;
-    else if(command==="nodes")state.editNodes=!state.editNodes;
+    else if(command==="path"){state.placing=false;state.pathMode=!state.pathMode;if(state.pathMode)state.drawing=true;}
+    else if(command==="nodes"){state.placing=false;state.pathMode=false;state.editNodes=!state.editNodes;}
+    else if(command==="entrance"){if(!state.placing)state.pathMode=false;state.placing=!state.placing;if(state.placing){state.drawing=false;state.editNodes=false;}}
+    else if(parts[0]==="pathWidth"&&Number.isFinite(num))state.pathWidth=Math.max(1,Math.min(8,num));
     else if(command==="grid")state.grid=!state.grid;
     else if(parts[0]==="lengthStep"&&Number.isFinite(num)){state.lengthStep=Math.max(1,Math.min(6,Math.round(num)));state.grid=true;}
-    else if(parts[0]==="textureGrain"&&Number.isFinite(num)&&state.textureEdit>=0){const card=state.textures[7+state.textureEdit];card.grain=Math.max(1,Math.min(4,Math.round(num)));if(style.textureSlot===7+state.textureEdit)style.textureGrain=card.grain;}
-    else if(parts[0]==="textureKnots"&&Number.isFinite(num)&&state.textureEdit>=0){const card=state.textures[7+state.textureEdit];card.knots=Math.max(0,Math.min(5,Math.round(num)));}
-    else if(parts[0]==="textureScale"&&Number.isFinite(num)&&state.textureEdit>=0){const steps=[.1,.2,.25,.5,.75,1];const card=state.textures[7+state.textureEdit];card.scale=steps.reduce((best,step)=>Math.abs(step-num)<Math.abs(best-num)?step:best,1);}
-    else if(parts[0]==="textureNoise"&&Number.isFinite(num)&&state.textureEdit>=0){const card=state.textures[7+state.textureEdit];card.noise=Math.max(1,Math.min(6,Math.round(num)));}
-    else if(parts[0]==="textureWave"&&Number.isFinite(num)&&state.textureEdit>=0){const card=state.textures[7+state.textureEdit];card.wave=Math.max(1,Math.min(6,Math.round(num)));}
-    else if(parts[0]==="textureSharp"&&Number.isFinite(num)&&state.textureEdit>=0){const card=state.textures[7+state.textureEdit];card.sharp=Math.max(1,Math.min(6,Math.round(num)));}
-    else if(parts[0]==="tileSize"&&Number.isFinite(num)){const steps=[10,16,26,42,50,68,100];style.tileSize=steps.reduce((best,step)=>Math.abs(step-num)<Math.abs(best-num)?step:best,steps[0]);}
+    else if(parts[0]==="textureGrain"&&Number.isFinite(num)&&state.textureEdit>=2){const card=state.textures[state.textureEdit];card.grain=Math.max(1,Math.min(4,Math.round(num)));if(style.textureSlot===state.textureEdit)style.textureGrain=card.grain;if(style.postTextureSlot===state.textureEdit)style.postTextureGrain=card.grain;}
+    else if(parts[0]==="textureKnots"&&Number.isFinite(num)&&state.textureEdit>=2){const card=state.textures[state.textureEdit];card.knots=Math.max(0,Math.min(5,Math.round(num)));if(style.textureSlot===state.textureEdit)style.textureKnots=card.knots;if(style.postTextureSlot===state.textureEdit)style.postTextureKnots=card.knots;}
+    else if(parts[0]==="textureKnotSize"&&Number.isFinite(num)&&state.textureEdit>=2){const card=state.textures[state.textureEdit];card.knotSize=Math.max(1,Math.min(6,Math.round(num)));if(style.textureSlot===state.textureEdit)style.textureKnotSize=card.knotSize;if(style.postTextureSlot===state.textureEdit)style.postTextureKnotSize=card.knotSize;}
+    else if(parts[0]==="textureScale"&&Number.isFinite(num)&&state.textureEdit>=2){const steps=[.1,.2,.25,.5,.75,1];const card=state.textures[state.textureEdit];card.scale=steps.reduce((best,step)=>Math.abs(step-num)<Math.abs(best-num)?step:best,1);if(style.textureSlot===state.textureEdit)style.textureScale=card.scale;if(style.postTextureSlot===state.textureEdit)style.postTextureScale=card.scale;}
+    else if(parts[0]==="textureNoise"&&Number.isFinite(num)&&state.textureEdit>=2){const card=state.textures[state.textureEdit];card.noise=Math.max(1,Math.min(10,Math.round(num)));if(style.textureSlot===state.textureEdit)style.textureNoise=card.noise;if(style.postTextureSlot===state.textureEdit)style.postTextureNoise=card.noise;}
+    else if(parts[0]==="textureWave"&&Number.isFinite(num)&&state.textureEdit>=2){const card=state.textures[state.textureEdit];card.wave=Math.max(1,Math.min(6,Math.round(num)));if(style.textureSlot===state.textureEdit)style.textureWave=card.wave;if(style.postTextureSlot===state.textureEdit)style.postTextureWave=card.wave;}
+    else if(parts[0]==="textureSharp"&&Number.isFinite(num)&&state.textureEdit>=2){const card=state.textures[state.textureEdit];card.sharp=Math.max(1,Math.min(6,Math.round(num)));if(style.textureSlot===state.textureEdit)style.textureSharp=card.sharp;if(style.postTextureSlot===state.textureEdit)style.postTextureSharp=card.sharp;}
+    else if(parts[0]==="tileSize"&&Number.isFinite(num)){const steps=[0,1,2,4,5,10,15,20,25,50,100,125,150,175,200,250,300];style.tileSize=steps.reduce((best,step)=>Math.abs(step-num)<Math.abs(best-num)?step:best,steps[0]);}
     else if(command==="liftStep"){const steps=[5,10,25,50,100,200];state.liftStep=steps[(steps.indexOf(state.liftStep)+1)%steps.length];}
+    else if(parts[0]==="railHeight"&&Number.isFinite(num)){style.railHeight=Math.max(.5,Math.min(1.6,num));style.railMid=Math.max(.18,Math.min(style.railHeight-.18,style.railMid||style.railHeight*.48));}
+    else if(parts[0]==="railMid"&&Number.isFinite(num)){style.railMid=Math.max(.18,Math.min((style.railHeight||1.05)-.18,num));}
     else if(parts.length>1&&Number.isFinite(num)&&parts[0] in style){style[parts[0]]=num;if(parts[0] in state)state[parts[0]]=num;}
     else if(parts[0]==="seating"&&Number.isFinite(num))style.seating^=num;
+    else if(parts[0]==="nameEdit"&&parts.length>2){state.namingKind=parts[1];state.namingIndex=Number(parts[2]);}
+    else if(command==="nameCancel"){state.namingKind="";state.namingIndex=-1;}
+    else if((parts[0]==="woodName"||parts[0]==="styleName")&&parts.length>2){
+      const index=Number(parts[1]), next=parts.slice(2).join(":").trim();
+      if(next&&parts[0]==="woodName"&&state.woodNames[index])state.woodNames[index]=next;
+      if(next&&parts[0]==="styleName"&&state.styles[index])state.styles[index].name=next;
+      state.namingKind="";state.namingIndex=-1;
+    }
     for(const listener of listeners)listener();
   }
 };
 window["cs2/ui"]={FloatingButton:"button"};
-const mod=await import("/UI/PierBuilder.mjs?v=texlib");
+const mod=await import("/UI/PierBuilder.mjs?v=railparts");
 const slots={};
 mod.default({append:(name,component)=>{slots[name]=component;}});
 const root=ReactDOM.createRoot(document.getElementById("root"));

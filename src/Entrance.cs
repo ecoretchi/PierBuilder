@@ -15,7 +15,7 @@ namespace PierBuilder
         void SetPlacement(bool value){
             if(value&&shapes.Count==0&&Count<3){Status="Сначала поставьте три точки";return;}
             placing=value;candidate=-1;hoverEntry=-1;shown=false;dirty=true;drag=-1;InsertionMark=null;last=null;
-            if(value){DrawingEnabled=false;EditNodes=false;}
+            if(value){DrawingEnabled=false;EditNodes=false;pathMode=false;}
             Status=value?"ЛКМ на краю — добавить вход. Повторный клик по входу — убрать его.":"";
         }
         void EntranceInput(Mouse mouse,Vector2 pos,bool blocked){

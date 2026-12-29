@@ -66,18 +66,35 @@ namespace PierBuilder
         bool makingStyle;
         string namingKind;
         int namingIndex=-1;
-        List<TextureCard> customTextures;
+        TextureLibrary textureLibrary;
+        List<TextureCard> customTextures=>textureLibrary?.custom;
         int textureEdit=-1;
         string textureSide;
+        readonly List<int> textureBack=new List<int>();
         void ReadyStyles(){
             if(woodStyles==null)woodStyles=WoodStyles.Load(WoodStyles.DefaultPath,out woodNames,out woodTemplates);
             if(woodNames==null)woodNames=WoodStyles.DefaultWoodNames();
             if(woodTemplates==null)woodTemplates=WoodStyles.FreshTemplates();
         }
         void SaveStyles()=>WoodStyles.Save(WoodStyles.DefaultPath,woodStyles,woodNames,woodTemplates);
-        void ReadyTextures(){if(customTextures==null)customTextures=TextureStyles.Load(TextureStyles.DefaultPath);}
-        void SaveTextures()=>TextureStyles.Save(TextureStyles.DefaultPath,customTextures);
+        void ReadyTextures(){if(textureLibrary==null)textureLibrary=TextureStyles.Load(TextureStyles.DefaultPath);}
+        void SaveTextures()=>TextureStyles.Save(TextureStyles.DefaultPath,textureLibrary);
         TextureCard[] TextureCards(){ReadyTextures();return TextureStyles.Cards(customTextures);}
+        TextureCard[] TextureCardsForUi(){
+            var cards=TextureCards();
+            if(textureEdit<2||textureEdit>=TextureStyles.PresetCount||textureEdit>=cards.Length)return cards;
+            var card=cards[textureEdit];
+            bool posts=textureSide=="post";
+            card.grain=posts?style.postTextureGrain:style.textureGrain;
+            card.knots=posts?style.postTextureKnots:style.textureKnots;
+            card.knotSize=posts?style.postTextureKnotSize:style.textureKnotSize;
+            card.noise=posts?style.postTextureNoise:style.textureNoise;
+            card.wave=posts?style.postTextureWave:style.textureWave;
+            card.sharp=posts?style.postTextureSharp:style.textureSharp;
+            card.scale=posts?style.postTextureScale:style.textureScale;
+            TextureStyles.Clamp(card);
+            return cards;
+        }
         TextureCard TextureAt(int slot){
             var cards=TextureCards();
             if(slot<0||slot>=cards.Length)return cards[0];
@@ -94,6 +111,7 @@ namespace PierBuilder
                 if(target==null)return;
                 target.Ensure();
                 if(target.textureSlot==slot)TextureStyles.Apply(target,card,slot,false);
+                if(target.postTextureSlot==slot)TextureStyles.Apply(target,card,slot,true);
             }
             Paint(style);
             if(store!=null)foreach(var pier in store.Items){
@@ -116,14 +134,30 @@ namespace PierBuilder
                 view.Draw(item.Plan,q=>Game.Simulation.TerrainUtils.SampleHeight(ref heights,new Unity.Mathematics.float3(q.x,item.Plan.height,q.y)),benches,!network);
             }catch(System.Exception error){PierLog.Warn("texture redraw: "+error.Message);}
         }
-        void ShiftTextureUsers(int removed){
+        void RememberTextureSlot(){
+            style.Ensure();
+            if(textureBack.Count==0||textureBack[textureBack.Count-1]!=style.textureSlot)textureBack.Add(style.textureSlot);
+        }
+        int PreviousTextureSlot(int removed){
+            while(textureBack.Count>0){
+                int prev=textureBack[textureBack.Count-1];
+                textureBack.RemoveAt(textureBack.Count-1);
+                if(prev==removed)continue;
+                if(prev>removed)prev--;
+                if(prev>=0)return prev;
+            }
+            return removed>0?removed-1:0;
+        }
+        void ShiftTextureUsers(int removed,int fallback){
             void Shift(Style target){
                 if(target==null)return;
                 target.Ensure();
                 bool deck=target.textureSlot==removed;
-                TextureStyles.ShiftSlot(ref target.textureSlot,removed);
-                TextureStyles.ShiftSlot(ref target.postTextureSlot,removed);
-                if(deck)ApplyTextureSlot(target,0,false);
+                bool posts=target.postTextureSlot==removed;
+                TextureStyles.ShiftSlot(ref target.textureSlot,removed,deck&&target==style?fallback:removed>0?removed-1:0);
+                TextureStyles.ShiftSlot(ref target.postTextureSlot,removed,removed>0?removed-1:0);
+                if(deck)ApplyTextureSlot(target,target.textureSlot,false);
+                if((posts||target.postTextureSlot>=TextureStyles.PresetCount)&&target.postTextureSlot>=0)ApplyTextureSlot(target,target.postTextureSlot,true);
             }
             Shift(style);
             if(store!=null)foreach(var pier in store.Items){
@@ -176,8 +210,9 @@ namespace PierBuilder
             var marks=new ContourMark[selected!=null?selected.Plan.parts.Count:shapes.Count];
             for(int i=0;i<marks.Length;i++)marks[i]=new ContourMark{name=(i+1).ToString(),on=selected==null&&i==activeContour};
             if(current.park)parks?.Ready(quote);
+            var look=selected!=null?store.View(selected):preview??(editing!=null?store.View(editing):null);
             return Newtonsoft.Json.JsonConvert.SerializeObject(new UiState{
-                warning=GateWarning(),benches=selected==null?0:store.View(selected).Benches,seats=selected==null?0:store.View(selected).Seats,piles=selected==null?0:store.View(selected).Piles,
+                warning=GateWarning(),benches=look==null?0:look.Benches,seats=look==null?0:look.Seats,piles=look==null?0:look.Piles,
                 deckCost=quote.deckCost,railCost=quote.railCost,furnitureCost=quote.furnitureCost,
                 service=ServiceStatus(),price=quote.price,due=UnityEngine.Mathf.Max(0,quote.price-Paid()),upkeep=quote.upkeep,leisure=quote.leisure,attraction=quote.attraction,appealMax=quote.attractionMax,wellbeing=quote.wellbeing,coverage=quote.coverage,capacity=quote.capacity,unlimited=FreePlay(),
                 attractionSuggested=quote.attractionSuggested,leisureSuggested=quote.leisureSuggested,wellbeingSuggested=quote.wellbeingSuggested,coverageSuggested=quote.coverageSuggested,capacitySuggested=quote.capacitySuggested,
@@ -189,7 +224,7 @@ namespace PierBuilder
                 area=selected?.Area??quote.area,height=selected?.Plan.height??draft.height,
                 status=Status,surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
                 deleteContour=removingContour+1,contours=marks,pathMode=pathMode,pathWidth=pathWidth,
-                textures=TextureCards(),textureEdit=textureEdit,textureSide=textureSide
+                textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide
             });
         }
         internal void Command(string command){
@@ -282,6 +317,7 @@ namespace PierBuilder
             if(parts[0]=="removeContour"&&parts.Length==2&&int.TryParse(parts[1],out int removeIndex)){AskContourRemoval(removeIndex);return;}
             if(parts[0]=="contour"&&parts.Length>1&&int.TryParse(parts[1],out int contour)){ChooseContour(contour);return;}
             if(command=="path"){
+                if(placing)SetPlacement(false);
                 pathMode=!pathMode;
                 if(pathMode){DrawingEnabled=true;draft.points.Clear();}
                 dirty=true;return;
@@ -289,58 +325,98 @@ namespace PierBuilder
             if(parts[0]=="pathWidth"&&parts.Length>1&&float.TryParse(parts[1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float wide)){
                 pathWidth=Mathf.Clamp(wide,1f,8f);dirty=true;return;
             }
+            if(parts[0]=="renameTexture"&&parts.Length>=3&&int.TryParse(parts[1],out int renameSlot)){
+                ReadyTextures();
+                int index=renameSlot-TextureStyles.PresetCount;
+                if(index<0||index>=customTextures.Count||renameSlot!=textureEdit)return;
+                var label=TextureStyles.CleanName(string.Join(":",parts,2,parts.Length-2));
+                if(label.Length==0)return;
+                var cards=TextureCards();
+                for(int i=0;i<cards.Length;i++)
+                    if(i!=renameSlot&&string.Equals(cards[i].name,label,System.StringComparison.OrdinalIgnoreCase))return;
+                customTextures[index].name=label;
+                textureLibrary.IncludeName(label);
+                SaveTextures();dirty=true;return;
+            }
             if(command=="closeTexture"){textureEdit=-1;textureSide=null;dirty=true;return;}
-            if((parts[0]=="pickTexture"||parts[0]=="addTexture"||parts[0]=="dropTexture"||parts[0]=="editTexture")&&parts.Length>1){
-                bool posts=false;
+            if((parts[0]=="pickTexture"||parts[0]=="addTexture"||parts[0]=="dropTexture"||parts[0]=="editTexture"||parts[0]=="resetTexture")&&parts.Length>1){
+                bool posts=parts[1]=="post";
                 style.Ensure();
                 ReadyTextures();
                 if(parts[0]=="pickTexture"&&parts.Length>2&&int.TryParse(parts[2],out int pick)){
                     var cards=TextureCards();
                     if(pick<0||pick>=cards.Length)return;
+                    RememberTextureSlot();
                     ApplyTextureSlot(style,pick,posts);
+                    textureEdit=cards[pick].photo==0?pick:-1;
                     textureSide=posts?"post":"deck";
                     RememberStyle();RememberActive();dirty=true;return;
                 }
                 if(parts[0]=="addTexture"){
                     var created=TextureStyles.Capture(style,posts);
-                    created.preset=false;created.photo=0;created.name=TextureStyles.NextName(customTextures);
-                    TextureStyles.Clamp(created);
-                    customTextures.Add(created);
+                    if(!textureLibrary.TryAdd(created))return;
+                    RememberTextureSlot();
                     int textureSlot=TextureStyles.PresetCount+customTextures.Count-1;
                     ApplyTextureSlot(style,textureSlot,posts);
-                    textureEdit=customTextures.Count-1;textureSide=posts?"post":"deck";
+                    textureEdit=textureSlot;textureSide=posts?"post":"deck";
                     SaveTextures();RememberStyle();RememberActive();dirty=true;return;
                 }
                 if(parts[0]=="dropTexture"){
-                    int dropSlot=posts?style.postTextureSlot:style.textureSlot;
+                    if(customTextures.Count==0)return;
+                    int dropSlot=TextureStyles.PresetCount+customTextures.Count-1;
+                    if(parts.Length>2){
+                        if(!int.TryParse(parts[2],out dropSlot)||dropSlot<TextureStyles.PresetCount)return;
+                    }
                     int custom=dropSlot-TextureStyles.PresetCount;
                     if(custom<0||custom>=customTextures.Count)return;
+                    int fallback=PreviousTextureSlot(dropSlot);
                     customTextures.RemoveAt(custom);
-                    ShiftTextureUsers(dropSlot);
-                    if(textureEdit==custom){textureEdit=-1;textureSide=null;}
-                    else if(textureEdit>custom)textureEdit--;
+                    ShiftTextureUsers(dropSlot,fallback);
+                    if(textureEdit==dropSlot){textureEdit=-1;textureSide=null;}
+                    else if(textureEdit>dropSlot)textureEdit--;
                     SaveTextures();RememberStyle();RememberActive();dirty=true;return;
                 }
                 if(parts[0]=="editTexture"&&parts.Length>2&&int.TryParse(parts[2],out int edit)){
-                    int custom=edit-TextureStyles.PresetCount;
-                    if(custom<0||custom>=customTextures.Count)return;
+                    var cards=TextureCards();
+                    if(edit<2||edit>=cards.Length||cards[edit].photo!=0)return;
+                    RememberTextureSlot();
                     ApplyTextureSlot(style,edit,posts);
-                    textureEdit=custom;textureSide=posts?"post":"deck";
+                    textureEdit=edit;textureSide=posts?"post":"deck";
+                    RememberStyle();RememberActive();dirty=true;return;
+                }
+                if(parts[0]=="resetTexture"&&parts.Length>2&&int.TryParse(parts[2],out int reset)){
+                    var cards=TextureCards();
+                    if(reset<2||reset>=TextureStyles.PresetCount||reset>=cards.Length||cards[reset].photo!=0)return;
+                    int current=posts?style.postTextureSlot:style.textureSlot;
+                    if(current!=reset&&textureEdit!=reset)return;
+                    ApplyTextureSlot(style,reset,posts);
+                    if(textureEdit==reset)textureSide=posts?"post":"deck";
                     RememberStyle();RememberActive();dirty=true;return;
                 }
                 return;
             }
             if(parts[0]=="railType"&&parts.Length>1&&RailPath.SelectableFence(parts[1])){
                 style.rail=true;style.railFence=parts[1];
-                if(RailPath.BalusterFence(style.railFence)){if(style.railStep>.4f)style.railStep=.16f;}
-                else if(RailPath.CustomFenceType(style.railFence)&&style.railStep<.8f)style.railStep=2.2f;
+                style.Ensure();RememberStyle();dirty=true;return;
+            }
+            if(parts[0]=="railBar"||parts[0]=="railBaluster"||parts[0]=="railV"||parts[0]=="railCross"){
+                style.rail=true;style.Ensure();style.railFence=RailPath.CustomFence;style.railParts=true;
+                if(parts[0]=="railBar")style.railBar=!style.railBar;
+                else if(parts[0]=="railV"||parts[0]=="railCross")style.ToggleDiagonal(parts[0]=="railCross");
+                else if(!style.railBaluster){
+                    if(style.railStep>=.8f)style.railPostStep=style.railStep;
+                    style.railStep=.25f;style.railBaluster=true;
+                }else{
+                    style.railBaluster=false;
+                    style.railStep=style.railPostStep>=.8f?style.railPostStep:2f;
+                }
                 style.Ensure();RememberStyle();dirty=true;return;
             }
             float v=0;
             if(parts.Length>1 && (!float.TryParse(parts[1],NumberStyles.Float,CultureInfo.InvariantCulture,out v)||float.IsNaN(v)||float.IsInfinity(v)))return;
             switch(parts[0]){
                 case "finish":requestFinish=true;break;
-                case "entrance":SetPlacement(!placing);break;
+                case "entrance":if(!placing)pathMode=false;SetPlacement(!placing);break;
                 case "nodes":
                     if(placing)SetPlacement(false);
                     pathMode=false;
@@ -371,10 +447,12 @@ namespace PierBuilder
                     style.randomSeats=!style.randomSeats;
                     if(style.randomSeats)style.furnitureSeed=System.Environment.TickCount;
                     break;
-                case "railHeight":style.railHeight=Mathf.Clamp(v,.5f,1.6f);break;
-                case "railStep":style.railStep=RailPath.BalusterFence(style.railFence)?Mathf.Clamp(v,.08f,.4f):Mathf.Clamp(v,.8f,4f);break;
+                case "railHeight":style.railHeight=Mathf.Clamp(v,.5f,1.6f);style.Ensure();break;
+                case "railMid":style.Ensure();style.railMid=Mathf.Clamp(v,.18f,style.railHeight-.18f);break;
+                case "railStep":style.Ensure();style.railStep=style.railBaluster?Mathf.Clamp(Mathf.Round(v/.05f)*.05f,.20f,.50f):Mathf.Clamp(v,.8f,3f);break;
+                case "railPostStep":style.railPostStep=Mathf.Clamp(v,.8f,3f);break;
                 case "seatSpacing":style.seatSpacing=Mathf.Clamp(v,2.5f,15);break;
-                case "skipChance":style.Ensure();style.skipChance=Mathf.Clamp(Mathf.RoundToInt(v),0,100);style.skipChanceSet=true;break;
+                case "skipChance":style.Ensure();style.skipChance=Mathf.Clamp(Mathf.RoundToInt(v/5f)*5,0,100);style.skipChanceSet=true;break;
                 case "width":style.width=Style.Centimeters(v,20,150);break;
                 case "gap":style.gap=Style.Centimeters(v,1,10);break;
                 case "tone":style.tone=Mathf.RoundToInt(Mathf.Clamp(v,-70,50));break;
@@ -403,23 +481,42 @@ namespace PierBuilder
                 case "boardTurn":style.boardTurn=!style.boardTurn;break;
                 case "textureTurn":style.textureTurn=!style.textureTurn;break;
                 case "postTextureTurn":style.Ensure();style.postTextureTurn=!style.postTextureTurn;break;
+                case "textureColor":style.Ensure();style.textureColor=!style.textureColor;break;
+                case "postTextureColor":style.Ensure();style.postTextureColor=!style.postTextureColor;break;
                 case "textureGrain":
                 case "textureKnots":
+                case "textureKnotSize":
                 case "textureNoise":
                 case "textureWave":
                 case "textureSharp":
                 case "textureScale":
                     ReadyTextures();
-                    if(textureEdit<0||textureEdit>=customTextures.Count)break;
-                    var edited=customTextures[textureEdit];
+                    if(textureEdit<2)break;
+                    bool posts=textureSide=="post";
+                    if(textureEdit<TextureStyles.PresetCount){
+                        if(parts[0]=="textureGrain"){if(posts)style.postTextureGrain=Mathf.Clamp(Mathf.RoundToInt(v),1,4);else style.textureGrain=Mathf.Clamp(Mathf.RoundToInt(v),1,4);}
+                        else if(parts[0]=="textureKnots"){if(posts)style.postTextureKnots=Mathf.Clamp(Mathf.RoundToInt(v),0,5);else style.textureKnots=Mathf.Clamp(Mathf.RoundToInt(v),0,5);}
+                        else if(parts[0]=="textureKnotSize"){if(posts)style.postTextureKnotSize=Mathf.Clamp(Mathf.RoundToInt(v),1,6);else style.textureKnotSize=Mathf.Clamp(Mathf.RoundToInt(v),1,6);}
+                        else if(parts[0]=="textureNoise"){if(posts)style.postTextureNoise=Mathf.Clamp(Mathf.RoundToInt(v),1,10);else style.textureNoise=Mathf.Clamp(Mathf.RoundToInt(v),1,10);}
+                        else if(parts[0]=="textureWave"){if(posts)style.postTextureWave=Mathf.Clamp(Mathf.RoundToInt(v),1,6);else style.textureWave=Mathf.Clamp(Mathf.RoundToInt(v),1,6);}
+                        else if(parts[0]=="textureSharp"){if(posts)style.postTextureSharp=Mathf.Clamp(Mathf.RoundToInt(v),1,6);else style.textureSharp=Mathf.Clamp(Mathf.RoundToInt(v),1,6);}
+                        else if(posts)style.postTextureScale=v;else style.textureScale=v;
+                        style.Ensure();
+                        RememberStyle();RememberActive();
+                        break;
+                    }
+                    int custom=textureEdit-TextureStyles.PresetCount;
+                    if(custom<0||custom>=customTextures.Count)break;
+                    var edited=customTextures[custom];
                     if(parts[0]=="textureGrain")edited.grain=Mathf.Clamp(Mathf.RoundToInt(v),1,4);
                     else if(parts[0]=="textureKnots")edited.knots=Mathf.Clamp(Mathf.RoundToInt(v),0,5);
-                    else if(parts[0]=="textureNoise")edited.noise=Mathf.Clamp(Mathf.RoundToInt(v),1,6);
+                    else if(parts[0]=="textureKnotSize")edited.knotSize=Mathf.Clamp(Mathf.RoundToInt(v),1,6);
+                    else if(parts[0]=="textureNoise")edited.noise=Mathf.Clamp(Mathf.RoundToInt(v),1,10);
                     else if(parts[0]=="textureWave")edited.wave=Mathf.Clamp(Mathf.RoundToInt(v),1,6);
                     else if(parts[0]=="textureSharp")edited.sharp=Mathf.Clamp(Mathf.RoundToInt(v),1,6);
                     else edited.scale=v;
                     TextureStyles.Clamp(edited);
-                    TouchTextureUsers(TextureStyles.PresetCount+textureEdit);
+                    TouchTextureUsers(textureEdit);
                     SaveTextures();
                     break;
                 case "edge":ChangeSnap(Game.Tools.Snap.ExistingGeometry);break;

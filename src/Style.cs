@@ -23,6 +23,10 @@ namespace PierBuilder
         public int entryEdge;
         public float entryT=.5f;
         public List<Opening> entries;
+        internal void ToggleDiagonal(bool cross){
+            if(cross){railCross=!railCross;railV=false;}
+            else{railV=!railV;railCross=false;}
+        }
         internal void Ensure(int count=-1){
             if(entries==null){
                 entries=new List<Opening>();
@@ -34,6 +38,17 @@ namespace PierBuilder
             openEntry=entries.Count>0;
             if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
             if(string.IsNullOrEmpty(railFence))railFence=RailPath.DefaultFence;
+            if(RailPath.BalusterFence(railFence)||RailPath.DiagonalFence(railFence)||(!railParts&&railFence==RailPath.CustomFence)){
+                bool wasBaluster=RailPath.BalusterFence(railFence),wasDiagonal=RailPath.DiagonalFence(railFence);
+                railBar=!wasBaluster;
+                railBaluster=wasBaluster;
+                railV=wasDiagonal&&!railCross;
+                if(wasDiagonal&&railCross)railCross=true;
+                else if(!wasDiagonal)railCross=false;
+                railFence=RailPath.CustomFence;
+                railParts=true;
+            }else if(!railParts)railParts=true;
+            if(railCross)railV=false;
             if(!toneShift){
                 tone=tone<=0?tone-20:(int)Math.Round(-20+tone*70f/50f,MidpointRounding.AwayFromZero);
                 toneShift=true;
@@ -54,11 +69,16 @@ namespace PierBuilder
             else if(!threeBoards)shade3=shade2;
             railColor=Math.Max(0,Math.Min(LastColor,railColor));
             railHeight=Math.Max(.5f,Math.Min(1.6f,railHeight<=0?1.05f:railHeight));
-            if(RailPath.BalusterFence(railFence)){
-                if(railStep<.08f||railStep>.4f)railStep=.16f;
+            if(railMid<=0)railMid=railHeight*.48f;
+            railMid=Math.Max(.18f,Math.Min(railHeight-.18f,railMid));
+            if(railPostStep<.8f)railPostStep=2.2f;
+            railPostStep=Math.Max(.8f,Math.Min(3f,railPostStep));
+            if(railBaluster){
+                if(railStep<.20f||railStep>.50f)railStep=.25f;
+                else railStep=Math.Max(.20f,Math.Min(.50f,(float)Math.Round(railStep/.05f)*.05f));
             }else{
-                if(railStep<.8f)railStep=2.2f;
-                railStep=Math.Max(.8f,Math.Min(4f,railStep));
+                if(railStep<.8f)railStep=2f;
+                railStep=Math.Max(.8f,Math.Min(3f,railStep));
             }
             if(!appealUnits){
                 if(attraction>=10)attraction/=10;
@@ -69,13 +89,15 @@ namespace PierBuilder
                 parkScale=true;
             }
             if(!skipChanceSet){skipChance=25;skipChanceSet=true;}
-            skipChance=Math.Max(0,Math.Min(100,skipChance));
-            if(!textureGen){textureGrain=4;textureKnots=5;textureScale=1f;textureNoise=3;textureWave=3;textureSharp=3;textureSharpSet=true;textureGen=true;}
+            skipChance=Math.Max(0,Math.Min(100,(int)Math.Round(skipChance/5.0)*5));
+            if(!textureGen){textureGrain=4;textureKnots=5;textureKnotSize=3;textureScale=1f;textureNoise=3;textureWave=3;textureSharp=3;textureSharpSet=true;textureGen=true;}
             textureGrain=Math.Max(1,Math.Min(4,textureGrain));
             textureKnots=Math.Max(0,Math.Min(5,textureKnots));
+            if(textureKnotSize<=0)textureKnotSize=3;
+            textureKnotSize=Math.Max(1,Math.Min(6,textureKnotSize));
             textureScale=SnapTextureScale(textureScale);
             if(textureNoise<=0)textureNoise=3;
-            textureNoise=Math.Max(1,Math.Min(6,textureNoise));
+            textureNoise=Math.Max(1,Math.Min(10,textureNoise));
             if(textureWave<=0)textureWave=3;
             textureWave=Math.Max(1,Math.Min(6,textureWave));
             if(!textureSharpSet){
@@ -87,7 +109,7 @@ namespace PierBuilder
             textureSharp=Math.Max(1,Math.Min(6,textureSharp));
             texturePhoto=Math.Max(0,Math.Min(2,texturePhoto));
             if(!texturePick){
-                textureSlot=texturePhoto==1?1:texturePhoto==2?2:texturePhoto==0&&textureGrain==4&&textureKnots==5&&textureNoise==3&&textureWave==3&&textureSharp==3&&Math.Abs(textureScale-1f)<.001f?0:-1;
+                textureSlot=texturePhoto==1?1:texturePhoto==2?2:texturePhoto==0&&textureGrain==4&&textureKnots==5&&textureKnotSize==3&&textureNoise==3&&textureWave==3&&textureSharp==3&&Math.Abs(textureScale-1f)<.001f?0:-1;
                 texturePick=true;
             }
             if(textureRev<1){
@@ -101,13 +123,16 @@ namespace PierBuilder
                 textureRev=2;
             }
             if(textureSlot< -1)textureSlot=-1;
+            if(!textureColorSet){textureColor=true;postTextureColor=true;textureColorSet=true;}
             if(!postTextureSet){
-                postTextureGrain=textureGrain;postTextureKnots=textureKnots;postTextureNoise=textureNoise;postTextureWave=textureWave;postTextureSharp=textureSharp;postTexturePhoto=texturePhoto;postTextureScale=textureScale;postTextureTurn=textureTurn;postTextureSlot=textureSlot;
+                postTextureGrain=textureGrain;postTextureKnots=textureKnots;postTextureKnotSize=textureKnotSize;postTextureNoise=textureNoise;postTextureWave=textureWave;postTextureSharp=textureSharp;postTexturePhoto=texturePhoto;postTextureScale=textureScale;postTextureTurn=textureTurn;postTextureSlot=textureSlot;postTextureColor=textureColor;
                 postTextureSet=true;
             }
             postTextureGrain=Math.Max(1,Math.Min(4,postTextureGrain<=0?4:postTextureGrain));
             postTextureKnots=Math.Max(0,Math.Min(5,postTextureKnots));
-            postTextureNoise=Math.Max(1,Math.Min(6,postTextureNoise<=0?3:postTextureNoise));
+            if(postTextureKnotSize<=0)postTextureKnotSize=3;
+            postTextureKnotSize=Math.Max(1,Math.Min(6,postTextureKnotSize));
+            postTextureNoise=Math.Max(1,Math.Min(10,postTextureNoise<=0?3:postTextureNoise));
             postTextureWave=Math.Max(1,Math.Min(6,postTextureWave<=0?3:postTextureWave));
             postTextureSharp=Math.Max(1,Math.Min(6,postTextureSharp<=0?3:postTextureSharp));
             postTextureScale=SnapTextureScale(postTextureScale);
@@ -127,8 +152,8 @@ namespace PierBuilder
             return slot;
         }
         internal static int SnapTileSize(float value){
-            int[] steps={10,16,26,42,50,68,100};
-            int next=Mathf.Clamp(Mathf.RoundToInt(value),10,100);
+            int[] steps={0,1,2,4,5,10,15,20,25,50,100,125,150,175,200,250,300};
+            int next=Mathf.Clamp(Mathf.RoundToInt(value),0,300);
             int best=steps[0];
             foreach(int step in steps)if(Math.Abs(step-next)<Math.Abs(best-next))best=step;
             return best;
@@ -261,17 +286,18 @@ namespace PierBuilder
             return new Color(c.r+(target-c.r)*amount,c.g+(target-c.g)*amount,c.b+(target-c.b)*amount,1);
         }
         public float walkWidth=5f,tileSize=50f;
-        public bool park,walking=true,through,rail,openEntry=true;
+        public bool park,walking=true,through,rail,openEntry=true,railCross,railParts,railBar,railBaluster,railV;
         public float braceHeight=2.4f;
-        public float railHeight=1.05f,railStep=2.2f,seatSpacing=5,entryWidth=4;
+        public float railHeight=1.05f,railMid,railStep=2f,railPostStep=2.2f,seatSpacing=5,entryWidth=4;
         public string railFence=RailPath.DefaultFence;
         public int railColor=1;
         public bool railColorSet;
         public bool posts=true,braces=true,variation=true,boardTurn,textureTurn,randomShades;
         public bool textureGen,textureSharpSet,texturePick,postTextureSet,postTextureTurn;
-        public int textureGrain=4,textureKnots=5,textureNoise=3,textureWave=3,textureSharp=3,texturePhoto,textureSlot,textureRev;
+        public bool textureColor=true,postTextureColor=true,textureColorSet;
+        public int textureGrain=4,textureKnots=5,textureKnotSize=3,textureNoise=3,textureWave=3,textureSharp=3,texturePhoto,textureSlot,textureRev;
         public float textureScale=1f;
-        public int postTextureGrain=4,postTextureKnots=5,postTextureNoise=3,postTextureWave=3,postTextureSharp=3,postTexturePhoto,postTextureSlot;
+        public int postTextureGrain=4,postTextureKnots=5,postTextureKnotSize=3,postTextureNoise=3,postTextureWave=3,postTextureSharp=3,postTexturePhoto,postTextureSlot;
         public float postTextureScale=1f;
         public int shadeSeed;
         internal int BoardSlot(int row){

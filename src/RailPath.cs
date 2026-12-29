@@ -9,7 +9,8 @@ namespace PierBuilder
         internal const string DefaultFence="FenceCityParkHigh01";
         internal const string CustomFence="custom";
         internal const string CustomBaluster="customBaluster";
-        internal static readonly string[] CustomFences={CustomFence,CustomBaluster};
+        internal const string CustomDiagonal="customDiagonal";
+        internal static readonly string[] CustomFences={CustomFence,CustomBaluster,CustomDiagonal};
         internal static readonly string[] Preferred={
             "FenceCityParkHigh01","FenceCityParkLow01",
             "FenceResidentialLow01","FenceResidentialLow02","FenceResidentialHigh01","FenceResidentialHigh02",
@@ -23,13 +24,15 @@ namespace PierBuilder
                 ||name.StartsWith("NA_Fence",StringComparison.Ordinal)
                 ||name.StartsWith("EU_Fence",StringComparison.Ordinal);
         }
-        internal static bool CustomFenceType(string name)=>name==CustomFence||name==CustomBaluster;
+        internal static bool CustomFenceType(string name)=>name==CustomFence||name==CustomBaluster||name==CustomDiagonal;
         internal static bool BalusterFence(string name)=>name==CustomBaluster;
+        internal static bool DiagonalFence(string name)=>name==CustomDiagonal;
         internal static bool SelectableFence(string name)=>CustomFenceType(name)||NetworkFence(name);
         internal static string Label(string name){
             switch(name){
                 case CustomFence:return "Кастомные перила";
                 case CustomBaluster:return "Кастомные балясины";
+                case CustomDiagonal:return "Кастомные диагонали";
                 case "FenceCityParkHigh01":return "Парковые перила";
                 case "FenceCityParkLow01":return "Низкие парковые перила";
                 case "FenceResidentialLow01":return "Штакетник";
@@ -57,6 +60,7 @@ namespace PierBuilder
             switch(name){
                 case CustomFence:return "rail";
                 case CustomBaluster:return "customBaluster";
+                case CustomDiagonal:return "customDiagonal";
                 case "FenceCityParkHigh01":return "cityParkHigh";
                 case "FenceCityParkLow01":return "cityParkLow";
                 case "FenceResidentialLow01":return "picketLow";

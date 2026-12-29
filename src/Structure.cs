@@ -66,6 +66,11 @@ namespace PierBuilder
             var side=new Vector2(-axis.y,axis.x)*(width*.5f);
             Solid(new[]{At(a-side,y0),At(a+side,y0),At(b+side,y1),At(b-side,y1)},depth,brace);
         }
+        void RailBeam(Vector2 a,Vector2 b,float y0,float y1,float width,float depth,int material){
+            var axis=(b-a).normalized;
+            var side=new Vector2(-axis.y,axis.x)*(width*.5f);
+            Solid(new[]{At(a-side,y0),At(a+side,y0),At(b+side,y1),At(b-side,y1)},depth,material);
+        }
         public Structure(Material[] mats){
             root=new GameObject("PierBuilder");
             UnityEngine.Object.DontDestroyOnLoad(root);
@@ -104,25 +109,26 @@ namespace PierBuilder
                 var style=part.style;style.Ensure(part.points.Count);
                 textureTurn=style.textureTurn;
                 textureScale=style.textureScale<=0?1f:style.textureScale;
-                postTextureTurn=false;
-                postTextureScale=1f;
+                postTextureTurn=style.postTextureTurn;
+                postTextureScale=style.postTextureScale<=0?1f:style.postTextureScale;
                 int tint=partIndex*span;brace=tint+span-1;
-                var first=style.BoardWood(0);
+                var first=style.textureColor?style.BoardWood(0):Color.white;
                 int boards=style.Boards();
                 bool mixed=style.MixedBoards();
                 bool pair=mixed&&boards==2;
                 bool trio=mixed&&boards==3;
-                var second=style.BoardWood(1);
+                var second=style.textureColor?style.BoardWood(1):Color.white;
+                var third=style.textureColor?style.BoardWood(2):Color.white;
                 for(int i=0;i<span;i++){
                     Color c;
-                    if(i==span-1)c=first*.58f;
-                    else if(trio)c=style.BoardWood(i/2)*(style.variation&&(i%2)==1?.92f:1f);
+                    if(i==span-1)c=(style.postTextureColor?style.BoardWood(0):Color.white)*.58f;
+                    else if(trio)c=(i<2?first:i<4?second:third)*(style.variation&&(i%2)==1?.92f:1f);
                     else if(!pair)c=first*(style.variation&&i<4?.88f+.08f*i:1f);
                     else c=(i<2?first:second)*(style.variation&&(i%2)==1?.92f:1f);
                     c.a=1;
                     foreach(var key in new[]{"_BaseColor","_Color","_UnlitColor"})if(palette[tint+i].HasProperty(key))palette[tint+i].SetColor(key,c);
-                    if(i==span-1)WoodTexture.Apply(palette[tint+i],4,5,3,3,0,3);
-                    else WoodTexture.Apply(palette[tint+i],style.textureGrain,style.textureKnots,style.textureNoise,style.textureWave,style.texturePhoto,style.textureSharp);
+                    if(i==span-1)WoodTexture.Apply(palette[tint+i],style.postTextureGrain,style.postTextureKnots,style.postTextureNoise,style.postTextureWave,style.postTexturePhoto,style.postTextureSharp,style.postTextureKnotSize,!style.postTextureColor);
+                    else WoodTexture.Apply(palette[tint+i],style.textureGrain,style.textureKnots,style.textureNoise,style.textureWave,style.texturePhoto,style.textureSharp,style.textureKnotSize,!style.textureColor);
                 }
                 if(style.Error(part.points)==null)
                     Deck.Generate(part.points,(a,b,c,d,row)=>{
@@ -135,8 +141,8 @@ namespace PierBuilder
                         Piles++;
                         Cylinder(q,h-style.thickness*.5f,style.diameter*.5f,depth,10,tint+span-1);
                     },style,(a,b)=>{
-                        textureTurn=false;
-                        textureScale=1f;
+                        textureTurn=style.postTextureTurn;
+                        textureScale=postTextureScale;
                         TimberFrame.Span(a,b,h,style,ground,Beam);
                         textureTurn=style.textureTurn;
                         textureScale=style.textureScale<=0?1f:style.textureScale;
@@ -158,7 +164,8 @@ namespace PierBuilder
                     Furnish.Layout(border,furnish,
                         (c,u,w,d,b,y)=>Piece(c,u,w,d,b,y,wood),
                         bench=>{Seats++;if(bench)Benches++;},native,
-                        (c,u,w,d,b,y)=>Piece(c,u,w,d,b,y,tint+1),cuts);
+                        (c,u,w,d,b,y)=>Piece(c,u,w,d,b,y,tint+1),cuts,
+                        (from,to,y0,y1)=>RailBeam(from,to,h+y0,h+y1,.055f,.055f,tint+1));
                 }
             }
             mesh.Clear();mesh.SetVertices(vertices);mesh.SetUVs(0,uv);mesh.subMeshCount=faces.Length;

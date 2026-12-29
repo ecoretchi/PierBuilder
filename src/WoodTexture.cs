@@ -10,27 +10,29 @@ namespace PierBuilder
         static readonly string[] Photos={"","woodFine.jpg","woodOak.jpg"};
         static bool photoWarned;
         static readonly float[] GrainHz={22f,30f,38f,46f};
-        static readonly float[] NoiseAmp={.2f,.55f,1f,1.7f,2.5f,3.4f};
-        static readonly float[] WaveAmp={.35f,.65f,1f,1f,1f,1f};
-        static readonly float[] WaveShape={1f,1f,1f,1.25f,1.55f,1.9f};
+        static readonly float[] NoiseAmp={.2f,.55f,1f,1.7f,2.5f,3.4f,4.4f,5.5f,6.7f,8f};
+        static readonly float[] WaveAmp={.018f,.036f,.055f,.080f,.110f,.145f};
         static readonly float[] SharpAmp={.55f,.78f,1f,1.28f,1.62f,2.05f};
+        static readonly float[] KnotSize={.55f,.75f,1f,1.35f,1.75f,2.2f};
         internal static void Apply(Material mat)=>Apply(mat,4,5,3,3);
         internal static void Apply(Material mat,int grain,int knots)=>Apply(mat,grain,knots,3,3);
         internal static void Apply(Material mat,int grain,int knots,int noise)=>Apply(mat,grain,knots,noise,3);
         internal static void Apply(Material mat,int grain,int knots,int noise,int wave)=>Apply(mat,grain,knots,noise,wave,0);
         internal static void Apply(Material mat,int grain,int knots,int noise,int wave,int photo)=>Apply(mat,grain,knots,noise,wave,photo,3);
-        internal static void Apply(Material mat,int grain,int knots,int noise,int wave,int photo,int sharp){
+        internal static void Apply(Material mat,int grain,int knots,int noise,int wave,int photo,int sharp)=>Apply(mat,grain,knots,noise,wave,photo,sharp,false);
+        internal static void Apply(Material mat,int grain,int knots,int noise,int wave,int photo,int sharp,bool keepColor)=>Apply(mat,grain,knots,noise,wave,photo,sharp,3,keepColor);
+        internal static void Apply(Material mat,int grain,int knots,int noise,int wave,int photo,int sharp,int knotSize,bool keepColor){
             if(mat==null)return;
-            grain=Mathf.Clamp(grain,1,4);knots=Mathf.Clamp(knots,0,5);noise=Mathf.Clamp(noise,1,6);wave=Mathf.Clamp(wave,1,6);photo=Mathf.Clamp(photo,0,Photos.Length-1);sharp=Mathf.Clamp(sharp,1,6);
+            grain=Mathf.Clamp(grain,1,4);knots=Mathf.Clamp(knots,0,5);knotSize=Mathf.Clamp(knotSize<=0?3:knotSize,1,6);noise=Mathf.Clamp(noise,1,10);wave=Mathf.Clamp(wave,1,6);photo=Mathf.Clamp(photo,0,Photos.Length-1);sharp=Mathf.Clamp(sharp,1,6);
             Texture2D albedo=null,normal=null;
             if(photo>0){
-                try{LoadPhoto(photo,sharp,out albedo,out normal);}
+                try{LoadPhoto(photo,sharp,keepColor,out albedo,out normal);}
                 catch(System.Exception error){albedo=null;normal=null;PierLog.Error(error);}
             }
             if(albedo==null||normal==null){
-                int key=((grain*10+knots)*10+noise)*100+wave*10+sharp;
+                int key=(((grain*10+knots)*10+noise)*100+wave*10+sharp)*10+knotSize;
                 if(!albedos.TryGetValue(key,out albedo)||!normals.TryGetValue(key,out normal)){
-                    Build(grain,knots,noise,wave,sharp,out albedo,out normal);
+                    Build(grain,knots,knotSize,noise,wave,sharp,out albedo,out normal);
                     albedos[key]=albedo;normals[key]=normal;
                 }
             }
@@ -46,22 +48,24 @@ namespace PierBuilder
             if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",.18f);
             if(mat.shader!=null&&mat.shader.name.StartsWith("HDRP/"))HDMaterial.ValidateMaterial(mat);
         }
-        static void Build(int grainStep,int knots,int noiseStep,int waveStep,int sharpStep,out Texture2D albedo,out Texture2D normal){
+        static void Build(int grainStep,int knots,int knotSize,int noiseStep,int waveStep,int sharpStep,out Texture2D albedo,out Texture2D normal){
             const int size=512;
-            float grainHz=GrainHz[grainStep-1],fineHz=grainHz*(118f/46f),fiberHz=grainHz*(28f/46f),chaos=NoiseAmp[noiseStep-1],wave=WaveAmp[waveStep-1],shape=WaveShape[waveStep-1],sharp=SharpAmp[sharpStep-1];
+            float grainHz=GrainHz[grainStep-1],fineHz=grainHz*(118f/46f),fiberHz=grainHz*(28f/46f),chaos=NoiseAmp[noiseStep-1],wave=WaveAmp[waveStep-1],sharp=SharpAmp[sharpStep-1];
             var height=new float[size*size];
             albedo=new Texture2D(size,size,TextureFormat.RGBA32,true){name="PierBuilderWood",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=4,hideFlags=HideFlags.HideAndDontSave};
             normal=new Texture2D(size,size,TextureFormat.RGBA32,true){name="PierBuilderWoodNormal",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,hideFlags=HideFlags.HideAndDontSave};
             var pixels=new Color[size*size];
             for(int y=0;y<size;y++)for(int x=0;x<size;x++){
                 float u=x/(float)size,v=y/(float)size;
-                float warp=(Noise(u*3.1f,v*1.7f)*.045f+Noise(u*9.4f,v*4.2f)*.012f)*chaos;
-                float sine=Mathf.Sin((v+warp)*Mathf.PI*grainHz);
-                float grain=.5f+.5f*wave*Mathf.Sign(sine)*Mathf.Pow(Mathf.Abs(sine),shape);
-                float fine=.5f+.5f*Mathf.Sin((v+warp*1.8f)*Mathf.PI*fineHz+Noise(u*18f,v*18f)*2.4f*chaos);
-                float fiber=Noise(u*2.2f,v*fiberHz);
-                float knot=Knot(u,v,knots);
-                float tone=Crisp(.78f+.16f*grain+.05f*fine+.04f*fiber-.22f*knot,sharp);
+                KnotGrain.Warp(u,v,knots,knotSize,out float wu,out float wv);
+                float bend=wave*Mathf.Sin(wu*Mathf.PI*4f);
+                float warp=(Noise(wu*3.1f,wv*1.7f)*.045f+Noise(wu*9.4f,wv*4.2f)*.012f)*chaos;
+                float sine=Mathf.Sin((wv+bend+warp)*Mathf.PI*grainHz);
+                float grain=.5f+.5f*sine;
+                float fine=.5f+.5f*Mathf.Sin((wv+bend+warp*1.8f)*Mathf.PI*fineHz+Noise(wu*18f,wv*18f)*2.4f*chaos);
+                float fiber=Noise(wu*2.2f,wv*fiberHz);
+                float knot=Knot(u,v,knots,knotSize);
+                float tone=Crisp(.78f+.16f*grain+.05f*fine+.04f*fiber-.38f*knot,sharp);
                 float relief=grain*.55f+fine*.2f+fiber*.15f-knot*.7f;
                 height[y*size+x]=.5f+(relief-.5f)*sharp;
                 pixels[y*size+x]=new Color(tone,tone*.97f,tone*.92f,1);
@@ -76,9 +80,9 @@ namespace PierBuilder
             }
             normal.SetPixels(bumps);normal.Apply(true,true);
         }
-        static void LoadPhoto(int photo,int sharpStep,out Texture2D albedo,out Texture2D normal){
+        static void LoadPhoto(int photo,int sharpStep,bool keepColor,out Texture2D albedo,out Texture2D normal){
             albedo=null;normal=null;
-            int key=-(photo*10+sharpStep);
+            int key=keepColor?-(1000+photo*10+sharpStep):-(photo*10+sharpStep);
             float sharp=SharpAmp[sharpStep-1];
             if(albedos.TryGetValue(key,out albedo)&&normals.TryGetValue(key,out normal))return;
             string path=PhotoFile(Photos[photo]);
@@ -93,7 +97,7 @@ namespace PierBuilder
             for(int y=0;y<height;y++)for(int x=0;x<width;x++){
                 var sample=source[x*loaded.width+(loaded.width-1-y)];
                 float tone=Crisp(sample.grayscale,sharp);
-                pixels[y*width+x]=new Color(tone,tone*.97f,tone*.92f,1);
+                pixels[y*width+x]=keepColor?new Color(Crisp(sample.r,sharp),Crisp(sample.g,sharp),Crisp(sample.b,sharp),1):new Color(tone,tone*.97f,tone*.92f,1);
                 relief[y*width+x]=tone;
             }
             UnityEngine.Object.Destroy(loaded);
@@ -139,14 +143,14 @@ namespace PierBuilder
             }catch(System.Exception){return null;}
         }
         static float Crisp(float value,float sharp)=>Mathf.Clamp01(.5f+(value-.5f)*sharp);
-        static float Knot(float u,float v,int knots){
-            float best=0;
+        static float Knot(float u,float v,int knots,int knotSize){
+            float best=0,fall=4.6f/KnotSize[Mathf.Clamp(knotSize,1,6)-1];
             for(int i=0;i<knots;i++){
-                float cx=Hash(i,3),cy=Hash(i,9);
+                KnotGrain.Center(i,out float cx,out float cy);
                 float dx=Mathf.Abs(u-cx);dx=Mathf.Min(dx,1-dx);
                 float dy=Mathf.Abs(v-cy);dy=Mathf.Min(dy,1-dy);
-                float d=Mathf.Sqrt(dx*dx*1.8f+dy*dy*18f);
-                best=Mathf.Max(best,Mathf.Clamp01(1f-d*7.5f));
+                float d=Mathf.Sqrt(dx*dx*2.2f+dy*dy*7f);
+                best=Mathf.Max(best,Mathf.Clamp01(1f-d*fall));
             }
             return best*best;
         }

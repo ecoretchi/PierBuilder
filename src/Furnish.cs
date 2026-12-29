@@ -8,7 +8,8 @@ namespace PierBuilder
         // Reserve the selected opening for access.
         internal static void Layout(List<Vector2> border,Style s,
             Action<Vector2,Vector2,float,float,float,float> box, Action<bool> placed=null, Func<int,Vector2,Vector2,bool> native=null,
-            Action<Vector2,Vector2,float,float,float,float> railBox=null,List<Vector2>[] shared=null)
+            Action<Vector2,Vector2,float,float,float,float> railBox=null,List<Vector2>[] shared=null,
+            Action<Vector2,Vector2,float,float> railDiag=null)
         {
             s.Ensure(border.Count);
             if(!s.rail && s.seating==0)return;
@@ -28,18 +29,37 @@ namespace PierBuilder
                 var v=new Vector2(-u.y,u.x)*Math.Sign(signed);
                 void Rail(float start,float end){
                     if(!s.rail||end-start<.25f)return;
-                    float step=s.railStep>0?s.railStep:2.2f;
-                    int n=(int)Math.Ceiling((end-start)/Math.Max(.4f,RailPath.BalusterFence(s.railFence)?2.2f:step));
+                    float step=s.railStep>0?s.railStep:2f;
+                    float posts=s.railBaluster?(s.railPostStep>0?s.railPostStep:2.2f):step;
+                    int n=(int)Math.Ceiling((end-start)/Math.Max(.4f,Math.Min(3f,posts)));
                     for(int j=0;j<=n;j++)
                         railBox(a+u*(start+(end-start)*j/n)+v*.065f,u,.106f,.106f,0,s.railHeight);
                     var center=a+u*((start+end)*.5f)+v*.065f;
                     railBox(center,u,end-start,.125f,s.railHeight,.085f);
-                    if(RailPath.BalusterFence(s.railFence)){
+                    if(s.railBaluster){
                         float span=end-start;
-                        int slats=Math.Max(1,(int)Math.Floor(span/Math.Max(.08f,step)));
+                        int slats=Math.Max(1,(int)Math.Floor(span/Math.Max(.20f,step)));
                         for(int j=1;j<slats;j++)
                             railBox(a+u*(start+span*j/slats)+v*.065f,u,.055f,.055f,.04f,s.railHeight-.08f);
-                    }else railBox(center,u,end-start,.065f,s.railHeight*.48f,.07f);
+                    }
+                    if(s.railBar)railBox(center,u,end-start,.065f,s.railMid,.07f);
+                    if((s.railV||s.railCross)&&railDiag!=null){
+                        float mid=s.railMid+.07f,top=s.railHeight,span=end-start;
+                        var o=v*.065f;
+                        for(int j=0;j<n;j++){
+                            float x0=start+span*j/n,x1=start+span*(j+1)/n;
+                            var p0=a+u*x0+o;var p1=a+u*x1+o;
+                            if(s.railCross){
+                                railDiag(p0,p1,mid,top);
+                                railDiag(p0,p1,top,mid);
+                            }
+                            if(s.railV){
+                                var pm=a+u*((x0+x1)*.5f)+o;
+                                railDiag(p0,pm,top,mid);
+                                railDiag(pm,p1,mid,top);
+                            }
+                        }
+                    }
                 }
                 var gaps=s.OnEdge(i);
                 var cuts=shared!=null&&i<shared.Length?shared[i]:null;

@@ -2,15 +2,94 @@
  * Cities: Skylines II UI Module
  * Id: PierBuilder
  * Author: PierBuilder
- * Version: 0.9.4
+ * Version: 0.9.6
  * Dependencies:
  */
+import {knotCenter,warpKnotGrain} from "./PierBuilderKnotGrain.mjs";
 const R=window.React, h=R.createElement, api=window["cs2/api"], ui=window["cs2/ui"];
 const binding=api.bindValue("PierBuilder","state","{}");
-const defaults={walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,openEntry:true,railHeight:1.05,railStep:2.2,seatSpacing:5,entryWidth:4,posts:true,braceHeight:2.4,braces:true,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureSlot:0,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
-const presetTextures=[{name:"Мелкое",preset:true,photo:1,grain:4,knots:5,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:2,grain:4,knots:5,noise:3,wave:3,sharp:3,scale:1},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:0,grain:3,knots:4,noise:4,wave:3,sharp:4,scale:1},{name:"Кедр",preset:true,photo:0,grain:2,knots:2,noise:2,wave:4,sharp:3,scale:1},{name:"Тик",preset:true,photo:0,grain:3,knots:1,noise:5,wave:2,sharp:5,scale:1},{name:"Ясень",preset:true,photo:0,grain:1,knots:0,noise:2,wave:5,sharp:4,scale:1}];
-const texturePics={Сосна:"texPine.jpg",Дуб:"texOak.jpg",Кедр:"texCedar.jpg",Тик:"texTeak.jpg",Ясень:"texAsh.jpg"};
-const textureSrc=card=>card.photo===1?"woodFine.jpg":card.photo===2?"woodOak.jpg":card.preset&&texturePics[card.name]||"";
+const defaults={walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,railCross:false,railParts:false,railBar:false,railBaluster:false,railV:false,openEntry:true,railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,seatSpacing:5,skipChance:25,entryWidth:4,posts:true,braceHeight:2.4,braces:true,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureSlot:0,textureColor:true,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
+const presetTextures=[{name:"Мелкое",preset:true,photo:1,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:2,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:0,grain:3,knots:4,knotSize:3,noise:4,wave:3,sharp:4,scale:1},{name:"Кедр",preset:true,photo:0,grain:2,knots:2,knotSize:3,noise:2,wave:4,sharp:3,scale:1},{name:"Тик",preset:true,photo:0,grain:3,knots:1,knotSize:3,noise:5,wave:2,sharp:3,scale:1},{name:"Ясень",preset:true,photo:0,grain:1,knots:0,knotSize:3,noise:2,wave:5,sharp:4,scale:1}];
+const textureSrc=card=>card.photo===1?"woodFine.jpg":card.photo===2?"woodOak.jpg":"";
+const woodColors=[0xE3BE8A,0xAB7749,0x865332,0x593728,0x9D9485,0x485055,0xC56A3C,0xF0E0C4];
+const boardPaint=(style,posts)=>{
+ const look=style||{};
+ const id=Math.max(0,Math.min(woodColors.length-1,look.color??1));
+ const rgb=woodColors[id];
+ let r=((rgb>>16)&255)/255,g=((rgb>>8)&255)/255,b=(rgb&255)/255;
+ const value=boardToneValue(look,0),amount=Math.min(1,Math.abs(value)/100),target=value<0?0:1;
+ r+=(target-r)*amount;g+=(target-g)*amount;b+=(target-b)*amount;
+ const shade=posts?.58:1;
+ return [r*shade,g*shade,b*shade];
+};
+const texturePreview=(card,tint)=>{
+ const file=textureSrc(card);
+ if(file)return {src:"coui://ui-mods/images/pierbuilder/"+file,gen:false,color:!tint};
+ const map=woodMap(card,tint);
+ return map?{src:map,gen:true,color:!!tint}:null;
+};
+const woodMaps=new Map();
+const woodHash=(x,y)=>{
+ let n=(Math.imul(x,374761393)+Math.imul(y,668265263))|0;
+ n=Math.imul(n^(n>>13),1274126177);
+ return ((n^(n>>16))&0x7fffffff)/2147483647;
+};
+const woodNoise=(x,y)=>{
+ const x0=Math.floor(x),y0=Math.floor(y);
+ let tx=x-x0,ty=y-y0;
+ tx=tx*tx*(3-2*tx);ty=ty*ty*(3-2*ty);
+ const a=woodHash(x0,y0),b=woodHash(x0+1,y0),c=woodHash(x0,y0+1),d=woodHash(x0+1,y0+1);
+ return (a+(b-a)*tx)+((c+(d-c)*tx)-(a+(b-a)*tx))*ty;
+};
+const woodKnot=(u,v,knots,knotSize)=>{
+ let best=0;
+ const fall=4.6/[.55,.75,1,1.35,1.75,2.2][Math.max(1,Math.min(6,knotSize||3))-1];
+ for(let i=0;i<knots;i++){
+  const [cx,cy]=knotCenter(i);
+  let dx=Math.abs(u-cx);dx=Math.min(dx,1-dx);
+  let dy=Math.abs(v-cy);dy=Math.min(dy,1-dy);
+  const d=Math.sqrt(dx*dx*2.2+dy*dy*7);
+  best=Math.max(best,Math.max(0,Math.min(1,1-d*fall)));
+ }
+ return best*best;
+};
+const woodMap=(card,tint)=>{
+ if(!card||typeof document==="undefined"||!document.createElement)return "";
+ const grainStep=Math.max(1,Math.min(4,card.grain||4)),knots=Math.max(0,Math.min(5,card.knots??5)),knotSize=Math.max(1,Math.min(6,card.knotSize||3));
+ const noiseStep=Math.max(1,Math.min(10,card.noise||3)),waveStep=Math.max(1,Math.min(6,card.wave||3)),sharpStep=Math.max(1,Math.min(6,card.sharp||3));
+ const scale=[.1,.2,.25,.5,.75,1].reduce((best,step)=>Math.abs(step-(card.scale||1))<Math.abs(best-(card.scale||1))?step:best,1);
+ const key=[grainStep,knots,knotSize,noiseStep,waveStep,sharpStep,scale,tint?tint.map(v=>v.toFixed(3)).join(","):""].join(":");
+ if(woodMaps.has(key))return woodMaps.get(key);
+ const canvas=document.createElement("canvas");
+ if(!canvas.getContext)return "";
+ const size=160;canvas.width=canvas.height=size;
+ const ctx=canvas.getContext("2d");
+ if(!ctx)return "";
+ const grainHz=[22,30,38,46][grainStep-1],fineHz=grainHz*(118/46),fiberHz=grainHz*(28/46);
+ const chaos=[.2,.55,1,1.7,2.5,3.4,4.4,5.5,6.7,8][noiseStep-1],wave=[.018,.036,.055,.080,.110,.145][waveStep-1],sharp=[.55,.78,1,1.28,1.62,2.05][sharpStep-1];
+ const image=ctx.createImageData(size,size);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const u=.5+(x/size-.5)*scale,v=.5+(y/size-.5)*scale;
+  const [wu,wv]=warpKnotGrain(u,v,knots,knotSize);
+  const bend=wave*Math.sin(wu*Math.PI*4);
+  const warp=(woodNoise(wu*3.1,wv*1.7)*.045+woodNoise(wu*9.4,wv*4.2)*.012)*chaos;
+  const sine=Math.sin((wv+bend+warp)*Math.PI*grainHz);
+  const grain=.5+.5*sine;
+  const fine=.5+.5*Math.sin((wv+bend+warp*1.8)*Math.PI*fineHz+woodNoise(wu*18,wv*18)*2.4*chaos);
+  const fiber=woodNoise(wu*2.2,wv*fiberHz);
+  const knot=woodKnot(u,v,knots,knotSize);
+  const tone=Math.max(0,Math.min(1,.5+((.78+.16*grain+.05*fine+.04*fiber-.38*knot)-.5)*sharp));
+  const i=(y*size+x)*4,gray=Math.round(tone*255);
+  image.data[i]=tint?Math.round(gray*tint[0]):gray;
+  image.data[i+1]=tint?Math.round(gray*tint[1]):gray;
+  image.data[i+2]=tint?Math.round(gray*tint[2]):gray;
+  image.data[i+3]=255;
+ }
+ ctx.putImageData(image,0,0);
+ const url=canvas.toDataURL("image/png");
+ woodMaps.set(key,url);
+ return url;
+};
 const toneValue=shade=>{
   shade=shade??-20;
   if(shade<=-20)return -50+50*(shade+70)/50;
@@ -27,9 +106,84 @@ const toned=(src,value,pic)=>{
     h("img",{src,className:"pb-toneimg"}),
     h("span",{className:"pb-tonewash",style:{background:value<0?"#000":"#fff",opacity:amount}}));
 };
+const railMaps=new Map();
+const railPaint=style=>{
+ if(style&&style.railColorSet){
+  const rgb=woodColors[Math.max(0,Math.min(woodColors.length-1,style.railColor||0))];
+  return "#"+rgb.toString(16).padStart(6,"0");
+ }
+ return "#4e5d68";
+};
+const railLook=style=>{
+ if(!style)return {bar:false,baluster:false,vee:false,cross:false};
+ if(style.railFence==="customBaluster")return {bar:false,baluster:true,vee:false,cross:false};
+ if(style.railFence==="customDiagonal")return {bar:true,baluster:false,vee:!style.railCross,cross:!!style.railCross};
+ if(style.railParts)return {bar:!!style.railBar,baluster:!!style.railBaluster,vee:!!style.railV,cross:!!style.railCross};
+ if(style.railFence==="custom")return {bar:true,baluster:false,vee:false,cross:false};
+ return {bar:false,baluster:false,vee:false,cross:false};
+};
+const railMap=(style,color)=>{
+ if(!style||typeof document==="undefined"||!document.createElement)return "";
+ const look=railLook(style);
+ const baluster=look.baluster;
+ const height=Math.max(.5,Math.min(1.6,Number(style.railHeight)||1.05));
+ const step=baluster?Math.max(.20,Math.min(.50,Number(style.railStep)||.25)):Math.max(.8,Math.min(3,Number(style.railStep)||2));
+ const postStep=baluster?Math.max(.8,Math.min(3,Number(style.railPostStep)||2.2)):step;
+ const midH=Math.max(.18,Math.min(height-.18,Number(style.railMid)||height*.48));
+ const key=[color,look.bar?"m":"",baluster?"b":"",look.vee?"v":"",look.cross?"x":"",height.toFixed(2),midH.toFixed(2),step.toFixed(2),postStep.toFixed(2)].join("|");
+ if(railMaps.has(key))return railMaps.get(key);
+ const canvas=document.createElement("canvas");
+ if(!canvas.getContext)return "";
+ const w=240,h=150;canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext("2d");
+ if(!ctx)return "";
+ const wash=ctx.createLinearGradient(0,0,0,h);
+ wash.addColorStop(0,"#9aafc0");
+ wash.addColorStop(1,"#6a8296");
+ ctx.fillStyle=wash;ctx.fillRect(0,0,w,h);
+ const ground=h-18,railH=Math.round(52+height*42),top=ground-railH,left=16,right=w-16,span=right-left;
+ ctx.fillStyle="rgba(46,64,78,.35)";ctx.fillRect(0,ground,w,h-ground);
+ ctx.fillStyle=color;
+ const postW=8,meters=6.6,px=span/meters;
+ const posts=[];
+ for(let x=0;x<meters-.05;x+=postStep)posts.push(left+x*px);
+ posts.push(right);
+ ctx.fillRect(left,top,span,7);
+ const midY=ground-railH*(midH/height);
+ if(look.bar)ctx.fillRect(left,midY,span,6);
+ if(look.vee||look.cross){
+  const mid=midY, high=top+7;
+  ctx.strokeStyle=color;ctx.lineWidth=3;ctx.lineCap="round";
+  for(let i=0;i<posts.length-1;i++){
+   const a=posts[i],b=posts[i+1];
+   if(Math.abs(b-a)<2)continue;
+   if(look.cross){
+    ctx.beginPath();ctx.moveTo(a,mid);ctx.lineTo(b,high);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(a,high);ctx.lineTo(b,mid);ctx.stroke();
+   }
+   if(look.vee){
+    const c=(a+b)*.5;
+    ctx.beginPath();ctx.moveTo(a,high);ctx.lineTo(c,mid);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(c,mid);ctx.lineTo(b,high);ctx.stroke();
+   }
+  }
+ }
+ if(baluster){
+  for(let x=step;x<meters-.02;x+=step){
+   const pxAt=left+x*px;
+   if(posts.some(p=>Math.abs(p-pxAt)<postW))continue;
+   ctx.fillRect(pxAt-1.6,top+7,3.2,ground-top-11);
+  }
+ }
+ for(const x of posts)ctx.fillRect(Math.max(left,Math.min(right,x))-postW/2,top-5,postW,ground-(top-5));
+ const url=canvas.toDataURL("image/png");
+ railMaps.set(key,url);
+ return url;
+};
 const fallbackRails=[
  {id:"custom",label:"Кастомные перила",icon:"rail"},
  {id:"customBaluster",label:"Кастомные балясины",icon:"customBaluster"},
+ {id:"customDiagonal",label:"Кастомные диагонали",icon:"customDiagonal"},
  {id:"FenceCityParkHigh01",label:"Парковые перила",icon:"cityParkHigh",channels:true},
  {id:"FenceCityParkLow01",label:"Низкие парковые перила",icon:"cityParkLow",channels:true},
  {id:"FenceResidentialLow01",label:"Штакетник",icon:"picketLow"},
@@ -64,7 +218,7 @@ const protectedView=View=>function PierBoundary(){return h(Guard,null,h(View,nul
 function send(key){api.trigger("PierBuilder","action",key)}
 const hover={onMouseEnter:()=>send("over"),onMouseLeave:()=>send("out")};
 const asset=id=>"coui://ui-mods/images/pierbuilder/"+id+".svg";
-function icon(id,size=16){return h("img",{src:asset(id),style:{width:size+"rem",height:size+"rem",marginRight:"6rem",flexShrink:0}})}
+function icon(id,size=16){if(id==="railPostStep")id="railStep";return h("img",{src:asset(id),style:{width:size+"rem",height:size+"rem",marginRight:"6rem",flexShrink:0}})}
 function closeMark(){return h("img",{src:asset("close"),style:{width:"14rem",height:"14rem",margin:0,flexShrink:0}})}
 function caption(id,label){return h("div",{style:row},icon(id,16),text(label))}
 const row={display:"flex",flexDirection:"row",alignItems:"center"};
@@ -86,7 +240,7 @@ export function sliderValue(x,left,width,min,max,step){
  const fraction=Math.max(0,Math.min(1,(x-left)/Math.max(1,width)));
  return Math.min(max,Math.max(min,Number((min+Math.round(fraction*(max-min)/step)*step).toFixed(4))));
 }
-export const tileSteps=[10,16,26,42,50,68,100];
+export const tileSteps=[0,1,2,4,5,10,15,20,25,50,100,125,150,175,200,250,300];
 export function nearestStep(steps,value){
  let best=steps[0];
  for(const step of steps)if(Math.abs(step-value)<Math.abs(best-value)-1e-6)best=step;
@@ -103,8 +257,8 @@ function railMatches(item,query){
  if(!q)return true;
  return String(item.label||"").toLowerCase().includes(q)||String(item.id||"").toLowerCase().includes(q);
 }
-function customRail(id){return id==="custom"||id==="customBaluster"}
-function railPicker(types,selected,setHint,query,setQuery,offset,setOffset,drag,open,setOpen){
+function customRail(id){return id==="custom"||id==="customBaluster"||id==="customDiagonal"}
+function railPicker(types,selected,style,setHint,query,setQuery,offset,setOffset,drag,open,setOpen){
  const prefabs=(types||[]).filter(item=>!customRail(item.id));
  const prefabOn=!customRail(selected);
  const items=prefabs.filter(item=>railMatches(item,query));
@@ -147,16 +301,22 @@ function railPicker(types,selected,setHint,query,setQuery,offset,setOffset,drag,
  const toggle=(id,label,glyph)=>h("button",{key:id,title:label,className:"pb5-button"+(selected===id?" pb5-active":""),
    onMouseEnter:()=>setHint(label),onMouseLeave:()=>setHint(""),
    onClick:()=>{setOpen(false);send("railType:"+id)}},icon(glyph,16));
+ const look=railLook(style);
+ const part=(key,label,glyph,on)=>h("button",{key,title:label,className:"pb5-button"+(!prefabOn&&on?" pb5-active":""),
+   onMouseEnter:()=>setHint(label),onMouseLeave:()=>setHint(""),
+   onClick:()=>{setOpen(false);send(key)}},icon(glyph,16));
  const buttons=div("pb-railpick",
    div("pb-rails",
-     toggle("custom","Кастомные перила","rail"),
-     toggle("customBaluster","Кастомные балясины","customBaluster"),
-     h("button",{title:"Перила из префабов",className:"pb5-button"+(prefabOn?" pb5-active":""),
+     part("railBar","Средняя перекладина","railMid",look.bar),
+     part("railBaluster","Балясины","customBaluster",look.baluster),
+     part("railV","V-образные","customDiagonal",look.vee),
+     part("railCross","X-образные","railCross",look.cross),
+     h("button",{title:"Перила из префабов",className:"pb5-button pb-railprefab"+(prefabOn?" pb5-active":""),
        onMouseEnter:()=>setHint("Перила из префабов"),onMouseLeave:()=>setHint(""),
-       onClick:()=>{setOpen(true);send("railType:"+current)}},icon("railPrefab",16))));
- const picker=!open?null:h("div",{className:"pb-railwin",style:railPlace?{left:railPlace.x+"rem",top:railPlace.y+"rem",right:"auto"}:null,...hover},
-   h("div",{className:"pb-title",onMouseDown:moveRailWin},"Перила"),
-   h("button",{className:"pb-close",title:"Закрыть",onClick:()=>setOpen(false)},closeMark()),
+       onClick:()=>{setOpen(true);send("closeTexture");send("railType:"+current)}},icon("railPrefab",16))));
+ const picker=!open?null:div("pb-column pb-side pb-railwin",
+   h("div",{className:"pb-sidehead"},div("pb-heading","Перила"),
+     h("button",{className:"pb-close",title:"Закрыть",onClick:()=>setOpen(false)},closeMark())),
    div("pb-railbody",
      h("input",{className:"pb-filter",type:"text",value:typeof query==="string"?query:"",placeholder:"Фильтр",
        onChange:type,onInput:type,
@@ -224,34 +384,7 @@ const group=(title,...children)=>div("pb-block",div("pb-heading",title),...child
 const setting=(...items)=>div("pb-setting",...items);
 const snaps=[["edge","Границы областей и пирсов"],["objectSide","Стороны объектов"],["road","Края дорог"],["zone","Сетка зонирования"],["right","Прямое направление и углы 90°"],["guides","Направляющие"],["angle45","Направляющие 45°"],["magnet","Первый узел"]];
 let locationRem={x:10,y:75};
-let railPlace=null;
 let dragging=false;
-function moveRailWin(e){
- if(e.button!==0||dragging)return;
- const panel=e.currentTarget.parentElement;
- const dock=panel.parentElement;
- const bounds=panel.getBoundingClientRect();
-   const scale=bounds.width/300||1;
-   const dx=e.clientX-bounds.left,dy=e.clientY-bounds.top;
-   function move(ev){
-     const left=Math.max(0,Math.min(window.innerWidth-bounds.width,ev.clientX-dx));
-     const top=Math.max(0,Math.min(window.innerHeight-bounds.height,ev.clientY-dy));
-     railPlace={x:left/scale,y:top/scale};
-     panel.style.left=railPlace.x+"rem";panel.style.top=railPlace.y+"rem";panel.style.right="auto";
-   }
- function end(ev){
-   dragging=false;
-   window.removeEventListener("mousemove",move);
-   window.removeEventListener("mouseup",end);
-   window.removeEventListener("blur",end);
-   const r=panel.getBoundingClientRect();
-   if(ev.type==="blur"||ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)send("out");
- }
- e.preventDefault();e.stopPropagation();dragging=true;send("over");
- window.addEventListener("mousemove",move);
- window.addEventListener("mouseup",end);
- window.addEventListener("blur",end);
-}
 function moveWindow(e){
  if(e.button!==0||dragging)return;
  const panel=e.currentTarget.parentElement;
@@ -283,6 +416,12 @@ function Panel(){
  const [tip,setTip]=R.useState("");
  const [boardPick,setBoardPick]=R.useState(-1);
  const [nameDraft,setNameDraft]=R.useState(null);
+ const [renaming,setRenaming]=R.useState(null);
+ const textureFocus=R.useRef(null);
+ R.useEffect(()=>{const input=textureFocus.current;if(input){input.focus?.();input.select?.()}},[renaming]);
+ R.useEffect(()=>{setRenaming(null)},[t.textureEdit,t.textureSide,t.active]);
+ R.useEffect(()=>{if(t.textureEdit>=2)setRailOpen(false)},[t.textureEdit]);
+ const nameFocus=R.useRef(null);
  const [railFilter,setRailFilter]=R.useState("");
  const [railScroll,setRailScroll]=R.useState(0);
  const [railOpen,setRailOpen]=R.useState(false);
@@ -292,9 +431,19 @@ function Panel(){
  const [compact,setCompact]=R.useState(false);
  const [deckFold,setDeckFold]=R.useState(0);
  const [textureTip,setTextureTip]=R.useState("");
+ const [textureTipSide,setTextureTipSide]=R.useState("");
+ const [textureMapBig,setTextureMapBig]=R.useState(true);
  const styleView=R.useRef(null);
  const styleDrag=R.useRef(null);
+ const [railTintOpen,setRailTintOpen]=R.useState(false);
+ const railTintBox=R.useRef(null);
  R.useEffect(()=>()=>{if(railDrag.current)railDrag.current();if(styleDrag.current)styleDrag.current()},[]);
+ R.useEffect(()=>{
+   const node=nameFocus.current;
+   if(!t.namingKind||!node)return;
+   if(node.focus)node.focus();
+   if(node.select)node.select();
+ },[t.namingKind,t.namingIndex]);
  R.useEffect(()=>{
    const node=styleView.current;
    if(!node||!node.getBoundingClientRect)return;
@@ -320,13 +469,23 @@ function Panel(){
    window.addEventListener("resize",fit);
    return ()=>window.removeEventListener("resize",fit);
  });
+ R.useEffect(()=>{
+   if(!railTintOpen)return;
+   const hide=e=>{
+     const box=railTintBox.current;
+     if(box&&box.contains&&box.contains(e.target))return;
+     setRailTintOpen(false);
+   };
+   window.addEventListener("mousedown",hide);
+   return ()=>window.removeEventListener("mousedown",hide);
+ },[railTintOpen]);
  if(!t.ready||!t.active)return null;
  const s=t.style;
  const [closed,edit]=[!!t.selected,t.editing];
  const wrap=(...children)=>h("div",{className:"pb-dock",...hover},...children);
  const mute=(off,...items)=>div(off?"pb-muted":"pb-enabled",...items);
  const flag=(key,title)=>h("button",{className:"pb-setting pb-switchrow",onClick:()=>send(key)},
-     caption(key==="park"?"tree":key==="twoBoards"?"wood":key,title),div("pb-switch"+(s[key]?" pb-on":""),div("pb-ball")));
+     caption(key==="park"?"tree":key==="twoBoards"?"wood":key==="textureColor"||key==="postTextureColor"?"tone":key,title),div("pb-switch"+(s[key]?" pb-on":""),div("pb-ball")));
  const shownOf=(value,scale,unit)=>+(Number(value||0)*scale).toFixed(2)+(unit?" "+unit:"");
  const nextOf=(steps,value)=>{
    const list=steps.slice().sort((a,b)=>a-b);
@@ -344,10 +503,12 @@ function Panel(){
    diameter:[.15,.22,.34,.46,.6,.8],
    braceHeight:[.5,1,1.5,2.4,3,4,4.5],
    railHeight:[.5,.8,1.05,1.3,1.6],
-   railStep:s.railFence==="customBaluster"?[.08,.12,.16,.24,.32,.4]:[.8,1.2,1.6,2.2,3,4],
+   railMid:[.25,.35,.45,.50,.60,.75,.90,1.05],
+   railStep:railLook(s).baluster?[.20,.25,.30,.35,.40,.45,.50]:[.8,1.2,1.6,2,2.4,3],
+   railPostStep:[.8,1.2,1.6,2,2.2,2.4,3],
    entryWidth:[1,2,3,4,6,8,12],
    seatSpacing:[2.5,4,5,7,10,15],
-   skipChance:[0,10,25,50,75,100],
+   skipChance:[0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100],
    walkWidth:[1,2,3,5,7,10],
    pathWidth:[1,2,2.4,3,4,6,8],
    tileSize:tileSteps
@@ -393,7 +554,7 @@ function Panel(){
         onMouseEnter:()=>setHint("Шаг подъёма · нажмите для смены"),onMouseLeave:()=>setHint("")},
         ...stepBars(liftStep,[5,10,25,50,100,200]),
         div("pb-increment",meters(liftStep)))),
-      div("pb-strip pb-viewstrip",h("button",{className:"pb5-button pb-view"+(compact?" pb5-active":""),title:compact?"Подробно":"Компактно",
+      div("pb-strip pb-viewstrip",h("button",{className:"pb5-button pb-view",title:compact?"Подробно":"Компактно",
         onClick:()=>{const next=!compact;setCompact(next);setHint(next?"Подробный вид":"Компактный вид");},
         onMouseEnter:()=>setHint(compact?"Подробный вид":"Компактный вид"),onMouseLeave:()=>setHint("")},
         icon(compact?"viewCompact":"viewDetail",18)))),
@@ -442,11 +603,12 @@ function Panel(){
    const snap=v=>Math.max(lo,Math.min(hi,Number((Math.round(v/step)*step).toFixed(4))));
    return [...new Set([lo,lo+(mid-lo)/2,mid,mid+(hi-mid)/2,hi].map(snap))].sort((a,b)=>a-b);
  };
+ const parkCardCompact=false;
  const stat=(key,label,value,shown,field,min,max,step,mark,locked)=>h("div",{className:"pb-stat"+(key==="tourism"?" pb-rating":"")+(pathOnly&&key!=="tourism"?" pb-muted":""),
    onMouseEnter:()=>s.park&&setTip(key),onMouseLeave:()=>setTip("")},
    tip===key&&s.park&&h("div",{className:"pb-tip"},h("strong",null,tips[key].title),h("div",null,tips[key].body)),
    h("div",{className:"pb-statrow"},
-     ...(compact&&!locked?[cycle(field,label,field,value,statSteps(min,max,step,mark),1,"",shown)]:[text(label),h(PierSlider,{field,value,min,max,step,scale:1,unit:"",locked,mark}),
+     ...(parkCardCompact&&!locked?[cycle(field,label,field,value,statSteps(min,max,step,mark),1,"",shown)]:[text(label),h(PierSlider,{field,value,min,max,step,scale:1,unit:"",locked,mark}),
      h("strong",{className:s[field]>0?"pb-own":""},shown)])));
  const costs=div("pb-block pb-costs",
    h("div",{className:"pb-parkhead"},
@@ -456,16 +618,20 @@ function Panel(){
        tip==="hint"&&h("div",{className:"pb-tip"},h("strong",null,"Рекомендуется"),h("div",null,"Рекомендуется по ванильным паркам. Потяните, чтобы изменить.")),
        h("div",{className:"pb-recmark"}),text("Рекомендуется"))),
    s.park&&div("pb-note pb-parkhint","Парковая зона "+s.tileSize+" м · Проход "+s.walkWidth+" м · Шаг "+(s.tileSize+s.walkWidth)+" м"),
-   s.park&&h("div",{className:"pb-stat"},
-     h("div",{className:"pb-statrow pb-zonestat"},
-       ...(compact?[cycle("tileSize","Парковая зона","zone",s.tileSize,compactSteps.tileSize,1,"м")]:[text("Парковая зона"),h(PierSlider,{field:"tileSize",value:s.tileSize,min:10,max:100,step:1,scale:1,unit:"м",steps:tileSteps}),
-       h("strong",null,s.tileSize+" м")]))),
-   mute(!s.park,
-     stat("tourism","Туризм",t.attraction||1,String(t.attraction||1),"attraction",tourism[0],tourism[1],1,t.attractionSuggested||t.attraction||1,false),
-     stat("leisure","Отдых",t.leisure||0,String(t.leisure||0),"leisure",leisure[0],leisure[1],1,t.leisureSuggested||t.leisure||0,pathOnly),
-     stat("wellbeing","Благополучие",t.wellbeing||0,num(t.wellbeing||0),"wellbeing",wellbeing[0],wellbeing[1],.5,t.wellbeingSuggested||t.wellbeing||0,pathOnly),
-     stat("coverage","Охват",t.coverage||0,reach(t.coverage),"coverage",coverage[0],coverage[1],50,t.coverageSuggested||t.coverage||0,pathOnly),
-     stat("capacity","Вместимость",t.capacity||0,String(t.capacity||0),"capacity",capacity[0],capacity[1],50,t.capacitySuggested||t.capacity||0,pathOnly)),
+   (()=>{
+     const zone=s.park&&h("div",{className:"pb-stat"},
+       h("div",{className:"pb-statrow pb-zonestat"},
+         ...(parkCardCompact?[cycle("tileSize","Парковая зона","zone",s.tileSize,compactSteps.tileSize,1,"м")]:[text("Парковая зона"),h(PierSlider,{field:"tileSize",value:s.tileSize,min:0,max:300,step:1,scale:1,unit:"м",steps:tileSteps}),
+         h("strong",null,s.tileSize+" м")])));
+     const tourismStat=stat("tourism","Туризм",t.attraction||1,String(t.attraction||1),"attraction",tourism[0],tourism[1],1,t.attractionSuggested||t.attraction||1,false);
+     const rest=[
+       stat("leisure","Отдых",t.leisure||0,String(t.leisure||0),"leisure",leisure[0],leisure[1],1,t.leisureSuggested||t.leisure||0,pathOnly),
+       stat("wellbeing","Благополучие",t.wellbeing||0,num(t.wellbeing||0),"wellbeing",wellbeing[0],wellbeing[1],.5,t.wellbeingSuggested||t.wellbeing||0,pathOnly),
+       stat("coverage","Охват",t.coverage||0,reach(t.coverage),"coverage",coverage[0],coverage[1],50,t.coverageSuggested||t.coverage||0,pathOnly),
+       stat("capacity","Вместимость",t.capacity||0,String(t.capacity||0),"capacity",capacity[0],capacity[1],50,t.capacitySuggested||t.capacity||0,pathOnly)];
+     if(!s.park)return null;
+     return parkCardCompact?[div("pb-statrain",zone,tourismStat,!pathOnly&&rest),...(pathOnly?rest:[])]:[zone,tourismStat,...rest];
+   })(),
    div("pb-path",detail("Тропинка",s.walking?"Есть":"Нет")),
    s.park&&t.price>0&&div("pb-budget",
      div("pb-meter",...["deckCost","railCost","furnitureCost"].map((k,i)=>h("div",{key:k,style:{width:100*(t[k]||0)/t.price+"%",backgroundColor:["#ffc748","#60bde7","#8cdcab"][i]}}))),
@@ -507,7 +673,7 @@ function Panel(){
        onMouseDown:stop,onClick:e=>{stop(e);setNameDraft(label);send("nameEdit:"+kind+":"+index)},
        onMouseEnter:()=>setHint("Переименовать "+label),onMouseLeave:()=>setHint("")},
        h("img",{src:asset("edit"),className:"pb-styleeditpic"})),
-     editing&&h("input",{className:"pb-stylenameinput",value:typeof nameDraft==="string"?nameDraft:label,title:"Название стиля",
+     editing&&h("input",{ref:nameFocus,className:"pb-stylenameinput",value:typeof nameDraft==="string"?nameDraft:label,title:"Название стиля",autoFocus:true,
        onMouseDown:stop,onClick:stop,
        onChange:e=>setNameDraft(e&&e.target?e.target.value:""),
        onInput:e=>setNameDraft(e&&e.target?e.target.value:""),
@@ -597,10 +763,11 @@ function Panel(){
        h("div",{className:"pb-stylethumb",style:{height:styleThumb+"%",top:styleThumbTop+"%"}}))));
  const textures=(t.textures&&t.textures.length)?t.textures:presetTextures;
  const presetCount=textures.filter(card=>card.preset).length||7;
- const editCard=t.textureEdit>=0?textures[presetCount+t.textureEdit]:null;
+ const editCard=t.textureEdit>=2?textures[t.textureEdit]:null;
  const grain=Math.max(1,Math.min(4,(editCard?editCard.grain:s.textureGrain)||4));
  const knots=Math.max(0,Math.min(5,editCard?editCard.knots??5:s.textureKnots??5));
- const noise=Math.max(1,Math.min(6,(editCard?editCard.noise:s.textureNoise)||3));
+ const knotSize=Math.max(1,Math.min(6,editCard?editCard.knotSize||3:s.textureKnotSize||3));
+ const noise=Math.max(1,Math.min(10,(editCard?editCard.noise:s.textureNoise)||3));
  const wave=Math.max(1,Math.min(6,(editCard?editCard.wave:s.textureWave)||3));
  const sharp=Math.max(1,Math.min(6,(editCard?editCard.sharp:s.textureSharp)||3));
  const scales=[.1,.2,.25,.5,.75,1];
@@ -611,35 +778,103 @@ function Panel(){
  const textureTurn=h("button",{title:"Развернуть текстуру на 90°",className:"pb5-button pb-boardturn"+(s.textureTurn?" pb5-active":""),
    onMouseEnter:()=>setHint("Развернуть текстуру на 90°"),onMouseLeave:()=>setHint(""),
    onClick:()=>send("textureTurn")},icon("textureTurn",18));
- const textureFace=card=>{
-   const file=textureSrc(card);
-   return file?h("img",{src:"coui://ui-mods/images/pierbuilder/"+file,alt:""}):h("span",{className:"pb-texturegen"});
+ const postTextureTurn=h("button",{title:"Развернуть текстуру опор на 90°",className:"pb5-button pb-boardturn"+(s.postTextureTurn?" pb5-active":""),
+   onMouseEnter:()=>setHint("Развернуть текстуру опор на 90°"),onMouseLeave:()=>setHint(""),
+   onClick:()=>send("postTextureTurn")},icon("textureTurn",18));
+ const textureTint=(side,apply)=>apply?boardPaint(s,side==="post"):null;
+ const textureFace=(card,tint)=>{
+   const preview=texturePreview(card,tint);
+   if(preview)return h("img",{src:preview.src,alt:"",className:(preview.gen?"pb-texturegenmap":"")+(preview.color?" pb-texturecolor":"")});
+   return h("span",{className:"pb-texturegen"});
  };
- const textureRow=(side,slot)=>{
-   const custom=slot>=presetCount;
+ const textureRow=(side,slot,turn,apply)=>{
+   const custom=textures.length>presetCount;
+   const tint=textureTint(side,apply);
    return div("pb-texturerow pb-texturepick",
-     textureTurn,
      ...textures.map((card,index)=>h("button",{key:side+index,title:card.preset?card.name:card.name+" · нажмите ещё раз, чтобы настроить",
        className:"pb5-button pb-texturepic"+(slot===index?" pb5-active":""),
-       onClick:()=>send(!card.preset&&slot===index?"editTexture:"+side+":"+index:"pickTexture:"+side+":"+index),
-       onMouseEnter:()=>{setHint(card.preset?card.name:card.name+" · своя");setTextureTip(textureSrc(card));},
-       onMouseLeave:()=>{setHint("");setTextureTip("");}},
-       textureFace(card))),
-     h("button",{title:"Добавить текстуру",className:"pb5-button pb-texturepic pb-boardadd",
+       onClick:()=>send(card.photo===0?"editTexture:"+side+":"+index:"pickTexture:"+side+":"+index),
+       onMouseEnter:e=>{
+         setHint(card.preset?card.name:card.name+" · своя");
+         const preview=texturePreview(card,tint);
+         const btn=e&&e.currentTarget, block=btn&&btn.closest&&btn.closest(".pb-textureblock");
+         let left=0;
+         if(preview&&btn&&block&&btn.getBoundingClientRect&&block.getBoundingClientRect){
+           const scale=block.getBoundingClientRect().width/(block.offsetWidth||1)||1;
+           const tipW=preview.gen?86:160;
+           left=(btn.getBoundingClientRect().left-block.getBoundingClientRect().left)/scale+(btn.offsetWidth||26)/2-tipW/2;
+         }
+         setTextureTip(preview?{...preview,left}:null);setTextureTipSide(side);
+       },
+       onMouseLeave:()=>{setHint("");setTextureTip("");setTextureTipSide("");}},
+       textureFace(card,tint))),
+     textures.length-presetCount<6&&h("button",{title:"Добавить текстуру",className:"pb5-button pb-texturepic pb-boardadd",
        onClick:()=>send("addTexture:"+side),onMouseEnter:()=>setHint("Добавить текстуру"),onMouseLeave:()=>setHint("")},"+"),
      h("button",{title:"Убрать текстуру",className:"pb5-button pb-texturepic pb-boardadd"+(custom?"":" pb-muted"),
-       onClick:()=>{if(custom)send("dropTexture:"+side)},onMouseEnter:()=>setHint(custom?"Убрать текстуру":"Готовую текстуру убрать нельзя"),onMouseLeave:()=>setHint("")},"−"));
+       onClick:()=>{if(custom)send("dropTexture:"+side)},onMouseEnter:()=>setHint(custom?"Убрать текстуру":"Готовую текстуру убрать нельзя"),onMouseLeave:()=>setHint("")},"−"),
+     turn);
  };
- const textureWindow=!editCard?null:h("div",{className:"pb-railwin pb-texturewin",...hover},
-   h("div",{className:"pb-title"},editCard.name||"Текстура"),
-   h("button",{className:"pb-close",title:"Закрыть",onClick:()=>send("closeTexture")},closeMark()),
+ const textureBlock=(side,slot,turn)=>{
+   const apply=side==="post"?s.postTextureColor!==false:s.textureColor!==false;
+   return h("div",{className:"pb-textureblock"},textureRow(side,slot,turn,apply),
+     textureTip&&textureTipSide===side&&h("div",{className:"pb-texturetip"+(textureTip.gen?" pb-texturetipgen":""),style:{left:(textureTip.left||0)+"rem"}},h("img",{src:textureTip.src,alt:"",className:textureTip.color?"pb-texturecolor":""})),
+     flag(side==="post"?"postTextureColor":"textureColor","Применить цвет"));
+ };
+ const customRails=!!(s.rail&&customRail(s.railFence));
+ const railInk=railPaint(s);
+ const railPic=customRails?railMap(s,railInk):"";
+ const summary=div("pb-column pb-side pb-summary",
+   div("pb-heading","Итог"),
+   detail("Высота настила",(Number(t.height)||0).toFixed(2)+" м"),
+   detail("Сваи",t.piles||0),
+   detail("Скамейки / табуреты",(t.benches||0)+" / "+Math.max(0,(t.seats||0)-(t.benches||0))),
+   customRails?h("div",{className:"pb-railmap","data-color":railInk},railPic&&h("img",{src:railPic,alt:""})):null);
+ const editPosts=t.textureSide==="post";
+ const editApply=editPosts?s.postTextureColor!==false:s.textureColor!==false;
+ const textureMap=editCard&&woodMap(editCard,textureTint(editPosts?"post":"deck",editApply));
+ function textureHeading(card){
+   if(card.preset)return div("pb-heading",card.name||"Текстура");
+   const slot=t.textureEdit;
+   if(renaming?.slot!==slot)return h("button",{className:"pb-heading pb-texturename",title:"Переименовать текстуру",
+     onClick:()=>setRenaming({slot})},card.name);
+   function finish(input,cancel){
+     if(renaming.done)return;
+     renaming.done=true;
+     setRenaming(null);
+     const label=input.value.trim();
+     if(cancel||!label||label===card.name)return;
+     if(textures.some((other,i)=>i!==slot&&other.name.toLowerCase()===label.toLowerCase())){
+       setHint("Такое имя уже занято");return;
+     }
+     send("renameTexture:"+slot+":"+label);
+   }
+   return h("input",{className:"pb-texturename",ref:textureFocus,defaultValue:card.name,maxLength:32,autoFocus:true,
+     title:"Название текстуры",onBlur:e=>finish(e.target,false),onKeyDown:e=>{
+       e.stopPropagation();
+       if(e.key==="Enter"||e.key==="Escape"){e.preventDefault();finish(e.target,e.key==="Escape")}
+     }});
+ }
+ const textureWindow=!editCard?null:div("pb-column pb-side pb-texturewin",
+   h("div",{className:"pb-sidehead"},textureHeading(editCard),
+     h("div",{className:"pb-sideacts"},
+       editCard.preset&&h("button",{className:"pb-close",title:"Сбросить до дефолта",onClick:()=>send("resetTexture:"+(editPosts?"post":"deck")+":"+t.textureEdit)},h("img",{src:asset("reset"),alt:""})),
+       !editCard.preset&&h("button",{className:"pb-close",title:"Удалить текстуру",onClick:()=>send("dropTexture:"+(editPosts?"post":"deck")+":"+t.textureEdit)},h("img",{src:asset("trash"),alt:""})),
+       h("button",{className:"pb-close",title:"Закрыть",onClick:()=>send("closeTexture")},closeMark()))),
+   flag(editPosts?"postTextureColor":"textureColor","Применить цвет"),
    div("pb-texturegrid",
      setting(caption("textureGrain","Волокно"),h(PierSlider,{field:"textureGrain",value:grain,min:1,max:4,step:1,scale:1,unit:""})),
-     setting(caption("textureKnots","Сучки"),h(PierSlider,{field:"textureKnots",value:knots,min:0,max:5,step:1,scale:1,unit:""})),
-     setting(caption("textureNoise","Шум"),h(PierSlider,{field:"textureNoise",value:noise,min:1,max:6,step:1,scale:1,unit:""})),
+     setting(caption("textureKnots","Сучки кол-во"),h(PierSlider,{field:"textureKnots",value:knots,min:0,max:5,step:1,scale:1,unit:""})),
+     setting(caption("textureKnotSize","Размер сучков"),h(PierSlider,{field:"textureKnotSize",value:knotSize,min:1,max:6,step:1,scale:1,unit:""})),
+     setting(caption("textureNoise","Шум"),h(PierSlider,{field:"textureNoise",value:noise,min:1,max:10,step:1,scale:1,unit:""})),
      setting(caption("textureWave","Волна"),h(PierSlider,{field:"textureWave",value:wave,min:1,max:6,step:1,scale:1,unit:""})),
      setting(caption("textureSharp","Четкость"),h(PierSlider,{field:"textureSharp",value:sharp,min:1,max:6,step:1,scale:1,unit:""})),
-     setting(caption("textureScale","Масштаб"),h(PierSlider,{field:"textureScale",value:textureScale,min:.1,max:1,step:.05,scale:1,unit:"×"}))));
+     setting(caption("textureScale","Масштаб"),h(PierSlider,{field:"textureScale",value:textureScale,min:.1,max:1,step:.05,scale:1,unit:"×"}))),
+   h("div",{className:"pb-texturemap"+(textureMapBig?"":" pb-texturemapsmall"),"data-scale":textureScale},
+     textureMap?h("img",{src:textureMap,alt:""}):h("span",{className:"pb-texturegen"}),
+     h("button",{className:"pb5-button pb-texturemapzoom",title:textureMapBig?"Уменьшить":"Увеличить",
+       onClick:()=>{const next=!textureMapBig;setTextureMapBig(next);setHint(next?"Крупная карта":"Мелкая карта");},
+       onMouseEnter:()=>setHint(textureMapBig?"Мелкая карта":"Крупная карта"),onMouseLeave:()=>setHint("")},
+       icon(textureMapBig?"textureMapOut":"textureMapIn",18))));
  const fold=(index,title,aside,headClass,...body)=>{
    const heading=div("pb-heading"+(headClass?" "+headClass:""),title);
    if(compact)return [aside?line(heading,aside):heading,...body];
@@ -653,6 +888,34 @@ function Panel(){
      aside?h("div",{className:"pb-foldaside",onClick:e=>e?.stopPropagation?.()},aside):null),
      open?div("pb-foldbody",...body):null];
  };
+ const rails=railPicker(t.railTypes,s.railFence,s,setHint,railFilter,setRailFilter,railScroll,setRailScroll,railDrag,railOpen,setRailOpen);
+ const railChoice=(t.railTypes||[]).find(item=>item.id===s.railFence);
+ const railTint=!!(s.rail&&!customRail(s.railFence)&&railChoice&&railChoice.channels);
+ const railPalette=railTint&&div("pb-railtint",
+   !compact&&div("pb-heading","Цвет перил"),
+   h("button",{title:"Как в игре",className:"pb5-button pb-railkeep"+(!s.railColorSet?" pb5-active":""),
+     onClick:()=>send("railColor:-1"),onMouseEnter:()=>setHint("Как в игре"),onMouseLeave:()=>setHint("")},
+     h("img",{src:asset("crosshair"),style:{width:"14rem",height:"14rem",margin:0}})),
+   ...names.map((name,i)=>h("button",{key:"rail"+name,title:"Цвет перил: "+name,
+     className:"pb-swatch"+(s.railColorSet&&s.railColor===i?" pb-swatchon":""),
+     onClick:()=>send("railColor:"+i),onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint("")},h("img",{src:asset("sample"+i),className:"pb-swatchpic"}))));
+ const misc=[
+   div("pb-railhead",flag("rail","Перила"),mute(!s.rail,rails[0])),
+   compact&&railTint&&h("div",{className:"pb-railnamerow",ref:railTintBox},
+     h("div",{className:"pb-railnameline"},
+       h("button",{title:"Цвет перил",className:"pb5-button pb-railtintbtn"+(railTintOpen?" pb5-active":""),
+         onClick:()=>setRailTintOpen(!railTintOpen),onMouseEnter:()=>setHint("Цвет перил"),onMouseLeave:()=>setHint("")},
+         h("img",{src:asset(s.railColorSet?"sample"+Math.max(0,Math.min(names.length-1,s.railColor||0)):"crosshair"),className:"pb-swatchpic"}))),
+     railTintOpen&&railPalette),
+   customRail(s.railFence)&&mute(!s.rail,compact?div("pb-compactrow",number("railHeight","Высота перил",.5,1.6,.05),railLook(s).baluster?number("railPostStep","Шаг стоек",.8,3,.1):number("railStep","Шаг стоек",.8,3,.1),railLook(s).baluster?number("railStep","Шаг штакет",.20,.50,.05,100,"см"):null):[number("railHeight","Высота перил",.5,1.6,.05),railLook(s).baluster?number("railPostStep","Шаг стоек",.8,3,.1):number("railStep","Шаг стоек",.8,3,.1),railLook(s).baluster?number("railStep","Шаг штакет",.20,.50,.05,100,"см"):null]),
+   !compact&&railPalette,
+   div("pb-gap"),line(div("pb-heading","Мебель"),div("pb-seats",...[[1,"garden03","Деревянная скамейка · GardenBench03"],[4,"garden04","Лавка без спинки · GardenBench04"],[8,"garden01","Скамейка с подлокотниками · GardenBench01"],[2,"stool","Табуреты"]].map(([bit,id,label])=>{
+     return h("button",{key:bit,title:label,className:"pb5-button"+((s.seating&bit)?" pb5-active":""),
+       onMouseEnter:()=>setHint(label),onMouseLeave:()=>setHint(""),onClick:()=>send("seating:"+bit)},icon(id,bit===2?16:20))
+   }))),mute(!s.seating,flag("randomSeats","Случайный спавн")),
+   mute(!s.seating,compact?div("pb-compactrow",number("seatSpacing","Шаг сидений",2.5,15,.5),s.randomSeats&&cycle("skipChance","Шанс пропуска","skipChance",s.skipChance??25,compactSteps.skipChance,1,"%")):number("seatSpacing","Шаг сидений",2.5,15,.5)),
+   !compact&&mute(!s.seating||!s.randomSeats,setting(caption("skipChance","Шанс пропуска"),
+     h(PierSlider,{key:"skipChance",field:"skipChance",value:s.skipChance??25,min:0,max:100,step:5,scale:1,unit:"%"})))];
  const deck=div("pb-column pb-deck",
    fold(0,"Настил",boardTurn,"",
      compact?div("pb-compactrow",
@@ -675,41 +938,20 @@ function Panel(){
      picked<0?null:compact?div("pb-compactrow",cycle(picked===2?"shade3":picked===1?"shade2":"shade","Тон доски "+(picked+1),"tone",picked===2?s.shade3:picked===1?s.shade2:s.shade,compactSteps.shade,1,"%")):setting(caption("tone","Тон доски "+(picked+1)),
        h(PierSlider,{key:picked===2?"shade3":picked===1?"shade2":"shade",field:picked===2?"shade3":picked===1?"shade2":"shade",value:picked===2?s.shade3:picked===1?s.shade2:s.shade,min:0,max:200,step:1,scale:1,unit:"%"})),
      div("pb-frame pb-shaderow",flag("variation","Оттенки досок"),mute(!s.variation,flag("randomShades","Случайный порядок"))),
-     h("div",{className:"pb-textureblock"},textureRow("deck",s.textureSlot??0),
-       textureTip&&h("div",{className:"pb-texturetip"},h("img",{src:"coui://ui-mods/images/pierbuilder/"+textureTip,alt:""})))),
+     textureBlock("deck",s.textureSlot??0,textureTurn)),
    fold(1,"Опоры и подкосы",null,"pb-supports",
      div("pb-frame",flag("posts","Сваи"),mute(!s.posts,flag("braces","Подкосы"))),
      mute(!s.posts,compact?div("pb-compactrow",number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см"),s.braces&&number("braceHeight","Высота подкосов",.5,4.5,.1)):[number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см")]),
-     !compact&&mute(!s.posts||!s.braces,number("braceHeight","Высота подкосов",.5,4.5,.1))));
- const rails=railPicker(t.railTypes,s.railFence,setHint,railFilter,setRailFilter,railScroll,setRailScroll,railDrag,railOpen,setRailOpen);
- const railChoice=(t.railTypes||[]).find(item=>item.id===s.railFence);
- const railTint=!!(s.rail&&!customRail(s.railFence)&&railChoice&&railChoice.channels);
- const side=div("pb-column pb-side",div("pb-heading","Борт и проход"),
-   flag("rail","Перила"),
-   mute(!s.rail,line(div("pb-heading","Тип перил"),rails[0])),
-   mute(!s.rail||!customRail(s.railFence),compact?div("pb-compactrow",number("railHeight","Высота перил",.5,1.6,.05),s.railFence==="customBaluster"?number("railStep","Шаг штакет",.08,.4,.01,100,"см"):number("railStep","Шаг стоек",.8,4,.1)):[number("railHeight","Высота перил",.5,1.6,.05),s.railFence==="customBaluster"?number("railStep","Шаг штакет",.08,.4,.01,100,"см"):number("railStep","Шаг стоек",.8,4,.1)]),
-   railTint&&div("pb-railtint",
-     div("pb-heading","Цвет перил"),
-     h("button",{title:"Как в игре",className:"pb5-button pb-railkeep"+(!s.railColorSet?" pb5-active":""),
-       onClick:()=>send("railColor:-1"),onMouseEnter:()=>setHint("Как в игре"),onMouseLeave:()=>setHint("")},
-       h("img",{src:asset("crosshair"),style:{width:"14rem",height:"14rem",margin:0}})),
-     ...names.map((name,i)=>h("button",{key:"rail"+name,title:"Цвет перил: "+name,
-       className:"pb-swatch"+(s.railColorSet&&s.railColor===i?" pb-swatchon":""),
-       onClick:()=>send("railColor:"+i),onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint("")},h("img",{src:asset("sample"+i),className:"pb-swatchpic"})))),
-   
-   mute(!(s.entries?.length||s.openEntry),number("entryWidth","Ширина входа",1,12,.5)),
-   div("pb-gap"),line(div("pb-heading","Мебель"),div("pb-seats",...[[1,"garden03","Деревянная скамейка · GardenBench03"],[4,"garden04","Лавка без спинки · GardenBench04"],[8,"garden01","Скамейка с подлокотниками · GardenBench01"],[2,"stool","Табуреты"]].map(([bit,id,label])=>{
-     return h("button",{key:bit,title:label,className:"pb5-button"+((s.seating&bit)?" pb5-active":""),
-       onMouseEnter:()=>setHint(label),onMouseLeave:()=>setHint(""),onClick:()=>send("seating:"+bit)},icon(id,bit===2?16:20))
-   }))),mute(!s.seating,flag("randomSeats","Случайный спавн")),
-   mute(!s.seating,compact?div("pb-compactrow",number("seatSpacing","Шаг сидений",2.5,15,.5),s.randomSeats&&cycle("skipChance","Шанс пропуска","skipChance",s.skipChance??25,compactSteps.skipChance,1,"%")):number("seatSpacing","Шаг сидений",2.5,15,.5)),
-   !compact&&mute(!s.seating||!s.randomSeats,setting(caption("skipChance","Шанс пропуска"),
-     h(PierSlider,{key:"skipChance",field:"skipChance",value:s.skipChance??25,min:0,max:100,step:1,scale:1,unit:"%"}))));
+     !compact&&mute(!s.posts||!s.braces,number("braceHeight","Высота подкосов",.5,4.5,.1)),
+     mute(!s.posts,textureBlock("post",s.postTextureSlot??0,postTextureTurn))),
+   ...(compact?misc:fold(2,"Перила и мебель",null,"",...misc)));
  const controls=div("pb-block pb-controls",
     line(div("pb-heading",t.area.toFixed(1)+" м²"),h("button",{className:"pb5-button pb-trash",title:edit?"Удалить пирс":"Очистить контур",onClick:()=>send("remove")},icon("trash",17))),
     btn("Точки","nodes",pointsOn&&!t.placing&&!t.pathMode,"nodes"),
     btn("Дорожка","path",!!t.pathMode&&!t.placing,"walkway"),
-    t.pathMode&&(compact?div("pb-compactrow",cycle("pathWidth","Ширина дорожки","walkway",t.pathWidth||2.4,compactSteps.pathWidth,1,"м")):div("pb-pathwidth",text("Ширина"),h(PierSlider,{field:"pathWidth",value:t.pathWidth||2.4,min:1,max:8,step:.1,scale:1,unit:"м"}))),
+    btn("Входы","entrance",t.placing,"openEntry",(s.entries?.length|| (s.openEntry?1:0))&&t.count>=3?(s.entries?.length||1):0),
+    t.pathMode&&!t.placing&&(compact?div("pb-compactrow",cycle("pathWidth","Ширина дорожки","walkway",t.pathWidth||2.4,compactSteps.pathWidth,1,"м")):div("pb-pathwidth",text("Ширина"),h(PierSlider,{field:"pathWidth",value:t.pathWidth||2.4,min:1,max:8,step:.1,scale:1,unit:"м"}))),
+    t.placing&&div("pb-note","ЛКМ по краю — добавить вход. Повторный клик по входу — убрать его."),
     div("pb-step"+(t.grid?"":" pb-step-off"),
        h("button",{className:"pb5-button pb-step-toggle"+(t.grid?" pb5-active":""),title:"Привязка к шагу длины",
           onClick:()=>send("grid"),onMouseEnter:()=>setHint("Нажмите, чтобы "+(t.grid?"отключить":"включить")+" привязку к шагу длины"),onMouseLeave:()=>setHint("")},
@@ -718,18 +960,19 @@ function Panel(){
           onMouseEnter:()=>setHint("Шаг длины · нажмите для смены"),onMouseLeave:()=>setHint("")},
           ...stepBars(lengthStep,[1,2,3,4,5,6]),
           div("pb-increment",lengthStep+" м"))),
-    div("pb-gap"),
-    btn("Входы","entrance",t.placing,"openEntry",(s.entries?.length|| (s.openEntry?1:0))&&t.count>=3?(s.entries?.length||1):0),
     h("div",{className:"pb-zones",onMouseEnter:()=>setHint("Зелёная линия показывает проход и парковую зону. По краю проход остаётся всегда."),onMouseLeave:()=>setHint("")},
-      ...(compact?[cycle("walkWidth","Ширина прохода","walk",s.walkWidth,compactSteps.walkWidth,1,"м")]:[text("Ширина прохода"),h(PierSlider,{field:"walkWidth",value:s.walkWidth,min:1,max:10,step:.5,scale:1,unit:"м"})])),
-    t.placing&&div("pb-note","ЛКМ по краю — добавить вход. Повторный клик по входу — убрать его."));
+      ...(compact?[div("pb-compactrow",
+        cycle("walkWidth","Ширина прохода","walk",s.walkWidth,compactSteps.walkWidth,1,"м"),
+        mute(!(s.entries?.length||s.openEntry),cycle("entryWidth","Ширина входа","entryWidth",s.entryWidth,compactSteps.entryWidth,1,"м")))]:
+      [caption("walk","Ширина прохода"),h(PierSlider,{field:"walkWidth",value:s.walkWidth,min:1,max:10,step:.5,scale:1,unit:"м"}),
+        mute(!(s.entries?.length||s.openEntry),caption("entryWidth","Ширина входа"),h(PierSlider,{field:"entryWidth",value:s.entryWidth,min:1,max:12,step:.5,scale:1,unit:"м"}))])));
  return wrap(heading,div("pb-body",snapButtons,controls,
    h("div",{className:"pb-block pb-settings",onMouseDown:e=>{
      if(boardPick<0)return;
      const node=e.target;
      if(node&&node.closest&&node.closest(".pb-boardrow"))return;
      setBoardPick(-1);
-   }},wood,deck,side),costs),s.rail&&rails[1],textureWindow)
+   }},wood,deck,textureWindow||(s.rail&&rails[1])||summary),costs))
 }
 export const hasCSS=true;
 export default function register(registry){

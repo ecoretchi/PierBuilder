@@ -294,6 +294,8 @@ if(kept.Length==0||LayoutTypes()!=kept||LayoutTypes()!=LayoutTypes())throw new E
 mix.skipChance=100;
 if(LayoutTypes().Length!=0)throw new Exception("Full skip");
 mix.skipChance=25;
+var snapSkip=new Style{skipChance=37,skipChanceSet=true};snapSkip.Ensure();
+if(snapSkip.skipChance!=35)throw new Exception("Skip chance snaps to 5 percent");
 Console.WriteLine("PASS spawn gaps, enabled types, repeatability and quote for 96 layouts");
 
 foreach(int mask in new[]{1,4,8,13,15,2}){
@@ -330,14 +332,79 @@ if(!RailPath.SelectableFence(RailPath.CustomFence)||RailPath.Label(RailPath.Cust
     throw new Exception("Custom rail type");
 if(!RailPath.CustomFenceType(RailPath.CustomBaluster)||RailPath.NetworkFence(RailPath.CustomBaluster)||RailPath.Label(RailPath.CustomBaluster)!="Кастомные балясины")
     throw new Exception("Custom baluster type");
-int classic=0,balusters=0;
+if(!RailPath.CustomFenceType(RailPath.CustomDiagonal)||!RailPath.DiagonalFence(RailPath.CustomDiagonal)||RailPath.NetworkFence(RailPath.CustomDiagonal)||RailPath.Label(RailPath.CustomDiagonal)!="Кастомные диагонали")
+    throw new Exception("Custom diagonal type");
+int classic=0,balusters=0,diagonals=0;float diagonalLow=9,diagonalHigh=0;
 Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomFence},(a,b,c,d,e,f)=>{},railBox:(a,b,c,d,e,f)=>classic++);
 Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomBaluster},(a,b,c,d,e,f)=>{},railBox:(a,b,c,d,e,f)=>balusters++);
+Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomDiagonal,railHeight=1.05f},(a,b,c,d,e,f)=>{},railBox:(a,b,c,d,e,f)=>{},railDiag:(a,b,y0,y1)=>{diagonals++;diagonalLow=Math.Min(diagonalLow,Math.Min(y0,y1));diagonalHigh=Math.Max(diagonalHigh,Math.Max(y0,y1));});
 if(classic==0||balusters<=classic)throw new Exception("Custom rail designs");
+if(diagonals<4||diagonalLow<.4f||diagonalHigh>1.06f||diagonalLow>=diagonalHigh)throw new Exception("Diagonal rails stop at the middle rail");
+int vees=0,crosses=0;bool veeDown=false,crossUp=false,crossDown=false;
+Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomDiagonal,railHeight=1.05f},(a,b,c,d,e,f)=>{},railBox:(a,b,c,d,e,f)=>{},railDiag:(a,b,y0,y1)=>{vees++;if(y0>y1)veeDown=true;});
+Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomDiagonal,railHeight=1.05f,railCross=true},(a,b,c,d,e,f)=>{},railBox:(a,b,c,d,e,f)=>{},railDiag:(a,b,y0,y1)=>{crosses++;if(y0<y1)crossUp=true;if(y0>y1)crossDown=true;});
+if(!veeDown||!crossUp||!crossDown||crosses!=vees)throw new Exception("Diagonal V and X");
+float closeBay=0,wideBay=0;
+bool NearPost(List<Vector2> posts,Vector2 p){foreach(var post in posts)if((post-p).sqrMagnitude<.0004f)return true;return false;}
+void CheckDiags(float step,bool cross,ref float bay){
+    var posts=new List<Vector2>();var bars=new List<(Vector2 a,Vector2 b,float y0,float y1)>();
+    Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomDiagonal,railHeight=1.05f,railStep=step,railCross=cross},(a,b,c,d,e,f)=>{},railBox:(c,u,w,d,b,h)=>{if(Math.Abs(w-.106f)<.001f&&Math.Abs(h-1.05f)<.001f)posts.Add(c);},railDiag:(from,to,y0,y1)=>bars.Add((from,to,y0,y1)));
+    if(bars.Count<4)throw new Exception("Diagonal bay");
+    foreach(var bar in bars){
+        bay=Math.Max(bay,(bar.b-bar.a).magnitude);
+        bool aPost=NearPost(posts,bar.a),bPost=NearPost(posts,bar.b);
+        if(cross){if(!aPost||!bPost)throw new Exception("X ends miss the posts");}
+        else if((Math.Abs(bar.y0-1.05f)<.001f&&!aPost)||(Math.Abs(bar.y1-1.05f)<.001f&&!bPost))throw new Exception("V ends miss the posts");
+    }
+}
+CheckDiags(2f,false,ref closeBay);CheckDiags(3f,false,ref wideBay);
+if(wideBay<=closeBay+.2f)throw new Exception("V follows the post step");
+closeBay=0;wideBay=0;
+CheckDiags(2f,true,ref closeBay);CheckDiags(3f,true,ref wideBay);
+if(wideBay<=closeBay+.2f)throw new Exception("X follows the post step");
+float lowMid=0,highMid=0,lowBar=9,highBar=9;
+Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomDiagonal,railHeight=1.05f,railMid=.35f},(a,b,c,d,e,f)=>{},railBox:(c,u,w,d,b,h)=>{if(Math.Abs(d-.065f)<.001f&&Math.Abs(h-.07f)<.001f)lowMid=b;},railDiag:(from,to,y0,y1)=>{lowBar=Math.Min(lowBar,Math.Min(y0,y1));});
+Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomDiagonal,railHeight=1.05f,railMid=.80f},(a,b,c,d,e,f)=>{},railBox:(c,u,w,d,b,h)=>{if(Math.Abs(d-.065f)<.001f&&Math.Abs(h-.07f)<.001f)highMid=b;},railDiag:(from,to,y0,y1)=>{highBar=Math.Min(highBar,Math.Min(y0,y1));});
+if(Math.Abs(lowMid-.35f)>.001f||Math.Abs(highMid-.80f)>.001f||highBar<=lowBar+.3f)throw new Exception("Middle rail height");
+var oldMid=new Style{rail=true,railHeight=1.05f};oldMid.Ensure();
+if(Math.Abs(oldMid.railMid-1.05f*.48f)>.001f)throw new Exception("Old saves keep the middle rail");
+var diagonalChoice=new Style{railParts=true,railV=true,railCross=true,railBar=true,railBaluster=true};
+diagonalChoice.Ensure();
+if(diagonalChoice.railV||!diagonalChoice.railCross)throw new Exception("Legacy diagonal conflict");
+foreach(bool selectCross in new[]{false,true,false,true}){
+    diagonalChoice.ToggleDiagonal(selectCross);
+    diagonalChoice.Ensure();
+    if(diagonalChoice.railV==selectCross||diagonalChoice.railCross!=selectCross||!diagonalChoice.railBar||!diagonalChoice.railBaluster)
+        throw new Exception("Exclusive rail diagonals");
+}
+diagonalChoice.ToggleDiagonal(true);
+if(diagonalChoice.railV||diagonalChoice.railCross)throw new Exception("Disable diagonals");
+Console.WriteLine("PASS exclusive rail V/X");
+int mixed=0;
+Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomFence,railParts=true,railBar=true,railBaluster=true,railV=true,railCross=true,railHeight=1.05f,railStep=.25f,railPostStep=2f},(a,b,c,d,e,f)=>{},railBox:(a,b,c,d,e,f)=>mixed++,railDiag:(a,b,y0,y1)=>mixed++);
+if(mixed<=balusters)throw new Exception("Rail parts combine");
 int sparse=0,dense=0;
-Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomBaluster,railStep=.32f},(a,b,c,d,e,f)=>{},railBox:(a,b,c,d,e,f)=>sparse++);
-Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomBaluster,railStep=.12f},(a,b,c,d,e,f)=>{},railBox:(a,b,c,d,e,f)=>dense++);
+Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomBaluster,railStep=.50f},(a,b,c,d,e,f)=>{},railBox:(a,b,c,d,e,f)=>sparse++);
+Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomBaluster,railStep=.20f},(a,b,c,d,e,f)=>{},railBox:(a,b,c,d,e,f)=>dense++);
 if(dense<=sparse)throw new Exception("Baluster step");
+var snapBaluster=new Style{railFence=RailPath.CustomBaluster,railStep=.16f};snapBaluster.Ensure();
+if(Math.Abs(snapBaluster.railStep-.25f)>.001f)throw new Exception("Baluster step outside 20-50 returns to 25 cm");
+var snapBalusterStep=new Style{railFence=RailPath.CustomBaluster,railStep=.32f};snapBalusterStep.Ensure();
+if(Math.Abs(snapBalusterStep.railStep-.30f)>.001f)throw new Exception("Baluster step snaps to 5 cm");
+var snapPosts=new Style{railFence=RailPath.CustomFence,railStep=3.4f};snapPosts.Ensure();
+if(Math.Abs(snapPosts.railStep-3f)>.001f)throw new Exception("Post step above 3 m clamps to 3 m");
+var snapPostsKeep=new Style{railFence=RailPath.CustomFence,railStep=2.2f};snapPostsKeep.Ensure();
+if(Math.Abs(snapPostsKeep.railStep-2.2f)>.001f)throw new Exception("Post step inside 0.8-3 stays");
+var snapPostsLow=new Style{railFence=RailPath.CustomFence,railStep=.4f};snapPostsLow.Ensure();
+if(Math.Abs(snapPostsLow.railStep-2f)>.001f)throw new Exception("Post step below 0.8 m returns to 2 m");
+var snapBalusterPosts=new Style{railFence=RailPath.CustomBaluster,railStep=.25f,railPostStep=3.4f};snapBalusterPosts.Ensure();
+if(Math.Abs(snapBalusterPosts.railPostStep-3f)>.001f)throw new Exception("Baluster post step above 3 m clamps to 3 m");
+var snapBalusterPostsLow=new Style{railFence=RailPath.CustomBaluster,railStep=.25f,railPostStep=0};snapBalusterPostsLow.Ensure();
+if(Math.Abs(snapBalusterPostsLow.railPostStep-2.2f)>.001f)throw new Exception("Missing baluster post step returns to 2.2 m");
+int closePosts=0,widePosts=0;
+Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomBaluster,railStep=.25f,railPostStep=.8f},(a,b,c,d,e,f)=>{},railBox:(a,b,c,d,e,f)=>closePosts++);
+Furnish.Layout(loop,new Style{rail=true,rim=0,openEntry=false,entries=new List<Opening>(),railFence=RailPath.CustomBaluster,railStep=.25f,railPostStep=3f},(a,b,c,d,e,f)=>{},railBox:(a,b,c,d,e,f)=>widePosts++);
+if(closePosts<=widePosts)throw new Exception("Baluster post step");
 Console.WriteLine("PASS network fence runs, entrance gaps and catalog filter");
 
 plain.attraction=Math.Max(1,upgrade.attractionSuggested);
@@ -435,8 +502,26 @@ Console.WriteLine("PASS deck ray hits the pier plane");
     if(InZone(cells.parks,25,25)||InZone(cells.walks,25,25))throw new Exception("Outside pier");
     Console.WriteLine("PASS 50m tiles, adjustable gaps, perimeter, park cells, joined and concave decks");
 }
-if(Style.SnapTileSize(0)!=10||Style.SnapTileSize(30)!=26||Style.SnapTileSize(50)!=50||Style.SnapTileSize(90)!=100||Style.SnapTileSize(100)!=100)throw new Exception("Park zone steps");
+if(Style.SnapTileSize(0)!=0||Style.SnapTileSize(3)!=2||Style.SnapTileSize(30)!=25||Style.SnapTileSize(50)!=50||Style.SnapTileSize(90)!=100||Style.SnapTileSize(280)!=300||Style.SnapTileSize(300)!=300)throw new Exception("Park zone steps");
 Console.WriteLine("PASS park zone snaps to growing steps");
+var legacyTextureColor=new Style{textureColor=false,postTextureColor=false};legacyTextureColor.Ensure();
+if(!legacyTextureColor.textureColor||!legacyTextureColor.postTextureColor)throw new Exception("Legacy texture color");
+var keptTextureColor=new Style();keptTextureColor.Ensure();keptTextureColor.textureColor=false;keptTextureColor.postTextureColor=false;keptTextureColor.Ensure();
+if(keptTextureColor.textureColor||keptTextureColor.postTextureColor)throw new Exception("Texture color stays off");
+Console.WriteLine("PASS texture color defaults on and stays when turned off");
+KnotGrain.Warp(.2f,.2f,0,3,out float clearU,out float clearV);
+if(Math.Abs(clearU-.2f)>1e-5f||Math.Abs(clearV-.2f)>1e-5f)throw new Exception("No knots leave grain straight");
+KnotGrain.Center(2,out float knotU,out float knotV);
+KnotGrain.Warp(knotU,knotV+.03f,5,3,out _,out float nearV);
+KnotGrain.Warp(knotU,knotV+.28f,5,3,out _,out float farV);
+if(!(nearV<knotV+.03f-.004f))throw new Exception("Grain sample moves toward the knot");
+if(Math.Abs(farV-(knotV+.28f))>Math.Abs(nearV-(knotV+.03f)))throw new Exception("Far grain stays straighter");
+float seamV=knotV+.5f;if(seamV>=1f)seamV-=1f;
+KnotGrain.Warp(knotU,seamV-.001f,5,6,out _,out float seamA);
+float seamNext=seamV+.001f;if(seamNext>=1f)seamNext-=1f;
+KnotGrain.Warp(knotU,seamNext,5,6,out _,out float seamB);
+if(Math.Abs(seamB-seamA)>=.01f)throw new Exception("Large knots keep grain continuous across the tile seam");
+Console.WriteLine("PASS knot grain bends around the knot and fades with distance");
 foreach(float pathWide in new[]{1f,2.4f,3.9f,8f}){
     var pathAxisCheck=new List<Vector2>{new(0,0),new(12,0),new(12,8)};
     var pathRing=WalkPath.Outline(pathAxisCheck,pathWide);

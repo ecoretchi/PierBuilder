@@ -86,9 +86,9 @@ namespace PierBuilder
                 if(Clipper.Intersect(safe,new Paths64{layout.Local(part.points)},FillRule.NonZero).Count==0)return null;
             var settings=plan.parts[0].style;
             long gap=(long)Math.Round(Math.Max(1,Math.Min(10,settings.walkWidth))*Scale);
-            long tile=(long)Math.Round(Math.Max(10,Math.Min(100,settings.tileSize))*Scale);
+            long tile=(long)Math.Round(Math.Max(0,Math.Min(300,settings.tileSize))*Scale);
             var core=Clipper.InflatePaths(safe,-gap,JoinType.Miter,EndType.Polygon);
-            if(park&&core.Count!=0){
+            if(park&&core.Count!=0&&tile>0){
                 var cuts=new Paths64();
                 var bounds=Clipper.GetBounds(core);
                 Bands(cuts,bounds,true,tile,gap);

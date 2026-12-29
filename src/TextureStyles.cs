@@ -11,14 +11,35 @@ namespace PierBuilder
     {
         public string name;
         public bool preset;
-        public int photo,grain=4,knots=5,noise=3,wave=3,sharp=3;
+        public int photo,grain=4,knots=5,knotSize=3,noise=3,wave=3,sharp=3;
         public float scale=1f;
     }
 
     [Serializable]
     internal sealed class TextureLibrary
     {
-        public List<TextureCard> custom;
+        public List<TextureCard> custom=new List<TextureCard>();
+        public long nextNumber=1;
+        internal const int Limit=6;
+
+        internal void IncludeName(string name){
+            const string prefix="Текстура ";
+            if(name!=null&&name.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)
+               &&long.TryParse(name.Substring(prefix.Length),out long n)&&n>=nextNumber&&n<long.MaxValue)
+                nextNumber=n+1;
+        }
+        internal string NextName(){
+            foreach(var card in custom)IncludeName(card.name);
+            return "Текстура "+nextNumber++;
+        }
+        internal bool TryAdd(TextureCard card){
+            if(custom.Count>=Limit)return false;
+            card.name=NextName();
+            card.preset=false;card.photo=0;
+            TextureStyles.Clamp(card);
+            custom.Add(card);
+            return true;
+        }
     }
 
     internal static class TextureStyles
@@ -32,7 +53,7 @@ namespace PierBuilder
             Fresh("Сосна",4,5,3,3,3),
             Fresh("Дуб",3,4,4,3,4),
             Fresh("Кедр",2,2,2,4,3),
-            Fresh("Тик",3,1,5,2,5),
+            Fresh("Тик",3,1,5,2,3),
             Fresh("Ясень",1,0,2,5,4)
         };
 
@@ -53,7 +74,8 @@ namespace PierBuilder
             card.photo=Math.Max(0,Math.Min(2,card.photo));
             card.grain=Math.Max(1,Math.Min(4,card.grain<=0?4:card.grain));
             card.knots=Math.Max(0,Math.Min(5,card.knots));
-            card.noise=Math.Max(1,Math.Min(6,card.noise<=0?3:card.noise));
+            card.knotSize=Math.Max(1,Math.Min(6,card.knotSize<=0?3:card.knotSize));
+            card.noise=Math.Max(1,Math.Min(10,card.noise<=0?3:card.noise));
             card.wave=Math.Max(1,Math.Min(6,card.wave<=0?3:card.wave));
             card.sharp=Math.Max(1,Math.Min(6,card.sharp<=0?3:card.sharp));
             card.scale=Style.SnapTextureScale(card.scale);
@@ -66,50 +88,41 @@ namespace PierBuilder
             return name.Length<=32?name:name.Substring(0,32);
         }
 
-        internal static string NextName(List<TextureCard> custom){
-            int n=1;
-            while(true){
-                string name="Текстура "+n;
-                bool taken=false;
-                if(custom!=null)foreach(var card in custom)if(card!=null&&card.name==name){taken=true;break;}
-                if(!taken)return name;
-                n++;
-            }
-        }
-
-        internal static List<TextureCard> Load(string path){
-            var custom=new List<TextureCard>();
+        internal static TextureLibrary Load(string path){
+            var library=new TextureLibrary();
             try{
-                if(string.IsNullOrEmpty(path)||!File.Exists(path))return custom;
+                if(string.IsNullOrEmpty(path)||!File.Exists(path))return library;
                 var token=JToken.Parse(File.ReadAllText(path));
-                List<TextureCard> loaded=null;
-                if(token is JArray)loaded=token.ToObject<List<TextureCard>>();
-                else if(token is JObject)loaded=token.ToObject<TextureLibrary>()?.custom;
-                if(loaded==null)return custom;
-                foreach(var item in loaded){
+                var saved=token is JArray?new TextureLibrary{custom=token.ToObject<List<TextureCard>>()}:
+                    token.ToObject<TextureLibrary>();
+                if(saved?.custom==null)return library;
+                library.nextNumber=Math.Max(1,saved.nextNumber);
+                foreach(var item in saved.custom)library.IncludeName(CleanName(item?.name));
+                var used=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach(var item in saved.custom){
                     if(item==null)continue;
                     var card=Copy(item);
-                    card.preset=false;
-                    card.photo=0;
+                    card.preset=false;card.photo=0;
                     Clamp(card);
-                    if(card.name.Length==0)card.name=NextName(custom);
-                    custom.Add(card);
+                    if(card.name.Length==0||used.Contains(card.name))card.name=library.NextName();
+                    used.Add(card.name);
+                    library.custom.Add(card);
                 }
             }catch(Exception error){PierLog.Warn("texture styles: "+error.Message);}
-            return custom;
+            return library;
         }
 
-        internal static void Save(string path,List<TextureCard> custom){
+        internal static void Save(string path,TextureLibrary library){
             try{
                 var folder=Path.GetDirectoryName(path);
                 if(!string.IsNullOrEmpty(folder))Directory.CreateDirectory(folder);
-                File.WriteAllText(path,JsonConvert.SerializeObject(new TextureLibrary{custom=custom??new List<TextureCard>()}));
+                File.WriteAllText(path,JsonConvert.SerializeObject(library));
             }catch(Exception error){PierLog.Warn("texture styles save: "+error.Message);}
         }
 
         internal static TextureCard Copy(TextureCard card){
             if(card==null)return Fresh("Сосна",4,5,3,3,3);
-            return new TextureCard{name=card.name,preset=card.preset,photo=card.photo,grain=card.grain,knots=card.knots,noise=card.noise,wave=card.wave,sharp=card.sharp,scale=card.scale};
+            return new TextureCard{name=card.name,preset=card.preset,photo=card.photo,grain=card.grain,knots=card.knots,knotSize=card.knotSize,noise=card.noise,wave=card.wave,sharp=card.sharp,scale=card.scale};
         }
 
         internal static TextureCard[] Cards(List<TextureCard> custom){
@@ -133,6 +146,7 @@ namespace PierBuilder
                 photo=0,
                 grain=posts?style.postTextureGrain:style.textureGrain,
                 knots=posts?style.postTextureKnots:style.textureKnots,
+                knotSize=posts?style.postTextureKnotSize:style.textureKnotSize,
                 noise=posts?style.postTextureNoise:style.textureNoise,
                 wave=posts?style.postTextureWave:style.textureWave,
                 sharp=posts?style.postTextureSharp:style.textureSharp,
@@ -147,6 +161,7 @@ namespace PierBuilder
                 style.postTexturePhoto=card.photo;
                 style.postTextureGrain=card.grain;
                 style.postTextureKnots=card.knots;
+                style.postTextureKnotSize=card.knotSize;
                 style.postTextureNoise=card.noise;
                 style.postTextureWave=card.wave;
                 style.postTextureSharp=card.sharp;
@@ -157,6 +172,7 @@ namespace PierBuilder
                 style.texturePhoto=card.photo;
                 style.textureGrain=card.grain;
                 style.textureKnots=card.knots;
+                style.textureKnotSize=card.knotSize;
                 style.textureNoise=card.noise;
                 style.textureWave=card.wave;
                 style.textureSharp=card.sharp;
@@ -167,8 +183,8 @@ namespace PierBuilder
             style.Ensure();
         }
 
-        internal static void ShiftSlot(ref int slot,int removed){
-            if(slot==removed)slot=0;
+        internal static void ShiftSlot(ref int slot,int removed,int fallback){
+            if(slot==removed)slot=fallback;
             else if(slot>removed)slot--;
         }
     }
