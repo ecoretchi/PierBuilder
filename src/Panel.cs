@@ -134,7 +134,9 @@ namespace PierBuilder
                     Point(prev,Blue,width*6);
                     for(int i=1;i<axis.Count;i++){
                         var p=new Vector3(axis[i].x,t.draftHeight,axis[i].y)+Vector3.up*.055f;
-                        Line(prev,p,Blue,width);Point(p,Blue,width*5);prev=p;
+                        Line(prev,p,Blue,width);
+                        bool finish=t.closing&&i==axis.Count-1;
+                        Point(p,finish?Color.green:Blue,width*(finish?6:5));prev=p;
                     }
                     if(t.shown&&t.segment>=.3f)Line(prev,t.top+Vector3.up*.055f,Blue,width);
                 }

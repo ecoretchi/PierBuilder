@@ -264,8 +264,8 @@
 .pb-texturetip img { display:block; width:148rem; height:148rem; object-fit:cover; border-radius:4rem; filter:grayscale(1); }
 .pb-texturetip img.pb-texturecolor { filter:none; }
 .pb-texturetipgen img { width:74rem; height:74rem; filter:none; }
-.pb-texturegrid { display:grid; grid-template-columns:1fr 1fr; gap:4rem 8rem; }
-.pb-texturegrid > .pb-muted,.pb-texturegrid > .pb-enabled,.pb-texturegrid > .pb-setting { min-width:0; }
+.pb-texturegrid { display:flex; flex-direction:row; flex-wrap:wrap; align-items:stretch; }
+.pb-texturegrid > .pb-muted,.pb-texturegrid > .pb-enabled,.pb-texturegrid > .pb-setting { width:156rem; margin:0 8rem 4rem 0; min-width:0; }
 .pb-texturegrid .pb-setting { flex-wrap:wrap; height:auto; align-content:center; padding:4rem 7rem 5rem; }
 .pb-texturegrid .pb-setting > div:first-child { flex:0 0 auto; }
 .pb-texturegrid .pb5-sliderow { width:100%; margin-top:2rem; }
@@ -287,8 +287,8 @@
 .pb-texturepic.pb5-active,.pb-texturepic.pb5-active:hover { background-image:none; background-color:#1a80a9; box-shadow:0 0 0 2rem #67dcff; }
 .pb-texturegen { display:block; width:22rem; height:22rem; border-radius:2rem; background-image:linear-gradient(90deg,#6e6e6e 0 2rem,#c8c8c8 2rem 5rem,#5a5a5a 5rem 7rem,#b4b4b4 7rem 11rem,#4e4e4e 11rem 14rem,#d0d0d0 14rem 18rem,#626262 18rem 22rem); }
 .pb-summary,.pb-texturewin,.pb-railwin { width:354rem; }
-.pb-railmap { margin-top:8rem; width:33.333%; border-radius:6rem; overflow:hidden; background-image:linear-gradient(180deg,#9aafc0,#6a8296); }
-.pb-railmap img { display:block; width:100%; height:auto; }
+.pb-railmap { margin-top:8rem; width:118rem; border-radius:6rem; overflow:hidden; background-image:linear-gradient(180deg,#9aafc0,#6a8296); }
+.pb-railmap img { display:block; width:118rem; height:74rem; }
 .pb-texturewin { position:relative; }
 .pb-sidehead { display:flex; flex-direction:row; align-items:center; justify-content:space-between; min-height:26rem; margin-bottom:4rem; }
 .pb-sidehead .pb-texturename, .pb-sidehead .pb-texturename:focus { flex:1; min-width:0; min-height:26rem; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-align:left; color:#ebeff4; font-size:14rem; font-weight:bold; padding:0; margin:0; border:0; outline:none; box-shadow:none; background:transparent; }
@@ -297,9 +297,10 @@
 .pb-texturewin .pb-close { position:static; width:28rem; height:26rem; }
 .pb-texturewin .pb-texturegrid { padding:0; }
 .pb-texturewin .pb-switchrow,.pb-textureblock .pb-switchrow { margin:6rem 0 0; }
-.pb-texturemap { position:relative; margin-top:8rem; }
-.pb-texturemap img { display:block; width:100%; height:auto; object-fit:fill; border-radius:4rem; }
+.pb-texturemap { position:relative; margin-top:8rem; width:328rem; }
+.pb-texturemap img { display:block; width:328rem; height:328rem; border-radius:4rem; }
 .pb-texturemapsmall { width:168rem; }
+.pb-texturemapsmall img { width:168rem; height:168rem; }
 .pb-texturemapzoom { position:absolute; top:4rem; right:4rem; width:28rem; height:26rem; margin:0; padding:0; background-color:#222d39; }
 .pb-texturemapzoom:hover { background-color:#485969; }
 .pb-texturemapzoom img { margin:0!important; }

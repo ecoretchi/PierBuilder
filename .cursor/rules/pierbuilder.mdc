@@ -7,6 +7,8 @@ alwaysApply: true
 
 Читай `AGENTS.md` в корне. Рабочий код — `src/` и `UI/`, не копии из `bin/`.
 
+Игра отбрасывает CSS `display:grid`. В `UI/PierBuilder.css` колонки собираются через flex.
+
 Перед поиском по исходникам используй Trail: `trail ask`, `trail grep`, `trail skeleton`, `trail callers`.
 
 Входы хранятся в `style.entries`: клик по краю добавляет проход, повторный клик по входу его убирает.

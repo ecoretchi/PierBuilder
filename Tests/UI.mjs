@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {inflateSync} from "node:zlib";
 let state={},page=0,events=[];
 const panelHooks=[];let panelHook=0;
 const resetPanel=()=>{panelHooks.length=0;panelHook=0;};
@@ -23,7 +24,8 @@ const openFold=title=>{
 const openMisc=()=>openFold("Перила и мебель");
 const openDeck=()=>openFold("Настил");
 function click(label){const b=buttons(slots.Game()).find(x=>x.children.includes(label)||x.children.some(c=>c?.children?.includes(label)));assert.ok(b,label);b.props.onClick()}
-slots.GameTopLeft().children[0].props.onSelect();
+const pierButton=slots.GameTopLeft();
+(pierButton.props.onClick||pierButton.props.onSelect||pierButton.children[0].props.onSelect)();
 openMisc();
 assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Деревянная скамейка · GardenBench03"));
 assert.equal(slots.Game().children[1].children[2].children.length,3);
@@ -589,19 +591,21 @@ assert.deepEqual(events.slice(-3),["seating:1","seating:4","seating:8"]);
  assert.ok(css.includes(".pb-contourwrap { position:relative; width:48rem; height:48rem;"),"contour thumbnails are half-size squares");
  assert.ok(css.includes(".pb-contouron .pb-styleshade,.pb-contouron:hover .pb-styleshade { top:2rem; right:2rem; bottom:2rem; left:2rem; height:auto;"),"selected contour blue fills the button inside the border");
  assert.ok(css.includes(".pb-texturescale { width:78rem; }"),"scale button keeps a fixed width");
- assert.ok(css.includes(".pb-texturegrid { display:grid; grid-template-columns:1fr 1fr;"),"detailed generator sliders use two columns");
+ assert.ok(css.includes(".pb-texturegrid { display:flex; flex-direction:row; flex-wrap:wrap;"),"detailed generator sliders use two columns");
+ assert.ok(css.includes(".pb-texturegrid > .pb-muted,.pb-texturegrid > .pb-enabled,.pb-texturegrid > .pb-setting { width:156rem;"),"each generator slider keeps half the texture column");
+ assert.ok(!css.includes("display:grid"),"the game panel does not use CSS grid");
  assert.ok(css.includes(".pb-summary,.pb-texturewin,.pb-railwin { width:354rem; }"),"the third column keeps one width for totals, texture settings and prefab rails");
- assert.ok(css.includes(".pb-texturemap { position:relative; margin-top:8rem; }"),"the texture map sits below the generator settings");
- assert.ok(css.includes(".pb-texturemap img { display:block; width:100%; height:auto; object-fit:fill;"),"the texture map shows the whole square tile");
+ assert.ok(css.includes(".pb-texturemap { position:relative; margin-top:8rem; width:328rem; }"),"the texture map sits below the generator settings");
+ assert.ok(css.includes(".pb-texturemap img { display:block; width:328rem; height:328rem;"),"the texture map shows the whole square tile");
  assert.ok(css.includes(".pb-texturemapzoom { position:absolute; top:4rem; right:4rem; width:28rem; height:26rem;"),"the texture map zoom sits in the top right corner at the view button size");
  assert.ok(css.includes(".pb-texturemapzoom img { margin:0!important; }"),"the texture map zoom centers its icon like the view button");
  assert.ok(css.includes(".pb-texturemapzoom { position:absolute; top:4rem; right:4rem; width:28rem; height:26rem; margin:0; padding:0; background-color:#222d39; }"),"the texture map zoom uses the same gray as the view button");
- assert.ok(css.includes(".pb-texturemapsmall { width:168rem; }"),"the shrunk texture map stays a smaller square");
+ assert.ok(css.includes(".pb-texturemapsmall { width:168rem; }")&&css.includes(".pb-texturemapsmall img { width:168rem; height:168rem; }"),"the shrunk texture map stays a smaller square");
  assert.ok(css.includes(".pb-texturetip { position:absolute; left:0; bottom:100%; margin-bottom:4rem;"),"the hover map sits above the texture row");
  assert.ok(css.includes(".pb-texturetipgen img { width:74rem; height:74rem;"),"generator hover map is half the file texture map");
  assert.ok(!css.includes("width:11rem; height:11rem;"),"generator card maps fill the button");
  assert.ok(css.includes(".pb-texturepic img { width:22rem; height:22rem;"),"texture cards keep the full button picture");
- assert.ok(css.includes(".pb-railmap { margin-top:8rem; width:33.333%;"),"the rail preview is one third of the totals column");
+ assert.ok(css.includes(".pb-railmap { margin-top:8rem; width:118rem;")&&css.includes(".pb-railmap img { display:block; width:118rem; height:74rem;"),"the rail preview is one third of the totals column");
  assert.ok(css.includes("linear-gradient(180deg,#9aafc0,#6a8296)"),"the rail preview background is a blue-gray gradient");
  assert.ok(css.includes(".pb-railtintbtn { width:26rem; height:26rem;"),"compact rail color is one icon beside the prefab name");
  assert.ok(!css.includes(".pb-railwin pb-texturewin"),"generator window is no longer a floating rail overlay");
@@ -722,6 +726,11 @@ state={ready:true,active:true,editing:true,style:{park:true,rim:.8,width:.85,gap
  assert.equal(zoneControl(render(),"tileSize").props.value,50);
  assert.ok(textureCard("Сосна"),"compact view keeps the deck texture cards");
  assert.ok(buttons(render()).some(b=>b.props.title==="Развернуть текстуру опор на 90°"),"compact view keeps the support texture row");
+ state.textureEdit=2;state.textureSide="deck";state.textures=[{name:"Мелкое",preset:true,photo:1},{name:"Дуб",preset:true,photo:2},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1}];
+ const compactApply=buttons(render()).filter(b=>JSON.stringify(b).includes("Применить цвет"));
+ assert.equal(compactApply.length,2,"compact view keeps apply color on the open generator and on the supports");
+ assert.ok(JSON.stringify(render()).includes("Волокно"),"compact generator settings stay open for that check");
+ state.textureEdit=-1;
  state.pathMode=true;state.placing=false;state.pathWidth=2.4;
  const pathStep=buttons(render()).find(b=>String(b.props.title||"").startsWith("Ширина дорожки"));
  assert.ok(pathStep,"compact path width is a cycle button");
@@ -805,3 +814,56 @@ console.log("PASS compact and detailed panel views");
  delete globalThis.document;
 }
 console.log("PASS rail preview clips the post that crosses the right edge");
+
+{
+ globalThis.document={createElement(){
+  const canvas={width:0,height:0,getContext(){
+   return {createLinearGradient(){return {addColorStop(){}}},
+    fillRect(){},
+    beginPath(){},rect(){},clip(){},save(){},restore(){},stroke(){},moveTo(){},lineTo(){},fillStyle:"",strokeStyle:"",lineWidth:0,lineCap:""};
+  }};
+  return canvas;
+ }};
+ state={ready:true,active:true,editing:true,style:{posts:true,tone:0,width:.3,rim:.3,gap:.01,thickness:.2,diameter:.3,spacing:5,color:1},textures:[{name:"Сосна",preset:true,photo:0,grain:1,knots:0,knotSize:1,noise:1,wave:1,sharp:1,scale:.1}]};
+ resetPanel();
+ openDeck();
+ assert.ok(slots.Game(),"the panel stays up when the canvas has no createImageData or toDataURL");
+ const pine=buttons(slots.Game()).find(b=>String(b.props.className||"").includes("pb-texturepic")&&b.props.title==="Сосна");
+ assert.ok(pine,"the generator card still draws without createImageData");
+ const pinePic=(pine.children||[]).flatMap(c=>c?.tag==="img"?[c]:c?.children||[]).find(c=>c?.tag==="img");
+ assert.ok(String(pinePic?.props?.src||"").startsWith("data:image/png;base64,"),"the wood map becomes a PNG when the canvas cannot export one");
+ const png=Buffer.from(String(pinePic.props.src).slice("data:image/png;base64,".length),"base64");
+ assert.equal(png.subarray(0,8).toString("hex"),"89504e470d0a1a0a","the fallback wood map is a PNG");
+ const idat=png.indexOf(Buffer.from("IDAT"));
+ const idatLen=png.readUInt32BE(idat-4);
+ const raw=inflateSync(png.subarray(idat+4,idat+4+idatLen));
+ assert.equal(raw.length,(160*4+1)*160,"the fallback wood map keeps every pixel row");
+ delete globalThis.document;
+}
+console.log("PASS wood map draws without createImageData");
+
+{
+ globalThis.document={createElement(){
+  const canvas={width:0,height:0,getContext(){
+   return {createLinearGradient(){return {addColorStop(){}}},
+    fillRect(){},
+    beginPath(){},rect(){},clip(){},save(){},restore(){},stroke(){},moveTo(){},lineTo(){},fillStyle:"",strokeStyle:"",lineWidth:0,lineCap:""};
+  }};
+  return canvas;
+ }};
+ state={ready:true,active:true,editing:true,style:{rail:true,railFence:"custom",railParts:true,railBaluster:true,railHeight:1.05,railStep:.25,railPostStep:2.2}};
+ resetPanel();
+ const preview=JSON.stringify(slots.Game());
+ assert.ok(preview.includes("pb-railmap"),"custom rails still draw the side preview without canvas export");
+ const railPic=(()=>{const walk=n=>!n?null:String(n.props?.className||"").includes("pb-railmap")?n:(n.children||[]).map(walk).find(Boolean);return walk(slots.Game());})();
+ const railImg=(railPic?.children||[]).find(c=>c?.tag==="img");
+ assert.ok(String(railImg?.props?.src||"").startsWith("data:image/png;base64,"),"the rail preview becomes a PNG when the canvas cannot export one");
+ const png=Buffer.from(String(railImg.props.src).slice("data:image/png;base64,".length),"base64");
+ assert.equal(png.subarray(0,8).toString("hex"),"89504e470d0a1a0a","the fallback rail preview is a PNG");
+ const idat=png.indexOf(Buffer.from("IDAT"));
+ const idatLen=png.readUInt32BE(idat-4);
+ const raw=inflateSync(png.subarray(idat+4,idat+4+idatLen));
+ assert.equal(raw.length,(240*4+1)*150,"the fallback rail preview keeps every pixel row");
+ delete globalThis.document;
+}
+console.log("PASS rail preview draws without createImageData");
