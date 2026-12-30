@@ -32,6 +32,8 @@ namespace PierBuilder
         public float width=.85f,gap=.04f,rim=.80f,thickness=.18f,spacing=5f,diameter=.34f;
         // Of this contour alone, from the common height of the pier.
         public float level;
+        // Of a pontoon alone, from the water up to its deck. Its level means nothing.
+        public float overWater=Afloat.Over;
         internal const float MostLevel=5f;
         internal static float FitLevel(float v)=>float.IsNaN(v)||float.IsInfinity(v)?0:Math.Max(-MostLevel,Math.Min(MostLevel,(float)Math.Round(v*10)/10f));
         // What the next entrance leads down or up by: 0 the mod decides, 1 steps, 2 a ramp, 3 a ladder. The same numbers as Way.
@@ -65,7 +67,7 @@ namespace PierBuilder
             if(count>=0)entries.RemoveAll(e=>e.edge<0||e.edge>=count);
             openEntry=entries.Count>0;
             if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
-            level=FitLevel(level);
+            level=FitLevel(level);overWater=Afloat.Fit(overWater);
             if(string.IsNullOrEmpty(railFence))railFence=RailPath.DefaultFence;
             if(RailPath.BalusterFence(railFence)||RailPath.DiagonalFence(railFence)||(!railParts&&railFence==RailPath.CustomFence)){
                 bool wasBaluster=RailPath.BalusterFence(railFence),wasDiagonal=RailPath.DiagonalFence(railFence);

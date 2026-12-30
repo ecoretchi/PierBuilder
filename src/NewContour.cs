@@ -13,21 +13,23 @@ namespace PierBuilder
         // The player has asked for one more contour. Lasts until it is closed or called off.
         bool adding;
         const string DrawHint="Новый контур: ставьте точки, ЛКМ по первой точке замыкает. Esc — отмена";
+        string NewHint=>drawFloat?FloatHint:DrawHint;
         internal ContourStep Step=>ContourSteps.Of(PointsOn,pathMode,shapes.Count,Count,adding);
         internal bool Adding=>shapes.Count>0&&Step==ContourStep.Draw;
-        void AddContour(){
+        void AddContour(bool pontoon){
             if(placing)SetPlacement(false);
             if(!LeavePath())return;
             if(Editing)EditNodes=true;else DrawingEnabled=true;
             if(Count>0){Status="Сначала замкните начатый контур";return;}
-            if(shapes.Count==0)return;
-            if(adding){StopAdding();return;}
-            adding=true;
+            // The first contour is drawn without asking, only its kind is chosen.
+            if(shapes.Count==0){drawFloat=pontoon;last=null;dirty=true;Status=pontoon?FloatHint:"";return;}
+            if(adding&&drawFloat==pontoon){StopAdding();return;}
+            adding=true;drawFloat=pontoon;
             ClearHold();ClearBranch();drag=dragRing=-1;InsertionMark=null;ClearStartAxis();
-            last=null;dirty=true;Status=DrawHint;
+            last=null;dirty=true;Status=NewHint;
         }
         void StopAdding(){
-            adding=false;reopened=null;draft.points.Clear();ClearStartAxis();
+            adding=drawFloat=false;reopened=null;draft.points.Clear();ClearStartAxis();
             RememberActive();
             shown=closing=false;last=null;dirty=true;Status=EditHint;
         }
@@ -48,7 +50,7 @@ namespace PierBuilder
                     if(!PreviewDue)return;
                     DrawPreview();
                 }
-                Status=Count>=3?style.Error(draft.points)??"":Adding?DrawHint:"";
+                Status=Count>=3?style.Error(draft.points)??"":Adding?NewHint:"";
             }
             last=null;dirty=false;
         }
@@ -71,7 +73,12 @@ namespace PierBuilder
             var p=draft.points;
             Vector2 q;
             shown=false;closing=false;along=across=-1;diagA=diagB=-1;
-            if(Count==0&&shapes.Count==0&&!Editing){
+            if(drawFloat&&Count==0){
+                if(!Cam)return;
+                if(!WaterUnder(Cam.ScreenPointToRay(pos),out q)){Status=NoWater;return;}
+                q=HoldOn(SnapContour(Match(q)),pos);
+                if(Status==NoWater)Status=NewHint;
+            }else if(Count==0&&shapes.Count==0&&!Editing){
                 if(!GetRaycastResult(out ControlPoint cp))return;
                 var hit=cp.m_Position;
                 q=SnapContour(Match(new Vector2(hit.x,hit.z)));

@@ -12,9 +12,14 @@ namespace PierBuilder
         // Stays with the contour through editing and saving: its boats are known by it.
         internal string id=Fresh();
         internal MarinaSettings boats=new MarinaSettings();
+        // A pontoon: its deck stands over the water it was last seen on, by style.overWater, and not over the pier.
+        internal bool floats;
+        internal float water;
+        // Why it cannot lie where it is, for the panel. Found again on every drawing.
+        internal string note;
         internal static string Fresh()=>System.Guid.NewGuid().ToString("N").Substring(0,8);
         internal Part Copy()=>new Part{
-            id=id,boats=boats.Copy(),
+            id=id,boats=boats.Copy(),floats=floats,water=water,note=note,
             points=new List<Vector2>(points),
             style=style==null?new Style():style.Copy(),
             axis=axis==null?new List<Vector2>():new List<Vector2>(axis),
@@ -30,7 +35,7 @@ namespace PierBuilder
             get{Ensure();return parts[0].points;}
             set{Ensure();parts[0].points=value??new List<Vector2>();}
         }
-        internal float Level(Part part)=>height+(part.style==null?0:part.style.level);
+        internal float Level(Part part)=>part.floats?part.water+(part.style==null?Afloat.Over:part.style.overWater):height+(part.style==null?0:part.style.level);
         internal float Level(int part)=>Level(parts[part]);
         // Decks closer than this are one surface.
         internal const float Even=.05f;

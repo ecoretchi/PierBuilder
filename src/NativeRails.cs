@@ -612,7 +612,7 @@ namespace PierBuilder
             text.Append(Mathf.RoundToInt(plan.height*20));
             foreach(var part in plan.parts){
                 var look=part.style;
-                text.Append('|').Append(Mathf.RoundToInt(look.level*20)).Append('|').Append(look.railFence).Append('|')
+                text.Append('|').Append(Mathf.RoundToInt(plan.Level(part)*20)).Append('|').Append(look.railFence).Append('|')
                     .Append(Mathf.RoundToInt(look.rim*100))
                     .Append('|').Append(look.openEntry?1:0);
                 look.Ensure(part.points.Count);

@@ -54,7 +54,7 @@ namespace PierBuilder
             Flat(start,color);
             start=vertices.Count;
             for(int i=n-1;i>=0;i--)Add(top[i]+down,BoardGrain.On(top[i],origin,length,seed,grain));
-            Flat(start,4);
+            Flat(start,side>5?side:4);
         }
         // An upright round pile without its ends.
         internal void Cylinder(Vector3 top,float radius,float depth,int sides,int color,int seed,Grain grain){

@@ -44,14 +44,14 @@ namespace PierBuilder
         bool LeavePath(){
             if(!pathMode)return true;
             if(pathAxis.Count>=2&&!CommitPath())return false;
-            pathAxis.Clear();pathGuides.Clear();pathMode=false;shown=false;
+            pathAxis.Clear();pathGuides.Clear();pathMode=false;shown=false;DropKind();
             if(pathTrail!=null)pathTrail.Hide();
             last=null;dirty=true;
             return true;
         }
         void UndoPath(){
             // The path never reopens a finished contour: with no points left it only gives the drawing back.
-            if(pathAxis.Count>0)pathAxis.RemoveAt(pathAxis.Count-1);else pathMode=false;
+            if(pathAxis.Count>0)pathAxis.RemoveAt(pathAxis.Count-1);else{pathMode=false;DropKind();}
             if(pathAxis.Count==0)reopened=null;
             last=null;dirty=true;Status="";
         }
@@ -69,7 +69,7 @@ namespace PierBuilder
             style.FitRim(outline);
             var error=ContourError(outline,style);
             if(error!=null){Status=error;return false;}
-            shapes.Add(Again(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth}));
+            shapes.Add(Launch(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth}));
             pathAxis.Clear();
             pathMode=false;
             if(pathTrail!=null)pathTrail.Hide();
@@ -101,7 +101,10 @@ namespace PierBuilder
             shown=false;closing=false;along=across=-1;diagA=diagB=-1;segment=0;pathGuides.Clear();
             var cam=Cam;if(!cam)return;
             var ray=cam.ScreenPointToRay(pos);
-            if(pathAxis.Count==0&&shapes.Count==0){
+            if(drawFloat&&pathAxis.Count==0){
+                if(!WaterUnder(ray,out q)){Status=NoWater;return;}
+                q=AimPath(q);
+            }else if(pathAxis.Count==0&&shapes.Count==0){
                 if(DeckEdge(ray,out q,out float level))draft.height=level-style.level;
                 else{
                     if(!GetRaycastResult(out ControlPoint cp))return;

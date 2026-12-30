@@ -53,6 +53,7 @@ namespace PierBuilder
             tool.FinishStairs();
             tool.KeepExits();
             tool.KeepBoats();
+            tool.KeepAfloat();
             tool.RefreshRailColors();
             tool.RestoreParks();
             tool.ConnectParks();
@@ -113,7 +114,7 @@ namespace PierBuilder
             loaded=false;Hovered=null;Controller.hover=false;
             ResetDraft();
             EndSelection();
-            store.Clear();surfaces.Clear();extraAreas.Clear();boatsDue.Clear();ForgetStairs();attachId=0;restore=false;railsPending=false;restoreWait=0;railChoices=null;ClearPreviewRails();
+            store.Clear();surfaces.Clear();extraAreas.Clear();boatsDue.Clear();tides.Clear();ForgetStairs();attachId=0;restore=false;railsPending=false;restoreWait=0;railChoices=null;ClearPreviewRails();
             if(mats!=null)foreach(var m in mats)UnityEngine.Object.Destroy(m);
             mats=null;
         }
@@ -176,6 +177,7 @@ namespace PierBuilder
         // Entrances can already be placed on an open one, so there it is shown.
         void DrawPreview(){
             var watch=System.Diagnostics.Stopwatch.StartNew();
+            Moor();
             if(preview==null)preview=new Structure(mats,true);
             var plan=LivePlan(placing);
             // Rails wait until the point is let go.

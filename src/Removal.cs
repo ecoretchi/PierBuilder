@@ -24,7 +24,7 @@ namespace PierBuilder
         }
         void ApplyStyleReset(){
             style.Ensure();
-            style=new Style{card=style.card,level=style.level,climb=style.climb,entryWidth=style.entryWidth,park=style.park,walkWidth=style.walkWidth,tileSize=style.tileSize,entryEdge=style.entryEdge,entryT=style.entryT,openEntry=style.openEntry,entries=style.Copy().entries};
+            style=new Style{card=style.card,level=style.level,overWater=style.overWater,climb=style.climb,entryWidth=style.entryWidth,park=style.park,walkWidth=style.walkWidth,tileSize=style.tileSize,entryEdge=style.entryEdge,entryT=style.entryT,openEntry=style.openEntry,entries=style.Copy().entries};
         }
         BulldozeToolSystem bulldozer;
         internal bool Removing=>confirming||m_ToolSystem.activeTool is BulldozeToolSystem;

@@ -45,6 +45,8 @@ namespace PierBuilder
         // Both are missing in older saves.
         public string id;
         public SavedMarina marina;
+        // Only a pontoon has it: the water it lies on.
+        [JsonProperty(NullValueHandling=NullValueHandling.Ignore)] public float? water;
     }
     internal sealed class SavedDeck
     {
@@ -60,7 +62,7 @@ namespace PierBuilder
             for(int n=0;n<p.parts.Count;n++){
                 var part=p.parts[n];
                 part.style.Ensure(part.points.Count);
-                save.parts[n]=new SavedPart{coordinates=Pack(part.points),style=part.style,axis=Pack(part.axis),pathWidth=part.pathWidth,id=part.id,marina=SavedMarina.Of(part.boats)};
+                save.parts[n]=new SavedPart{coordinates=Pack(part.points),style=part.style,axis=Pack(part.axis),pathWidth=part.pathWidth,id=part.id,marina=SavedMarina.Of(part.boats),water=part.floats?part.water:(float?)null};
             }
             // Names of boats come from packages. WriteBlob cuts by letters, so every letter has to be one byte.
             return JsonConvert.SerializeObject(save,new JsonSerializerSettings{StringEscapeHandling=StringEscapeHandling.EscapeNonAscii});
@@ -93,6 +95,7 @@ namespace PierBuilder
                     var part=new Part{points=points,style=saved.style,axis=axis,pathWidth=saved.pathWidth};
                     if(!string.IsNullOrEmpty(saved.id)&&saved.id.Length<=16&&!plan.parts.Exists(p=>p.id==saved.id))part.id=saved.id;
                     if(saved.marina!=null)part.boats=saved.marina.Read();
+                    if(saved.water is float water&&!float.IsNaN(water)&&!float.IsInfinity(water)){part.floats=true;part.water=water;}
                     plan.parts.Add(part);
                 }
                 return plan;

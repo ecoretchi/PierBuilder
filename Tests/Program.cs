@@ -3988,3 +3988,71 @@ MarinaScene Cove(Func<Vector2,float?> bed){
     if(Clearance.Of(new Plan{height=530},_=>528,out _,out _))throw new Exception("height without a contour");
     Console.WriteLine("PASS deck height over the land and the water");
 }
+{
+    // Pontoons: the deck counts from the water, floats hang under it, and the ordinary stairs lead down to it.
+    void Is(bool ok,string what){if(!ok)throw new Exception("Pontoon: "+what);}
+    bool Near(float a,float b)=>Math.Abs(a-b)<.001f;
+    Part Raft(params Vector2[] ringQ)=>new Part{points=new List<Vector2>(ringQ),floats=true,water=500,style=new Style{rim=0,openEntry=false,entries=new List<Opening>()}};
+    var pier=new Part{points=new List<Vector2>{new(0,0),new(20,0),new(20,20),new(0,20)},style=new Style{rim=0,entries=new List<Opening>{new Opening{edge=1,t=.5f,width=3}}}};
+    var raft=Raft(new(20,0),new(40,0),new(40,20),new(20,20));
+    var plan=new Plan{height=502,parts=new List<Part>{pier,raft}};
+    Is(Near(plan.Level(0),502)&&Near(plan.Level(1),500.35f),"height over the water");
+    plan.height=504;raft.style.level=3;Is(Near(plan.Level(0),504)&&Near(plan.Level(1),500.35f),"the pier rises alone");plan.height=502;raft.style.level=0;
+    raft.style.overWater=.6f;Is(Near(plan.Level(1),500.6f),"set by the player");raft.style.overWater=Afloat.Over;
+    var twin=plan.Copy();twin.parts[1].water=490;
+    Is(twin.parts[1].floats&&!twin.parts[0].floats&&raft.water==500,"a copy of its own");
+    Is(new Pier(1,plan,pier.style).Over(new Vector2(30,10),out float over)&&Near(over,500.35f),"picked at its real height");
+    Is(Near(Afloat.Fit(float.NaN),Afloat.Over)&&Near(Afloat.Fit(0),Afloat.Over)&&Near(Afloat.Fit(9),1)&&Near(Afloat.Fit(.01f),.15f)&&Near(Afloat.Fit(.42f),.4f),"limits");
+    var old=new Style{overWater=0};old.Ensure();Is(Near(old.overWater,Afloat.Over),"an older save");
+    // The water: small waves, a real change, none at all, and the first look.
+    Is(Afloat.Settle(500,500.09f,Afloat.Calm)==500&&Afloat.Settle(500,500.2f,Afloat.Calm)==500.2f&&Afloat.Settle(500,499,Afloat.Tide)==499,"waves and tides");
+    Is(Afloat.Settle(500,null,.1f)==500&&Afloat.Settle(500,float.NaN,.1f)==500&&Afloat.Settle(float.NaN,500,.1f)==500,"no water");
+    // Where it may lie. A shoal in the middle is found although every edge is over deep water.
+    Is(Afloat.Refuse(raft.points,_=>3)==null,"deep water");
+    Is(Afloat.Refuse(raft.points,q=>q.x<22?0:3)==Afloat.Ashore,"a shore");
+    Is(Afloat.Refuse(raft.points,q=>.2f)==Afloat.Shoal,"a shoal");
+    Is(Afloat.Refuse(raft.points,q=>(q-new Vector2(30,10)).magnitude<3?0:3)==Afloat.Ashore,"an island inside");
+    Is(Afloat.Refuse(raft.points,_=>null)==Afloat.Unknown&&Afloat.Refuse(raft.points,q=>q.x>100?0:3)==null,"not known, and land elsewhere");
+    // Floats lie wholly under the deck and apart, on straight, bent and narrow pontoons wound either way.
+    var bent=new List<Vector2>{new(0,0),new(20,0),new(34,14),new(34,40)};
+    int floats=0,rubber=0,metal=0;double slowest=0;
+    foreach(var shape in new[]{raft.points,WalkPath.Outline(bent,2.4f),WalkPath.Outline(bent,1.2f),WalkPath.Outline(bent,6),new List<Vector2>{new(0,0),new(30,0),new(30,10),new(10,10),new(10,30),new(0,30)}})
+    foreach(bool back in new[]{false,true}){
+        var ringQ=new List<Vector2>(shape);if(back)ringQ.Reverse();
+        var style=new Style{rim=0};var clock=System.Diagnostics.Stopwatch.StartNew();
+        var made=Afloat.Floats(ringQ,style,null);slowest=Math.Max(slowest,clock.Elapsed.TotalMilliseconds);
+        Is(made.Count>5,"floats under every shape "+made.Count);floats+=made.Count;
+        for(int i=0;i<made.Count;i++){
+            Is(Join.Covers(ringQ,made[i].Area()),"a float beyond the deck");
+            Is(Near(made[i].top,-style.thickness)&&made[i].top-made[i].depth<-style.overWater-.1f,"a float in the air");
+            for(int k=0;k<i;k++)Is(!Join.InteriorsOverlap(made[i].Area(),made[k].Area()),"floats in each other");
+        }
+        Afloat.Edges(ringQ,style,null,null,box=>{rubber++;Is(!Picking.Contains(ringQ,(box.a+box.b)*.5f),"rubber inside");},
+            box=>{metal++;foreach(var q in box.Area())Is(Picking.Contains(ringQ,q),"a cleat beyond the deck");});
+    }
+    Is(rubber>0&&metal>0,"rubber and cleats");
+    var hole=new List<Vector2>{new(20,5),new(26,5),new(26,15),new(20,15)};
+    Is(Afloat.Floats(raft.points,raft.style,new List<List<Vector2>>{hole}).TrueForAll(b=>!Join.InteriorsOverlap(b.Area(),hole)),"a float in a cut");
+    // No rubber where the pier stands beside it, and no cleat in the way of an entrance.
+    raft.style.entries.Add(new Opening{edge=1,t=.5f,width=12});raft.style.openEntry=true;
+    Afloat.Edges(raft.points,raft.style,new List<List<Vector2>>{pier.points},null,box=>Is(box.a.x>20.01f,"rubber against the pier"),box=>Is(box.a.x<39||Math.Abs(box.a.y-10)>5.5f,"a cleat in an entrance"));
+    raft.style.entries.Clear();raft.style.openEntry=false;
+    // The entrance of the pier leads down to the pontoon, and follows the water. At the height of the pier it is one floor.
+    var downQ=Stairs.Of(plan)[0];
+    Is(downQ.flight!=null&&downQ.partB==1&&Near(downQ.flight.high-downQ.flight.low,1.65f),"stairs to the pontoon");
+    string before=Stairs.Text(Stairs.Of(plan));raft.water=499;
+    var lowerQ=Stairs.Of(plan)[0];Is(Near(lowerQ.flight.high-lowerQ.flight.low,2.65f)&&Stairs.Text(Stairs.Of(plan))!=before,"stairs after the tide");
+    Is(ZoneLayout.Create(plan,false,Stairs.Of(plan))!=null,"walkers");
+    raft.water=501.65f;Is(plan.Flush(0,1),"level with the pier");raft.water=500;
+    // Floats are paid for like piles, whether the hidden piles are on or off.
+    var bare=raft.style.Copy();bare.posts=false;
+    Is(ParkQuote.Calculate(raft.points,bare,true).price==ParkQuote.Calculate(raft.points,raft.style).price&&ParkQuote.Calculate(raft.points,bare).price<ParkQuote.Calculate(raft.points,raft.style).price,"price");
+    // Its boats are picked once, and not before there are any.
+    BoatSource Craft(string name,float length)=>new BoatSource{id="StaticObjectPrefab:"+name,name=name,floating=true,min=new Vector3(-1,-.5f,-length/2),max=new Vector3(1,2,length/2)};
+    var fleet=BoatCatalog.Build(new[]{Craft("Boat 1",7),Craft("Boat 2",12),Craft("Ship",40)});var berths=new MarinaSettings{on=true};
+    berths.Pick(BoatCatalog.Build(null));Is(!berths.started,"nothing to pick from yet");
+    berths.Pick(fleet);berths.Pick(fleet);Is(berths.started&&berths.types.Count==2,"small and medium boats, once");
+    var wideQ=new List<Vector2>();for(int i=0;i<40;i++){double turn=i*Math.PI/20;wideQ.Add(new Vector2((float)Math.Cos(turn)*100,(float)Math.Sin(turn)*60));}
+    var watch=System.Diagnostics.Stopwatch.StartNew();int many=Afloat.Floats(wideQ,new Style{rim=0},null).Count;double big=watch.Elapsed.TotalMilliseconds;
+    Console.WriteLine($"PASS pontoons: height, water, shore, {floats} floats, {rubber} fenders, {metal} pieces of cleats, stairs, price, boats, {many} floats under a big one in {big:0.0} ms");
+}

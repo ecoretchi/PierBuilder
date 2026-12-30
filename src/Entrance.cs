@@ -15,7 +15,7 @@ namespace PierBuilder
         void SetPlacement(bool value){
             if(value&&shapes.Count==0&&Count<3){Status="Сначала поставьте три точки";return;}
             placing=value;candidate=-1;hoverEntry=-1;shown=false;dirty=true;drag=-1;InsertionMark=null;last=null;
-            if(value){if(Count==0)adding=false;DrawingEnabled=false;EditNodes=false;pathMode=false;}
+            if(value){if(Count==0){adding=false;DropKind();}DrawingEnabled=false;EditNodes=false;pathMode=false;}
             Status=value?PlaceHint:"";exitNote=null;
         }
         const string PlaceHint="ЛКМ по краю — новый вход, по входу — его настройки. ПКМ по входу — убрать.";
@@ -40,11 +40,11 @@ namespace PierBuilder
             if(nodes.Count<3){SetPlacement(false);return;}
             look.Ensure(nodes.Count);
             var ring=look.Border(nodes);
-            float best=18*18;
+            float best=18*18,deck=host!=null?draft.Level(host):draftHeight;
             if(!blocked)for(int i=0;i<nodes.Count;i++){
                 var a=ring[i];var b=ring[(i+1)%nodes.Count];
-                var p=Cam.WorldToScreenPoint(new Vector3(a.x,draft.height+look.level,a.y));
-                var q=Cam.WorldToScreenPoint(new Vector3(b.x,draft.height+look.level,b.y));
+                var p=Cam.WorldToScreenPoint(new Vector3(a.x,deck,a.y));
+                var q=Cam.WorldToScreenPoint(new Vector3(b.x,deck,b.y));
                 Vector2 delta=q-p;
                 if(p.z<=0||q.z<=0||delta.sqrMagnitude<1)continue;
                 float t=Mathf.Clamp01(Vector2.Dot(pos-(Vector2)p,delta)/delta.sqrMagnitude);
@@ -82,13 +82,14 @@ namespace PierBuilder
             if(nodes.Count<3)return;
             look.Ensure(nodes.Count);
             var ring=look.Border(nodes);
-            lines.Border(ring,draft.height+look.level,new Color(.69f,.86f,1,.95f));
+            float deck=host!=null?draft.Level(host):draftHeight;
+            lines.Border(ring,deck,new Color(.69f,.86f,1,.95f));
             void Mark(int edge,float t,float width,Color color){
                 if(edge<0||edge>=nodes.Count)return;
                 var a=ring[edge];var span=ring[(edge+1)%nodes.Count]-a;
                 var center=a+span.normalized*Style.Center(span.magnitude,t,width);
                 var half=span.normalized*Mathf.Min(span.magnitude,width)*.5f;
-                lines.Gate(center-half,center+half,draft.height+look.level,color);
+                lines.Gate(center-half,center+half,deck,color);
             }
             for(int i=0;i<look.entries.Count;i++){
                 var entry=look.entries[i];

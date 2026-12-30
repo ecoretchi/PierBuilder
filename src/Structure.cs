@@ -7,13 +7,14 @@ namespace PierBuilder
     internal sealed class Structure : IDisposable
     {
         // Six colors of the boards, the wood of the supports, and the rails and furniture of a preview.
-        const int Span=7,Ghost=Span;
+        // After them come what a pontoon has besides wood: its floats, the rubber and the metal.
+        const int Span=7,Ghost=Span,Hull=Span+1,Rubber=Span+2,Metal=Span+3,Paints=Span+4;
         // Each contour is a mesh of its own, so changing one leaves the others alone.
         sealed class Contour
         {
             internal GameObject root;
             internal readonly Mesh mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
-            internal readonly Material[] palette=new Material[Span+1];
+            internal readonly Material[] palette=new Material[Paints];
             // What it was drawn from.
             internal string key;
             internal int benches,seats,piles;
@@ -27,7 +28,7 @@ namespace PierBuilder
         // Of the part being drawn, for the benches of the game.
         internal float Level;
         // Shared by all piers: only one is drawn at a time.
-        static readonly MeshPen pen=new MeshPen(Span+1);
+        static readonly MeshPen pen=new MeshPen(Paints);
         static Vector3 At(Vector2 p,float h)=>new Vector3(p.x,h,p.y);
         // grain is that of whatever is being built now, deckGrain and postGrain are the two of the part.
         Grain grain,deckGrain,postGrain;
@@ -55,6 +56,12 @@ namespace PierBuilder
                 next.root.transform.SetParent(root.transform,false);
                 next.root.AddComponent<MeshFilter>().sharedMesh=next.mesh;
                 for(int i=0;i<=Span;i++)next.palette[i]=new Material(seeds[Math.Min(i==Ghost?5:i==Span-1?4:i%4,seeds.Length-1)]);
+                for(int i=Hull;i<Paints;i++){
+                    var mat=next.palette[i]=new Material(seeds[0]);
+                    if(i==Hull)PreviewMaterial.Plain(mat,new Color(.20f,.24f,.28f),.45f,0);
+                    else if(i==Rubber)PreviewMaterial.Plain(mat,new Color(.045f,.045f,.05f),.25f,0);
+                    else PreviewMaterial.Plain(mat,new Color(.46f,.48f,.50f),.6f,.85f);
+                }
                 next.root.AddComponent<MeshRenderer>().sharedMaterials=next.palette;
                 contours.Add(next);
             }
@@ -68,6 +75,8 @@ namespace PierBuilder
             Ring(part.points);
             text.Append(Newtonsoft.Json.JsonConvert.SerializeObject(part.style));
             Bounds(part.points,out var low,out var high);
+            // Its rubber gives way to a deck beside it at any height.
+            if(part.floats){text.Append('~');foreach(var ring in Beside(plan,index))Ring(ring);}
             for(int i=0;i<rings.Count;i++)if(i!=index&&rings[i].Count>0){
                 Bounds(rings[i],out var from,out var to);
                 if(from.x>high.x+.5f||from.y>high.y+.5f||to.x<low.x-.5f||to.y<low.y-.5f)continue;
@@ -77,6 +86,16 @@ namespace PierBuilder
             if(links!=null)foreach(var link in links)linked|=link.partA==index||link.partB==index;
             if(linked)text.Append(Stairs.Text(links));
             return text.ToString();
+        }
+        static List<List<Vector2>> Beside(Plan plan,int index){
+            var near=new List<List<Vector2>>();var own=plan.parts[index].points;
+            for(int i=0;i<plan.parts.Count;i++)
+                if(i!=index&&own.Count>2&&plan.parts[i].points.Count>2&&MarinaSite.Close(own,plan.parts[i].points,1))near.Add(plan.parts[i].points);
+            return near;
+        }
+        void Fitting(Afloat.Box box,float deck,int material){
+            var top=box.Area().ConvertAll(q=>At(q,deck+box.top)).ToArray();
+            pen.Solid(top,top[0],BoardGrain.Length(top),0,grain,box.depth,material,material);
         }
         static void Bounds(List<Vector2> ring,out Vector2 low,out Vector2 high){
             low=new Vector2(float.MaxValue,float.MaxValue);high=-low;
@@ -135,6 +154,9 @@ namespace PierBuilder
                 var corner=part.points.Count>0?At(part.points[0],h):default;
                 var open=Passage.Holes(links,partIndex);
                 var standing=new List<Vector2>();
+                // Nothing of a pontoon stands on the bed, its stairs included.
+                var frame=style;
+                if(part.floats){frame=style.Copy();frame.posts=false;}
                 if(style.Error(part.points)==null)
                     Deck.Generate(part.points,(a,b,c,d,row)=>{
                         float y=h-.003f*(row%2);
@@ -151,7 +173,7 @@ namespace PierBuilder
                         if(depth<=style.thickness)return;
                         Piles++;
                         Cylinder(q,h-style.thickness*.5f,style.diameter*.5f,depth,10,tint+Span-1);
-                    },style,(a,b)=>{
+                    },frame,(a,b)=>{
                         if(!Passage.Spans(a,b,style,open))return;
                         grain=postGrain;
                         TimberFrame.Span(a,b,h,style,ground,Beam);
@@ -166,7 +188,7 @@ namespace PierBuilder
                         Solid(item.top,item.depth,beam?brace:item.kind==Timber.Rail?tint+1:tint+style.BoardSlot(item.row));
                     }
                     FlightShape.Build(flight,style,Put,area=>Join.Covers(part.points,area)&&!Passage.Meets(area.ToArray(),Passage.Others(links,flight)));
-                    FlightShape.Support(flight,style,part.points,open,standing,(q,top)=>{
+                    FlightShape.Support(flight,frame,part.points,open,standing,(q,top)=>{
                         // Stairs on another deck stand on its boards and do not go through them.
                         bool onDeck=flight.over>0?Vector2.Dot(q-flight.foot,flight.inward)<flight.over:
                             flight.outside&&(link.partB>=0&&flight.shore==null||flight.within&&Picking.Contains(part.points,q));
@@ -188,6 +210,10 @@ namespace PierBuilder
                 if(style.Error(part.points)==null){
                     var border=style.Border(part.points);
                     var cuts=Passage.Openings(rings,partIndex,border,links);
+                    if(part.floats){
+                        foreach(var box in Afloat.Floats(part.points,style,open))Fitting(box,h,Hull);
+                        Afloat.Edges(border,style,Beside(plan,partIndex),Passage.Zones(links,partIndex),box=>Fitting(box,h,Rubber),box=>Fitting(box,h,Metal));
+                    }
                     var furnish=style;
                     bool network=proceduralRails==false&&style.rail&&!RailPath.CustomFenceType(style.railFence);
                     if(network){furnish=style.Copy();furnish.rail=false;}

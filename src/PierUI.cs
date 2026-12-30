@@ -33,7 +33,7 @@ namespace PierBuilder
             if(json!=previous){binding.Update(json);previous=json;}
         }
     }
-    [System.Serializable] class ContourMark { public string name; public bool on; }
+    [System.Serializable] class ContourMark { public string name; public bool on; public string kind,note; }
     public partial class PierTool
     {
         [System.Serializable] class UiState {
@@ -54,7 +54,10 @@ namespace PierBuilder
             public Style style;
             public RailChoice[] railTypes;
             public int deleteContour;
-            public ContourMark[] contours;public bool adding,doorsMany;public DoorMark[] doors;
+            public ContourMark[] contours;
+            // The panel offers the choice between piles and a pontoon. addingKind is that of the contour being drawn.
+            public bool pontoons=true;public string addingKind;
+            public bool adding,doorsMany;public DoorMark[] doors;
             public bool pathMode;
             public float pathWidth;
             public WoodPair[] styles;
@@ -226,7 +229,10 @@ namespace PierBuilder
             ReadyTextures();
             var quote=ParkQuote.Calculate(plan,current);
             var marks=new ContourMark[selected!=null?selected.Plan.parts.Count:shapes.Count];
-            for(int i=0;i<marks.Length;i++)marks[i]=new ContourMark{name=(i+1).ToString(),on=selected==null&&i==activeContour};
+            for(int i=0;i<marks.Length;i++){
+                var part=(selected!=null?selected.Plan.parts:shapes)[i];
+                marks[i]=new ContourMark{name=(i+1).ToString(),on=selected==null&&i==activeContour,kind=part.floats?"pontoon":"piles",note=selected==null&&part.floats?part.note:null};
+            }
             if(current.park)parks?.Ready(quote);
             var look=selected!=null?store.View(selected):preview??(editing!=null?store.View(editing):null);
             var life=LifeOf(selected);
@@ -244,7 +250,7 @@ namespace PierBuilder
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
                 area=selected?.Area??quote.area,height=clearLow,heightTop=clearHigh,
                 status=Status,surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
-                deleteContour=removingContour+1,contours=marks,adding=Adding,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,
+                deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,
                 textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide,
                 marina=selected==null?MarinaNow()?.State():null
             });
@@ -439,12 +445,14 @@ namespace PierBuilder
                 }
                 style.Ensure();RememberStyle();dirty=true;return;
             }
+            // The only word among the numbers.
+            string kind=parts[0]=="addContour"&&parts.Length>1?parts[1]:null;
             float v=0;
-            if(parts.Length>1 && (!float.TryParse(parts[1],NumberStyles.Float,CultureInfo.InvariantCulture,out v)||float.IsNaN(v)||float.IsInfinity(v)))return;
+            if(kind==null&&parts.Length>1 && (!float.TryParse(parts[1],NumberStyles.Float,CultureInfo.InvariantCulture,out v)||float.IsNaN(v)||float.IsInfinity(v)))return;
             switch(parts[0]){
                 case "finish":requestFinish=true;break;
                 case "entrance":if(!placing&&!LeavePath())return;SetPlacement(!placing);break;
-                case "addContour":AddContour();break;
+                case "addContour":AddContour(kind=="pontoon");break;
                 case "nodes":
                     if(placing)SetPlacement(false);
                     if(pathMode){
@@ -492,7 +500,8 @@ namespace PierBuilder
                 case "shade":style.shade=Mathf.RoundToInt(Mathf.Clamp(v,0,200));style.shadePercent=true;break;
                 case "shade2":style.shade2=Mathf.RoundToInt(Mathf.Clamp(v,0,200));style.shadePercent=true;break;
                 case "shade3":style.shade3=Mathf.RoundToInt(Mathf.Clamp(v,0,200));style.shadePercent=true;break;
-                case "level":style.level=Style.FitLevel(v);nextGateCheck=0;break;
+                case "level":if(Floating)return;style.level=Style.FitLevel(v);nextGateCheck=0;break;
+                case "overWater":if(!Floating)return;style.overWater=Afloat.Fit(v);nextGateCheck=0;break;
                 case "rim":style.rim=Mathf.Clamp(v,0,1.5f);break;
                 case "thickness":style.thickness=Mathf.Clamp(v,.04f,.4f);break;
                 case "braceHeight":style.braceHeight=Mathf.Clamp(v,.5f,4.5f);break;

@@ -163,7 +163,7 @@ namespace PierBuilder
         }
         // Everything of a built pier that depends on its stairs. What it was built with is replaced only when all of it worked.
         readonly Renewal renewal=new Renewal();
-        bool Renew(Pier item,List<Link> links,List<Aim> aims){
+        bool Renew(Pier item,List<Link> links,List<Aim> aims,bool moved=false){
             int id=item.Id;
             if(item==editing){renewal.Need(id);return false;}
             bool known=builtLinks.TryGetValue(id,out var before);
@@ -185,7 +185,7 @@ namespace PierBuilder
                     throw;
                 }
             }
-            bool differs=!known||Stairs.Text(before)!=Stairs.Text(links);
+            bool differs=moved||!known||Stairs.Text(before)!=Stairs.Text(links);
             bool done=renewal.Run(id,UnityEngine.Time.unscaledTime,differs,
                 ()=>placed?SyncZones(item,area,links):ZoneSync.Same,Show,
                 error=>{if(error!=null)PierLog.Error(error);else PierLog.Warn("zones of pier "+id+" cannot follow the stairs yet, trying again later");});

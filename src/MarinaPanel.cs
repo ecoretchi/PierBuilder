@@ -24,6 +24,12 @@ namespace PierBuilder
         internal MarinaSettings Copy(){
             var copy=(MarinaSettings)MemberwiseClone();copy.types=new List<BoatModel>(types);copy.bars=new List<Vector2>(bars);return copy;
         }
+        // Does nothing a second time. Before the boats of the game are known it leaves the choice to the next switching on.
+        internal void Pick(BoatCatalog catalog){
+            if(started||catalog==null||catalog.Models.Count==0)return;
+            started=true;
+            foreach(var model in catalog.Models)if(SizeOf(model)!=BoatSize.Large)types.Add(model);
+        }
         // Length of the hull in metres. The boats of the game itself are 26 m long.
         internal static BoatSize SizeOf(BoatModel model)=>model.Length<=9?BoatSize.Small:model.Length<=18?BoatSize.Medium:BoatSize.Large;
         internal Branch Lay(MarinaSection section,BoatCatalog catalog){
@@ -180,10 +186,7 @@ namespace PierBuilder
             var s=section.boats;
             if(verb=="on"){
                 s.on=!s.on;
-                if(s.on&&!s.started){
-                    s.started=true;
-                    foreach(var model in Catalog.Models)if(MarinaSettings.SizeOf(model)!=BoatSize.Large)s.types.Add(model);
-                }
+                if(s.on)s.Pick(Catalog);
                 Touch();return true;
             }
             // A pontoon without boats has no settings to touch.

@@ -5,6 +5,15 @@ namespace PierBuilder
 {
     internal static class PreviewMaterial
     {
+        // One even color instead of the wood the material came with.
+        internal static void Plain(Material mat,Color color,float smooth,float metal){
+            foreach(var key in new[]{"_BaseColorMap","_MainTex","_NormalMap","_BumpMap"})if(mat.HasProperty(key))mat.SetTexture(key,null);
+            mat.DisableKeyword("_NORMALMAP");mat.DisableKeyword("_NORMALMAP_TANGENT_SPACE");
+            foreach(var key in new[]{"_BaseColor","_Color","_UnlitColor"})if(mat.HasProperty(key))mat.SetColor(key,color);
+            if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",smooth);
+            if(mat.HasProperty("_Metallic"))mat.SetFloat("_Metallic",metal);
+            if(mat.shader!=null&&mat.shader.name.StartsWith("HDRP/"))HDMaterial.ValidateMaterial(mat);
+        }
         internal static Material Create(Shader fallback){
             var shader=Shader.Find("HDRP/Unlit");
             var mat=new Material(shader&&shader.isSupported?shader:fallback);

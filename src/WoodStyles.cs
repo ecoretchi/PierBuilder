@@ -90,7 +90,7 @@ namespace PierBuilder
             for(int i=0;i<templates.Length&&i<saved.Length;i++){
                 if(saved[i]==null)continue;
                 var copy=saved[i].Copy();
-                copy.entries=null;copy.level=0;copy.climb=0;
+                copy.entries=null;copy.level=0;copy.overWater=Afloat.Over;copy.climb=0;
                 copy.color=i;copy.color2=i;copy.color3=i;copy.twoBoards=false;copy.threeBoards=false;
                 copy.Ensure();
                 templates[i]=copy;
@@ -109,7 +109,7 @@ namespace PierBuilder
 
         internal static WoodPair Capture(Style style){
             var copy=style.Copy();
-            copy.entries=null;copy.level=0;copy.climb=0;
+            copy.entries=null;copy.level=0;copy.overWater=Afloat.Over;copy.climb=0;
             copy.Ensure();
             return new WoodPair{color=copy.color,color2=copy.color2,color3=copy.color3,twoBoards=copy.twoBoards,threeBoards=copy.threeBoards,style=copy};
         }
@@ -118,7 +118,7 @@ namespace PierBuilder
             var next=(item?.style??new Style{color=item?.color??1,color2=item?.color2??1,color3=item?.color3??1,twoBoards=item!=null&&item.twoBoards,threeBoards=item!=null&&item.threeBoards}).Copy();
             next.entries=current?.entries;
             next.openEntry=current!=null&&current.openEntry;
-            next.level=current?.level??0;
+            next.level=current?.level??0;next.overWater=current?.overWater??Afloat.Over;
             next.climb=current?.climb??0;
             if(current!=null)next.entryWidth=current.entryWidth;
             next.card=item?.id??"";

@@ -27,10 +27,10 @@ namespace PierBuilder
         public static int MaxAppeal(float area){Band("attraction",area,out _,out double max);return Math.Max(1,(int)Math.Round(max));}
         public static ParkQuote Calculate(Plan plan,Style s){
             plan.Ensure();
-            if(plan.parts.Count==1)return Calculate(plan.parts[0].points,plan.parts[0].style??s);
+            if(plan.parts.Count==1)return Calculate(plan.parts[0].points,plan.parts[0].style??s,plan.parts[0].floats);
             float area=0;int price=0,rail=0,furniture=0,seats=0;
             foreach(var part in plan.parts){
-                var quote=Calculate(part.points,part.style);
+                var quote=Calculate(part.points,part.style,part.floats);
                 area+=quote.area;price+=quote.price;rail+=quote.railCost;furniture+=quote.furnitureCost;
             }
             if(area<=0)return default;
@@ -54,7 +54,8 @@ namespace PierBuilder
                 Math.Max(1,(int)Math.Round(l0)),Math.Max(1,(int)Math.Round(l1)),
                 (float)w0,(float)w1,(int)Math.Round(r0),(int)Math.Round(r1),(int)Math.Round(c0),(int)Math.Round(c1));
         }
-        public static ParkQuote Calculate(List<Vector2> points,Style s){
+        // Floats cost as much as piles, whatever the style says about posts.
+        public static ParkQuote Calculate(List<Vector2> points,Style s,bool floats=false){
             if(points.Count<3||s.Error(points)!=null)return default;
             s.Ensure(points.Count);
             var border=s.Border(points);
@@ -71,7 +72,7 @@ namespace PierBuilder
                 furniture=0;seats=0;
                 Furnish.Layout(border,s,(a,b,c,d,e,f)=>{},bench=>{furniture+=bench?120:50;seats++;});
             }
-            int cost=(int)Math.Ceiling((1000+area*(s.posts?30:22)+perimeter*(s.rail?12:0)
+            int cost=(int)Math.Ceiling((1000+area*(s.posts||floats?30:22)+perimeter*(s.rail?12:0)
                 +furniture)/10)*10;
             int rail=s.rail?(int)Math.Round(perimeter*12):0;
             Suggest(area,seats,out int sugA,out int sugL,out float sugW,out int sugR,out int sugC);

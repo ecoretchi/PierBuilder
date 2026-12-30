@@ -11,8 +11,12 @@ namespace PierBuilder
         internal int dragRing=-1;
         internal int ShapeCount=>shapes.Count;
         // Where the next point goes: the level of the contour being drawn, or of the chosen one.
-        internal float draftHeight=>draft.height+style.level;
-        internal float RingHeight(int ring)=>ring>=0&&ring<shapes.Count&&ring!=activeContour?draft.Level(shapes[ring]):draftHeight;
+        internal float draftHeight=>!Starting?RingHeight(Mathf.Clamp(activeContour,0,shapes.Count-1)):drawFloat?openWater+style.overWater:draft.height+style.level;
+        internal float RingHeight(int ring){
+            if(ring<0||ring>=shapes.Count)return draftHeight;
+            var part=shapes[ring];var look=ring==activeContour?style:part.style;
+            return part.floats?part.water+look.overWater:draft.height+look.level;
+        }
         internal int NodeTotal{
             get{
                 int n=draft.points.Count+pathAxis.Count;
@@ -71,7 +75,7 @@ namespace PierBuilder
         void ChooseContour(int index){
             if(index<0||index>=shapes.Count)return;
             ClearHold();ClearBranch();drag=dragRing=-1;InsertionMark=null;candidate=hoverEntry=-1;
-            if(Count==0&&pathAxis.Count==0){adding=false;shown=false;pathMode=false;if(pathTrail!=null)pathTrail.Hide();}
+            if(Count==0&&pathAxis.Count==0){adding=false;shown=false;pathMode=false;DropKind();if(pathTrail!=null)pathTrail.Hide();}
             SelectContour(index);
         }
         void DropContour(int index){
@@ -118,8 +122,8 @@ namespace PierBuilder
             if(includeOpen){
                 if(pathMode&&pathAxis.Count>=2){
                     var outline=PathBand();
-                    if(outline!=null)plan.parts.Add(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth});
-                }else if(draft.points.Count>=3)plan.parts.Add(new Part{points=new List<Vector2>(draft.points),style=style.Copy()});
+                    if(outline!=null)plan.parts.Add(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth,floats=drawFloat,water=openWater});
+                }else if(draft.points.Count>=3)plan.parts.Add(new Part{points=new List<Vector2>(draft.points),style=style.Copy(),floats=drawFloat,water=openWater});
             }
             if(plan.parts.Count==0)plan.parts.Add(new Part{style=style.Copy()});
             SyncPark(style);
@@ -135,7 +139,7 @@ namespace PierBuilder
             var error=look.Error(points);
             if(error!=null)return error;
             foreach(var part in shapes)if(Join.InteriorsOverlap(points,part.points))return "Контуры пересекаются";
-            return null;
+            return drawFloat?Afloat.Refuse(points,Depth):null;
         }
         void SeatOnContours(List<Vector2> points){
             if(points==null||shapes.Count==0)return;
@@ -148,6 +152,7 @@ namespace PierBuilder
             style.entries=new List<Opening>();doorPick.Clear();
             style.openEntry=false;
             style.through=false;
+            if(drawFloat)style.level=0;
             startedFrom=activeContour<shapes.Count?activeContour:-1;
             activeContour=shapes.Count;
         }
@@ -158,7 +163,7 @@ namespace PierBuilder
             SeatOnContours(outline);
             var error=ContourError(outline,style);
             if(error!=null){Status=error;return false;}
-            shapes.Add(Again(new Part{points=outline,style=style.Copy()}));
+            shapes.Add(Launch(new Part{points=outline,style=style.Copy()}));
             draft.points.Clear();
             Committed();
             return true;
@@ -171,7 +176,7 @@ namespace PierBuilder
         }
         // Common to both modes: the new contour is chosen and the next one can be started.
         void Committed(){
-            adding=false;
+            adding=drawFloat=false;
             ClearStartAxis();
             DrawingEnabled=true;
             if(Editing)EditNodes=true;
@@ -181,7 +186,7 @@ namespace PierBuilder
             Status=EditHint;
         }
         void ClearShapes(){
-            shapes.Clear();adding=false;doorPick.Clear();activeContour=0;startedFrom=-1;dragRing=-1;pathAxis.Clear();ClearHold();ClearBranch();
+            shapes.Clear();adding=drawFloat=false;doorPick.Clear();activeContour=0;startedFrom=-1;dragRing=-1;pathAxis.Clear();ClearHold();ClearBranch();
         }
         internal const float ContourSnap=.45f;
         Vector2 SnapContour(Vector2 raw){

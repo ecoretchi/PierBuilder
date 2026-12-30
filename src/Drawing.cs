@@ -35,6 +35,11 @@ namespace PierBuilder
             if(pathAxis.Count>=2&&!CommitPath())return;
             if(Count>=3&&!CommitOpen())return;
             if(shapes.Count==0){Status=pathMode||pathAxis.Count>0?"Для дорожки нужны две точки":"Нужно минимум три точки";return;}
+            Moor();
+            if(Stranded() is string ashore){
+                Status=ashore;Refusal.Show(editing==null?"Пирс не построен":"Изменения не применены",Status);
+                dirty=true;last=null;return;
+            }
             var plan=LivePlan(false);
             if(!Build(plan)){
                 Refusal.Show(editing==null?"Пирс не построен":"Изменения не применены",Status);
@@ -49,6 +54,7 @@ namespace PierBuilder
                 if(Editing||shapes.Count==0)return;
                 var lastPart=shapes[shapes.Count-1];
                 shapes.RemoveAt(shapes.Count-1);reopened=lastPart;if(shapes.Count==0)DropMarina();
+                drawFloat=lastPart.floats;openWater=lastPart.water;
                 style=lastPart.style.Copy();MatchCard();
                 if(lastPart.axis!=null&&lastPart.axis.Count>0)ReopenPath(lastPart);
                 else{pathMode=false;adding=true;draft.points.Clear();draft.points.AddRange(lastPart.points);}
@@ -56,7 +62,7 @@ namespace PierBuilder
             }
             draft.points.RemoveAt(Count-1);style.Ensure(Count);if(!style.openEntry&&shapes.Count==0)ResetEntrance();last=null;dirty=true;
             if(Count==0){ClearStartAxis();reopened=null;}
-            if(Count==0&&shapes.Count==0)ResetDraft();
+            if(Count==0&&shapes.Count==0){bool kind=drawFloat;ResetDraft();drawFloat=kind;}
             Status="";
         }
         protected override JobHandle OnUpdate(JobHandle deps){
