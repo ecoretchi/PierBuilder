@@ -46,7 +46,7 @@ namespace PierBuilder
             public string service,warning;
             public int efficiency,maintenance,visitors,visitorPlaces;
             public string name;
-            public bool nameable;
+            public bool nameable,routes;
             public int benches,seats,piles,deckCost,railCost,furnitureCost;
             public bool unlimited;
             public float area,height,heightTop;
@@ -70,7 +70,7 @@ namespace PierBuilder
             // Left out for every pier without a pontoon.
             [Newtonsoft.Json.JsonProperty(NullValueHandling=Newtonsoft.Json.NullValueHandling.Ignore)] public MarinaState marina;
         }
-        // Set by the editor of pontoons. Until there is one, no pier has marina settings.
+        // Set by SyncMarina while a pier with a closed contour is in the editor.
         internal MarinaPanel marina=null;
         List<WoodPair> woodStyles;
         string[] woodNames;
@@ -230,8 +230,9 @@ namespace PierBuilder
             if(current.park)parks?.Ready(quote);
             var look=selected!=null?store.View(selected):preview??(editing!=null?store.View(editing):null);
             var life=LifeOf(selected);
+            ReadClearance(plan);
             return Newtonsoft.Json.JsonConvert.SerializeObject(new UiState{
-                efficiency=life.efficiency,maintenance=life.maintenance,visitors=life.visitors,visitorPlaces=life.places,name=NameOf(selected),nameable=Nameable(selected),
+                efficiency=life.efficiency,maintenance=life.maintenance,visitors=life.visitors,visitorPlaces=life.places,name=NameOf(selected),nameable=Nameable(selected),routes=Ways.routesVisible,
                 warning=GateWarning(),benches=look==null?0:look.Benches,seats=look==null?0:look.Seats,piles=look==null?0:look.Piles,
                 deckCost=quote.deckCost,railCost=quote.railCost,furnitureCost=quote.furnitureCost,
                 service=ServiceStatus(),price=quote.price,due=UnityEngine.Mathf.Max(0,quote.price-Paid()),upkeep=quote.upkeep,leisure=quote.leisure,attraction=quote.attraction,appealMax=quote.attractionMax,wellbeing=quote.wellbeing,coverage=quote.coverage,capacity=quote.capacity,unlimited=FreePlay(),
@@ -241,11 +242,11 @@ namespace PierBuilder
                 edge=EnabledSnap(Game.Tools.Snap.ExistingGeometry),road=EnabledSnap(Game.Tools.Snap.NetSide),
                 objectSide=EnabledSnap(Game.Tools.Snap.ObjectSide),zone=EnabledSnap(Game.Tools.Snap.ZoneGrid),
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
-                area=selected?.Area??quote.area,height=selected==null?draftHeight:Reach(selected.Plan,-1),heightTop=selected==null?draftHeight:Reach(selected.Plan,1),
+                area=selected?.Area??quote.area,height=clearLow,heightTop=clearHigh,
                 status=Status,surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
                 deleteContour=removingContour+1,contours=marks,adding=Adding,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,
                 textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide,
-                marina=selected==null?marina?.State():null
+                marina=selected==null?MarinaNow()?.State():null
             });
         }
         internal void Command(string command){
@@ -269,12 +270,12 @@ namespace PierBuilder
                     case "surface":attachId=selected.Id;break;
                     case "edit":BeginEdit();break;
                     case "new":StartNew();break;
-                    case "focus":FocusPier(selected);break;
+                    case "focus":FocusPier(selected);break;case "routes":ToggleRoutes();break;
 
                 }
                 return;
             }
-            if(command.StartsWith("marina:")){if(marina!=null&&selected==null&&marina.Receive(command.Substring(7)))dirty=true;return;}
+            if(command.StartsWith("marina:")){if(MarinaNow()!=null&&marina.Receive(command.Substring(7)))dirty=true;return;}
             if(command=="zonePreview"){PreviewZones(LivePlan(true),null);return;}
             var parts=command.Split(':');
             if(command=="newStyle"){

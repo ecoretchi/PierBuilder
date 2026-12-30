@@ -44,10 +44,20 @@ namespace PierBuilder
     // a package that is gone or back changes the list and nothing is remembered.
     public sealed class BoatCatalog
     {
-        // The first two ship with the game. The others are mesh names from the
-        // package and stay candidates until a prefab of that name turns up.
-        public static readonly string[] Names={"PropBoat01","PropBoat02",
-            "MotorBoat_LowTri","PontoonBoat_LowTri","Sailboat_LowTri","Sailboat3_LowTri"};
+        // These two ship with the game. Boats of any package are found by themselves, see Boatlike.
+        public static readonly string[] Names={"PropBoat01","PropBoat02"};
+        // Packages also float docks, buoys and houses. A boat is told from them only by its name.
+        static readonly string[] Words={"boat","sail","yacht","ship","dinghy","canoe","kayak","catamaran","vessel","barge","ferry","trawler","tug"};
+        static readonly string[] Others={"boathouse","boat house","houseboat","boatway","dock","buoy","trailer","walkway","spawner","lift","ramp","mesh"};
+        static bool Has(string name,string[] words){foreach(var w in words)if(name.IndexOf(w,StringComparison.OrdinalIgnoreCase)>=0)return true;return false;}
+        public static bool Boatlike(string name)=>!string.IsNullOrEmpty(name)&&Has(name,Words)&&!Has(name,Others);
+        // The boats of the game first, then the others by name.
+        public static int Compare(string nameA,string keyA,string nameB,string keyB){
+            int a=Array.IndexOf(Names,nameA),b=Array.IndexOf(Names,nameB);
+            int by=(a<0?Names.Length:a).CompareTo(b<0?Names.Length:b);
+            if(by==0)by=string.CompareOrdinal(nameA,nameB);
+            return by!=0?by:string.CompareOrdinal(keyA,keyB);
+        }
         const float Least=.3f,Most=100;
         readonly List<BoatModel> models=new List<BoatModel>();
         readonly List<KeyValuePair<string,BoatIssue>> rejected=new List<KeyValuePair<string,BoatIssue>>();
@@ -57,14 +67,13 @@ namespace PierBuilder
         // Wanted names without any prefab.
         public IReadOnlyList<string> Missing=>missing;
 
-        public static bool Wanted(string name)=>name!=null&&Array.IndexOf(Names,name)>=0;
+        public static bool Wanted(string name,bool floating)=>name!=null&&(Array.IndexOf(Names,name)>=0||floating&&Boatlike(name));
 
         public static BoatCatalog Build(IEnumerable<BoatSource> sources){
             var result=new BoatCatalog();var all=new List<BoatSource>();
-            if(sources!=null)foreach(var s in sources)if(Wanted(s.name)&&!string.IsNullOrEmpty(s.id))all.Add(s);
+            if(sources!=null)foreach(var s in sources)if(Wanted(s.name,s.floating)&&!string.IsNullOrEmpty(s.id))all.Add(s);
             all.Sort((a,b)=>{
-                int by=Array.IndexOf(Names,a.name).CompareTo(Array.IndexOf(Names,b.name));
-                if(by==0)by=string.CompareOrdinal(a.id,b.id);
+                int by=Compare(a.name,a.id,b.name,b.id);
                 return by!=0?by:a.order.CompareTo(b.order);
             });
             var taken=new HashSet<string>(StringComparer.Ordinal);var seen=new HashSet<string>(StringComparer.Ordinal);

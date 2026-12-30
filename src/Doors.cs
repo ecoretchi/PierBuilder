@@ -9,7 +9,7 @@ namespace PierBuilder
     // of the panel changes those that already stand.
     public partial class PierTool
     {
-        [Serializable] class DoorMark { public string kind,note;public float rise,width;public int way;public bool on; }
+        [Serializable] class DoorMark { public string kind,note;public float rise,width,length;public int way;public bool on,missed,railable,railed,movable,shifted;public int shift; }
         // The entrances of the chosen contour whose settings are open.
         readonly DoorPick doorPick=new DoorPick();
         // The contour the entrances belong to. A drawn one counts only while entrances are being placed.
@@ -27,19 +27,25 @@ namespace PierBuilder
                 var aim=previewAims?.Find(a=>a.part==part&&a.entry==index);
                 float length=(ring[(entry.edge+1)%ring.Count]-ring[entry.edge]).magnitude;
                 marks[i]=new DoorMark{kind=Stairs.Kind(aim),note=style.Overlaps(i,length)?"Входы пересекаются":ExitNote(style,entry,aim),
-                    rise=aim==null?0:aim.ladder?.drop??Math.Abs(aim.delta),width=style.DoorWidth(entry),way=(int)style.DoorWay(entry),on=doorPick.Has(i)};
+                    rise=aim==null?0:aim.ladder?.drop??Math.Abs(aim.delta),width=style.DoorWidth(entry),length=Ladder.Length(entry),way=(int)style.DoorWay(entry),on=doorPick.Has(i),missed=NoLadder(style,entry,aim)!=null,
+                    railable=aim!=null&&aim.railable,railed=aim!=null&&aim.railed,
+                    movable=aim!=null&&aim.movable,shifted=entry.shift>=1,shift=aim==null?0:Mathf.RoundToInt(aim.shift*100)};
             }
             return marks;
         }
         // What the exit gets, when it is not what the player expects.
         static string ExitNote(Style look,Opening entry,Aim aim){
-            if(aim?.ladder!=null)return "Жители по ней не ходят";
+            if(aim?.ladder!=null)return aim.ladder.Note();
+            // About the ladder first: it was asked for, the rest is only what came instead.
+            string missing=NoLadder(look,entry,aim);
+            if(missing!=null)return missing;
             if(aim?.reason!=null)return aim.reason;
             string kind=Stairs.Kind(aim);
-            if(look.DoorWay(entry)==Way.Ladder&&(kind=="stairs"||kind=="ramp"))
-                return aim.kind==AimKind.Deck?"К контуру лестница не ставится":-aim.delta>Ladder.Most?"Лестница бывает до 2,5 м":"Лестница не помещается";
+            if(aim!=null&&aim.displaced)return "На выбранном месте тесно, переход сдвинут";
             return look.DoorWay(entry)==Way.Ramp&&kind=="stairs"?"Пандус не помещается":null;
         }
+        static string NoLadder(Style look,Opening entry,Aim aim)=>
+            aim==null||look.DoorWay(entry)!=Way.Ladder||aim.ladder!=null||Stairs.Kind(aim)=="flat"?null:Ladder.Missing(aim);
         // A setting for the entrances to come. Those that stand keep what they have.
         void NextDoors(Action<Style> set){
             RememberActive();
@@ -54,7 +60,7 @@ namespace PierBuilder
                 if(!placing&&!LeavePath())return true;
                 SetPlacement(!placing);return true;
             }
-            if(parts[0]!="door"&&parts[0]!="doorWay"&&parts[0]!="doorWidth"&&parts[0]!="removeDoor")return false;
+            if(parts[0]!="door"&&parts[0]!="doorWay"&&parts[0]!="doorWidth"&&parts[0]!="doorLadder"&&parts[0]!="doorRail"&&parts[0]!="doorShift"&&parts[0]!="removeDoor")return false;
             var nodes=DoorRing();
             if(nodes==null||parts.Length<2||!int.TryParse(parts[1],out int index))return true;
             style.Ensure(nodes.Count);
@@ -65,10 +71,28 @@ namespace PierBuilder
                 case "door":doorPick.Click(index);return true;
                 case "doorWay":style.Settle();foreach(int i in doorPick.Targets(index))style.entries[i].way=Mathf.Clamp(Mathf.RoundToInt(value),0,3)+1;break;
                 case "doorWidth":style.Settle();foreach(int i in doorPick.Targets(index))style.entries[i].width=Style.FitDoor(value);break;
+                case "doorLadder":foreach(int i in doorPick.Targets(index))style.entries[i].ladder=Ladder.Fit(value);break;
+                case "doorRail":RailDoors(doorPick.Targets(index),value>0?1:2);break;
+                case "doorShift":foreach(int i in doorPick.Targets(index))ShiftDoor(i,value<0?0:1+Mathf.Clamp01(value/100));break;
                 case "removeDoor":DropDoor(style,index,nodes.Count);break;
             }
             RememberActive();dirty=true;nextGateCheck=0;
             return true;
+        }
+        // An entrance of another contour may lead to the same flight, so it is told as well and the last word counts.
+        void RailDoors(List<int> doors,int rail){
+            foreach(int i in doors){style.entries[i].rail=rail;Across(i,other=>other.rail=rail);}
+        }
+        // The share on this contour is the rest of the share on the other one.
+        void ShiftDoor(int i,float shift){
+            style.entries[i].shift=shift;Across(i,other=>other.shift=shift<1?0:3-shift);
+        }
+        // Entrances of other contours that share the flight of this one.
+        void Across(int door,Action<Opening> set){
+            int own=Mathf.Min(activeContour,shapes.Count);
+            var flight=previewAims?.Find(a=>a.part==own&&a.entry==door)?.flight;
+            if(flight!=null)foreach(var aim in previewAims)
+                if(aim.flight==flight&&aim.part!=own&&aim.part<shapes.Count&&aim.entry<shapes[aim.part].style.entries.Count)set(shapes[aim.part].style.entries[aim.entry]);
         }
         void DropDoor(Style look,int index,int count){
             look.entries.RemoveAt(index);look.Ensure(count);

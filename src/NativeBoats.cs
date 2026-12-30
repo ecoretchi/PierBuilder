@@ -12,6 +12,7 @@ namespace PierBuilder
 {
     // Reads static prefabs into BoatCatalog and keeps their entities for this
     // world. Places nothing. Vehicles are out: they have no StaticObjectData.
+    // Buildings are out too: a ferry stop floats and has a ferry in its name.
     public partial class PierBoatCatalog : GameSystemBase
     {
         PrefabSystem prefabs;
@@ -25,7 +26,7 @@ namespace PierBuilder
             base.OnCreate();
             prefabs=World.GetOrCreateSystemManaged<PrefabSystem>();
             sources=GetEntityQuery(ComponentType.ReadOnly<PrefabData>(),ComponentType.ReadOnly<ObjectData>(),
-                ComponentType.ReadOnly<StaticObjectData>(),ComponentType.Exclude<Deleted>());
+                ComponentType.ReadOnly<StaticObjectData>(),ComponentType.Exclude<BuildingData>(),ComponentType.Exclude<Deleted>());
             prefabs.onContentAvailabilityChanged+=Stale;
         }
         protected override void OnDestroy(){
@@ -65,7 +66,8 @@ namespace PierBuilder
                 // By name, not by PrefabID: the id of a packaged asset carries its hash.
                 // A negative index is a prefab the save knows and the game does not.
                 int index=EntityManager.GetComponentData<PrefabData>(entity).m_Index;
-                if(index<0||!BoatCatalog.Wanted(prefabs.GetPrefabName(entity)))continue;
+                // Packages bring tens of thousands of props, so the name is asked for last.
+                if(index<0||!Floats(entity)||!BoatCatalog.Wanted(prefabs.GetPrefabName(entity),true))continue;
                 if(!prefabs.TryGetPrefab<PrefabBase>(entity,out var asset)||asset==null)continue;
                 found.Add(Read(entity,asset,index));by[index]=entity;
             }
@@ -84,13 +86,15 @@ namespace PierBuilder
                 var bounds=EntityManager.GetComponentData<ObjectGeometryData>(entity).m_Bounds;
                 s.min=bounds.min;s.max=bounds.max;
             }
-            if(EntityManager.HasComponent<PlaceableObjectData>(entity)){
-                var place=EntityManager.GetComponentData<PlaceableObjectData>(entity);
-                s.floating=(place.m_Flags&Game.Objects.PlacementFlags.Floating)!=0;
-                if(s.floating)s.lift=place.m_PlacementOffset.y;
-            }
+            s.floating=Floats(entity);
+            if(s.floating)s.lift=EntityManager.GetComponentData<PlaceableObjectData>(entity).m_PlacementOffset.y;
             return s;
         }
+        bool Floats(Entity e)=>EntityManager.HasComponent<PlaceableObjectData>(e)
+            &&(EntityManager.GetComponentData<PlaceableObjectData>(e).m_Flags&Game.Objects.PlacementFlags.Floating)!=0;
+        // The picture the game shows in its own menus.
+        internal string Icon(BoatModel model)=>entities.TryGetValue(model.key,out var e)&&prefabs.TryGetPrefab<PrefabBase>(e,out var asset)&&asset!=null
+            ?Game.UI.ImageSystem.GetThumbnail(asset):null;
         void Report(BoatCatalog now){
             var text=new StringBuilder("boats "+now.Models.Count);
             var by=System.Globalization.CultureInfo.InvariantCulture;

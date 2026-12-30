@@ -19,13 +19,15 @@ namespace PierBuilder
         internal int seed;
         // With the measures of the time they were picked: a model that is gone keeps its place.
         internal List<BoatModel> types=new List<BoatModel>();
+        // Places the player has closed, as spots on the water: numbers of the grid change with the boats.
+        internal List<Vector2> bars=new List<Vector2>();
         internal MarinaSettings Copy(){
-            var copy=(MarinaSettings)MemberwiseClone();copy.types=new List<BoatModel>(types);return copy;
+            var copy=(MarinaSettings)MemberwiseClone();copy.types=new List<BoatModel>(types);copy.bars=new List<Vector2>(bars);return copy;
         }
         // Length of the hull in metres. The boats of the game itself are 26 m long.
         internal static BoatSize SizeOf(BoatModel model)=>model.Length<=9?BoatSize.Small:model.Length<=18?BoatSize.Medium:BoatSize.Large;
         internal Branch Lay(MarinaSection section,BoatCatalog catalog){
-            var branch=new Branch{id=section.id,axis=section.axis,width=section.width,ring=section.ring,sides=sides,alongside=alongside,interval=interval,fill=fill,random=random,seed=seed};
+            var branch=new Branch{id=section.id,axis=section.axis,width=section.width,ring=section.ring,sides=sides,alongside=alongside,interval=interval,fill=fill,random=random,seed=seed,bars=bars};
             if(on)foreach(var model in types)branch.types.Add(new BoatType{model=model,here=catalog.Holds(model)});
             return branch;
         }
@@ -136,6 +138,20 @@ namespace PierBuilder
         // Lines of the preview, from the same layout as the counts.
         internal List<Mark> Marks{get{var berths=Layout;return marks??(marks=MarinaMarks.Of(scene,berths));}}
 
+        // The place under the cursor. The caller tells where the cursor meets a level surface.
+        internal Berth Under(Func<float,Vector2?> cursor){
+            foreach(var mark in Marks)
+                if(mark.berth!=null&&cursor(mark.section.water??mark.section.level) is Vector2 q&&Picking.Contains(mark.points,q))return mark.berth;
+            return null;
+        }
+        // Closes a place for boats or opens it again, whichever contour is chosen.
+        internal bool Toggle(Berth berth){
+            var s=scene.sections.Find(o=>o.id==berth.branch)?.boats;
+            if(s==null||berth.hull==null)return false;
+            if(s.bars.RemoveAll(q=>Picking.Contains(berth.hull,q))==0)s.bars.Add(Berths.Bar(berth));
+            Touch();return true;
+        }
+
         // The editor calls this as soon as its choice changes, before it takes the next command.
         internal void Follow(string id){followed=id??"";}
         // What the panel sends, without the "marina:" prefix: "@id:command", the id being that of the contour
@@ -234,16 +250,16 @@ namespace PierBuilder
                 var of=Array.FindAll(next.boats,b=>b.size==Sizes[i]);
                 next.sizes[i]=new MarinaSize{id=Sizes[i],count=of.Length,picked=Array.FindAll(of,b=>b.picked).Length};
             }
-            var blocked=new SortedDictionary<BerthIssue,int>();
+            var blocked=new SortedDictionary<BerthIssue,int>();bool closed=false;
             foreach(var berth in berths.all)if(berth.branch==section.id){
-                next.places++;
+                next.places++;closed|=berth.barred;
                 if(berth.Open)continue;
                 blocked.TryGetValue(berth.issue,out int n);blocked[berth.issue]=n+1;
             }
             var why=new List<MarinaCount>();
             foreach(var pair in blocked)why.Add(new MarinaCount{id=Name(pair.Key),count=pair.Value});
             next.blocked=why.ToArray();
-            next.notes=Notes(s,next,boats).ToArray();
+            next.notes=Notes(s,next,boats,closed).ToArray();
             return state=next;
         }
         static string Name(BerthIssue issue){
@@ -261,7 +277,7 @@ namespace PierBuilder
         MarinaBoat[] Boats(MarinaSettings s,BoatCatalog boats){
             var all=new List<BoatModel>(boats.Models);
             foreach(var type in s.types)if(boats.Find(type.key)==null)all.Add(type);
-            all.Sort((a,b)=>{int by=Array.IndexOf(BoatCatalog.Names,a.name).CompareTo(Array.IndexOf(BoatCatalog.Names,b.name));return by!=0?by:string.CompareOrdinal(a.key,b.key);});
+            all.Sort((a,b)=>BoatCatalog.Compare(a.name,a.key,b.name,b.key));
             return all.ConvertAll(model=>{
                 var picked=s.types.Find(t=>t.key==model.key);
                 bool gone=boats.Find(model.key)==null;
@@ -271,7 +287,8 @@ namespace PierBuilder
             }).ToArray();
         }
         // What stands in the way, in the order it has to be dealt with. The texts are in the panel.
-        static List<MarinaCount> Notes(MarinaSettings s,MarinaState now,BoatCatalog boats){
+        // closed: the player has shut some places, so none left is no surprise.
+        static List<MarinaCount> Notes(MarinaSettings s,MarinaState now,BoatCatalog boats,bool closed){
             var notes=new List<MarinaCount>();
             void Say(string id,int count=1){if(count>0)notes.Add(new MarinaCount{id=id,count=count});}
             if(!s.on)return notes;
@@ -285,7 +302,7 @@ namespace PierBuilder
             Say("unknownDraft",Array.FindAll(now.boats,b=>b.picked&&b.draft<0).Length);
             if(now.places==0)Say("noRoom");
             else if(Array.Exists(now.blocked,b=>b.id=="unknownDepth"))Say("unknownDepth");
-            else if(now.capacity==0)Say("allBlocked");
+            else if(now.capacity==0&&!closed)Say("allBlocked");
             return notes;
         }
     }

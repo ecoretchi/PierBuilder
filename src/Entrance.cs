@@ -26,7 +26,7 @@ namespace PierBuilder
             if(hoverEntry>=0){
                 var aim=previewAims?.Find(a=>a.part==part&&a.entry==hoverEntry);
                 note=ExitNote(look,look.entries[hoverEntry],aim);
-                if(aim?.ladder!=null)note="Здесь вертикальная лестница, жители по ней не ходят";
+                if(aim?.ladder!=null)note="Здесь вертикальная лестница, "+char.ToLower(note[0])+note.Substring(1);
                 else if(note!=null)note=aim.reason!=null?"Перехода не будет: "+char.ToLower(note[0])+note.Substring(1):note+(Stairs.Kind(aim)=="ramp"?", будет пандус":", будут ступени");
             }
             if(note==exitNote)return;

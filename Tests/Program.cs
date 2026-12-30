@@ -324,20 +324,34 @@ if(slot!=-1)throw new Exception("Vertex cap");
     if(both13[0].ladder!=null||both13[1].ladder==null)throw new Exception("ladder beside a deck");
     // Asked for, it stands on land with room for stairs too. Where it cannot, the exit gets what the mod would choose.
     var ask13=new Opening{edge=1,t=.5f,way=4};
-    foreach(var (height,kind) in new[]{(.6f,"flat"),(1.5f,"ladder"),(3f,"ladder"),(3.1f,"stairs"),(9f,"none")}){
+    foreach(var (height,kind) in new[]{(.6f,"flat"),(1.5f,"ladder"),(3f,"ladder"),(3.1f,"ladder"),(9f,"ladder")}){
         var links=Stairs.Of(Deck13(height,ask13),new Site{ground=_=>.5f,dry=_=>true},out var aims);
         if(Stairs.Kind(aims[0])!=kind||Ways.Of(links).Count!=(kind=="ladder"?1:0)||kind=="ladder"&&(links.Count!=0||aims[0].flight!=null))throw new Exception("asked for a ladder at "+height+": "+Stairs.Kind(aims[0])+" "+aims[0].reason);
+        // Too high above the land it hangs: its top at the deck, its lower end in the air, and the panel says how far.
+        if(aims[0].ladder is Ladder hung13){
+            string told=height>8?"До земли не достаёт 6 м, жители по ней не ходят":height>3.05f?"До земли не достаёт 0,1 м, жители по ней не ходят":"Жители по ней не ходят";
+            float low13=9,end13=height>3.05f?height-2.5f:.4f;hung13.Build(item=>{foreach(var q in item.top)low13=Math.Min(low13,q.y-item.depth);});
+            if(hung13.Note()!=told||hung13.deck!=height||Math.Abs(hung13.bottom-end13)>.001f||Math.Abs(low13-end13)>.001f)throw new Exception("hanging ladder at "+height+": "+hung13.Note()+" "+low13);
+        }
     }
     Stairs.Of(Deck13(2,ask13),Sea13(-5),out var sea13);if(Stairs.Kind(sea13[0])!="ladder")throw new Exception("asked for a ladder over water");
+    Stairs.Of(Deck13(4,ask13),Sea13(-5),out var over13);if(over13[0].ladder?.Note()!="До воды не достаёт 1,5 м, жители по ней не ходят"||Math.Abs(over13[0].ladder.bottom-1.5f)>.001f)throw new Exception("ladder hanging over water");
+    // The player sets the length of each ladder: a shorter one hangs, a longer one reaches, also where the mod chose the ladder.
+    foreach(var (way,length,height,stands,bottom) in new[]{(4,1f,2f,true,1f),(4,5f,4f,true,-.6f),(4,3f,4f,true,1f),(1,0f,4f,false,0f),(1,5f,4f,true,-.6f),(1,1f,2f,true,1f)}){
+        var set13=new Opening{edge=1,t=.5f,way=way,ladder=length};
+        Stairs.Of(Deck13(height,set13.Copy()),Sea13(-5),out var aims);var ladder=aims[0].ladder;
+        if(ladder!=null!=stands||stands&&Math.Abs(ladder.bottom-bottom)>.001f)throw new Exception("ladder of "+length+" m at "+height+": "+ladder?.bottom);
+    }
+    if(Ladder.Length(new Opening())!=2.5f||Ladder.Fit(0)!=1||Ladder.Fit(99)!=10||Ladder.Fit(3.3f)!=3.5f)throw new Exception("limits of the ladder");
     var tight13=new Site{ground=_=>.5f,dry=_=>true,obstacles=new List<List<Vector2>>{new(){new(20.3f,-5),new(21,-5),new(21,25),new(20.3f,25)}}};
-    Stairs.Of(Deck13(2,ask13),tight13,out var shut13);if(Stairs.Kind(shut13[0])!="none")throw new Exception("ladder into a wall");
+    Stairs.Of(Deck13(2,ask13),tight13,out var shut13);if(Stairs.Kind(shut13[0])!="none"||Ladder.Missing(shut13[0])!="Место под лестницу занято")throw new Exception("ladder into a wall");
     Stairs.Of(Deck13(2,ask13),new Site{ground=_=>-5,dry=_=>null},out var dim13);if(!dim13[0].waiting||dim13[0].flight!=null)throw new Exception("asked for a ladder, water unknown");
     // To another deck people walk, so a ladder is no answer there, whichever side asks.
     foreach(bool own13 in new[]{false,true}){
         var pair13=Deck13(2,new Opening{edge=1,t=.5f,way=own13?4:1});
         pair13.parts.Add(new Part{points=new List<Vector2>{new(20,0),new(40,0),new(40,20),new(20,20)},style=new Style{rim=0,level=-1.5f,entries=new List<Opening>{new Opening{edge=3,t=.5f,way=own13?1:4}}}});
         var between=Stairs.Of(pair13,Sea13(-5),out var pairs13);
-        if(between.Count!=1||Ways.Of(between).Count!=0||Stairs.Kind(pairs13[0])!="stairs")throw new Exception("ladder between decks "+Stairs.Kind(pairs13[0])+" "+pairs13[0].reason);
+        if(between.Count!=1||Ways.Of(between).Count!=0||Stairs.Kind(pairs13[0])!="stairs"||Ladder.Missing(pairs13[0])!="К контуру лестница не ставится")throw new Exception("ladder between decks "+Stairs.Kind(pairs13[0])+" "+pairs13[0].reason);
     }
     // Several at once keep their places in the list, and a new entrance takes the choice of the tool panel.
     Stairs.Of(Deck13(2,ask13,new Opening{edge=0,t=.5f,way=2}),new Site{ground=_=>.5f,dry=_=>true},out var mix13);
@@ -746,6 +760,65 @@ Console.WriteLine("PASS deck ray hits the pier plane");
     // A narrow upper deck: the stairs stand on the lower one.
     var slim=Stairs.Of(Of10(Deck10(home,0,(1,.5f)),Deck10(Square(10,0,11.5f,10),1.5f)),rich);
     Is(slim.Count==1&&slim[0].flight.outside&&slim[0].flight.foot.x<8,"stairs on the lower deck");
+    // The climb moved over the border by the player: every share of it, up and down, from either contour, steps, small steps and ramps.
+    int moved18=0;
+    foreach(float up in new[]{.5f,1.5f,-1.5f,2.6f,-2.6f})foreach(int who in new[]{0,1,2})foreach(int way18 in new[]{0,2,3})for(int tenth=0;tenth<=10;tenth++){
+        float share18=tenth/10f;string name=$"moved {up} {who} {way18} {share18} ";
+        // A side 40 m deep on either hand, the border at x=40.
+        var pair=Of10(who==1?Deck10(Square(0,0,40,10),0):Deck10(Square(0,0,40,10),0,(1,.5f)),who==0?Deck10(Square(40,0,80,10),up):Deck10(Square(40,0,80,10),up,(3,.5f)));
+        foreach(var part in pair.parts)foreach(var entry in part.style.entries){entry.way=way18;entry.shift=1+(who==2&&part==pair.parts[1]?1-share18:share18);}
+        var made=Stairs.Of(pair,null,out var aims);
+        Is(made.Count==1&&aims.TrueForAll(a=>a.flight==made[0].flight&&a.reason==null&&a.movable&&!a.displaced),name+"one flight "+aims[0].reason);
+        Is(Near(aims[0].shift,share18)&&(who!=2||Near(aims[1].shift,1-share18)),name+"told");
+        var f=made[0].flight;moved18++;
+        // Metres of the climb past the border, on the contour the entrance does not belong to.
+        float lowX=Math.Min(f.At(0,0).x,f.At(0,f.run).x),highX=lowX+f.run,past=who==1?40-lowX:highX-40;
+        Is(Math.Abs(Math.Max(0,past)-share18*f.run)<=Flight.Bite+.001f&&past>-.001f&&past<f.run+.001f,name+"place "+past+" of "+f.run);
+        // Only what lies in the upper deck is cut out of it, and the lower one stays whole.
+        int upper18=up>0?1:0;var holes=Passage.Holes(made,upper18);
+        Is(Passage.Holes(made,1-upper18).Count==0&&holes.Count==(f.outside?0:1),name+"holes");
+        // One net, one height at every step, no jump on the way over.
+        var zones=ZoneLayout.Create(pair,false,made);Is(zones!=null&&zones.walks.Count==1,name+"walk "+zones?.walks.Count);
+        var spots18=new List<Vector3>();for(int k=0;k<zones.walks[0].Count;k++)spots18.Add(new Vector3(zones.walks[0][k].x,zones.walkLevels[0][k],zones.walks[0][k].y));
+        var cut18=GameArea.Triangles(spots18);Is(cut18.Count==spots18.Count-2,name+"area");
+        for(float x=lowX-.8f;x<highX+.8f;x+=.1f)Is(Picking.Contains(zones.walks[0],new Vector2(x,5.03f)),name+"walk broken at "+x);
+        // Beside the climb both decks are closed to the walk, so nobody steps through its side.
+        for(float x=lowX+.1f;x<highX-.1f;x+=.1f)foreach(float side in new[]{-1f,1f})
+            Is(!Picking.Contains(zones.walks[0],new Vector2(x,5+side*(f.width*.5f+.02f))),name+"side open at "+x);
+        // Boards all the way, and every post clear of the lower deck's edge and off the hole.
+        var look18=new Style{rail=true,railBar=true,rim=0};look18.Ensure(4);var blocks=new List<Block>();
+        FlightShape.Build(f,look18,blocks.Add,_=>true);
+        for(float x=lowX+.03f;x<highX-.03f;x+=.07f){
+            bool floor18=blocks.Exists(b=>{if(b.kind!=Timber.Board)return false;float left=float.MaxValue,right=float.MinValue;foreach(var v18 in b.top){left=Math.Min(left,v18.x);right=Math.Max(right,v18.x);}return x>left-.06f&&x<right+.06f;});
+            Is(floor18,name+"no board at "+x);
+        }
+        if(f.over>0)FlightShape.Support(f,look18,pair.parts[upper18].points,holes,new List<Vector2>(),(at,top)=>{
+            float depth=Vector2.Dot(at-f.foot,f.inward);
+            Is(Math.Abs(depth-f.over)>look18.diameter*.5f&&top<f.high,name+"post in the edge "+depth+" "+f.over);
+            Is(depth<f.over||Picking.Contains(pair.parts[upper18].points,at),name+"post off the deck");
+        },_=>{});
+        // Turned over by height, the climb stays on the same contour.
+        if(who!=0||tenth!=10&&tenth!=0)continue;
+        pair.parts[1].style.level=-up;var over18=Stairs.Of(pair)[0].flight;
+        Is((over18.At(0,over18.run*.5f).x>40)==(tenth==10),name+"stays on its contour");
+    }
+    {
+        // Not touched, everything is as it was. Too narrow for the wish: the nearest place that fits, and the player is told.
+        var pair=Of10(Deck10(home,0,(1,.5f)),Deck10(Square(10,0,20,10),1.5f));string auto=Stairs.Text(Stairs.Of(pair));
+        pair.parts[0].style.entries[0].shift=1.5f;Is(Stairs.Text(Stairs.Of(pair))!=auto,"moved");
+        Is(pair.parts[0].style.Copy().entries[0].shift==1.5f,"kept in a copy");
+        pair.parts[0].style.entries[0].shift=0;Is(Stairs.Text(Stairs.Of(pair))==auto,"back to the choice of the mod");
+        var tight18=Of10(Deck10(home,0,(1,.5f)),Deck10(Square(10,0,12.4f,10),1.5f));tight18.parts[0].style.entries[0].shift=2;
+        var made=Stairs.Of(tight18,null,out var aims);
+        Is(made.Count==1&&aims[0].displaced&&aims[0].shift<.9f&&aims[0].shift>.2f&&tight18.parts[0].style.entries[0].shift==2,"displaced "+aims[0].shift);
+        // The other contour's entrance says where, when this one leaves it to the mod.
+        var two=Of10(Deck10(home,0,(1,.5f)),Deck10(Square(10,0,20,10),1.5f,(3,.5f)));two.parts[1].style.entries[0].shift=2;
+        Is(Stairs.Of(two)[0].flight.outside,"the entrance opposite is heard");
+        // Neither a level joint nor a way to the land can be moved.
+        Stairs.Of(Of10(Deck10(home,0,(1,.5f),(3,.5f)),Deck10(Square(10,0,20,10),0)),Land(),out var still);
+        Is(still.TrueForAll(a=>!a.movable),"nothing to move");
+    }
+    Console.WriteLine($"PASS climb moved over the border of two contours: {moved18} places");
     // No room on either, or too high: no way around through the neighbour, not even to a path or the land behind it.
     foreach(var shut in new[]{Of10(Deck10(Square(8.5f,0,10,10),0,(1,.5f)),Deck10(Square(10,0,11.5f,10),1.5f)),
         Of10(Deck10(home,-2.5f,(1,.5f)),Deck10(Square(10,0,20,10),3))}){
@@ -793,7 +866,136 @@ Console.WriteLine("PASS deck ray hits the pier plane");
     Is(Only(Of10(Deck10(home,0,(1,.5f))),wall,out _).kind==AimKind.Ground,"path behind a wall");
     wall.obstacles=null;
     var apart=Stairs.Of(Of10(Deck10(home,0,(1,.5f)),Deck10(Square(11,0,16,10),-1)),wall,out var apartAim);
-    Is(apart.Count==0&&apartAim[0].kind==AimKind.None&&apartAim[0].reason!=null,"through a contour that stands apart");
+    Is(apart.Count==1&&apartAim[0].kind==AimKind.Deck&&apartAim[0].neighbour==1,"a path behind a contour that stands apart "+apartAim[0].reason);
+    // A bridge over a gap to another contour.
+    {
+        int spans15=0,backs15=0,refused15=0;
+        foreach(float lean in new[]{0f,.25f,.9f,-.6f})foreach(float up in new[]{0f,.1f,-.1f,.4f,-.4f,1.2f,-1.2f,2.4f,-2.4f,4.9f,-4.9f})foreach(float gap15 in new[]{.09f,.3f,1f,2.3f,6f,11f})
+        foreach(float door in new[]{1f,2.6f})foreach(int shape15 in new[]{0,1,2}){
+            string name=$"bridge {lean} {up} {gap15} {door} {shape15} ";
+            // Two fields, a narrow pier before a field, and a walkway to a walkway.
+            var near15=shape15==1?Square(7.5f,-15,10,25):shape15==2?Square(-30,3,10,7):Square(-30,-15,10,25);
+            // The far edge passes the axis of the exit at the gap and leans around that place.
+            var far15=shape15==2?new List<Vector2>{new(10+gap15-2*lean,3),new(50,3),new(50,7),new(10+gap15+2*lean,7)}:
+                new List<Vector2>{new(10+gap15-3*lean,2),new(50,2),new(50,8),new(10+gap15+3*lean,8)};
+            var pier15=Of10(Deck10(near15,0,(1,.5f)),Deck10(far15,up));
+            foreach(var part in pier15.parts){part.style.entryWidth=door;part.style.Ensure(4);}
+            if(shape15==2){
+                pier15.parts[0].axis=new List<Vector2>{new(-30,5),new(10,5)};pier15.parts[0].pathWidth=4;
+                pier15.parts[1].axis=new List<Vector2>{new(10+gap15,5),new(50,5)};pier15.parts[1].pathWidth=4;
+            }
+            if(Join.InteriorsOverlap(near15,far15))continue;
+            var made=Stairs.Of(pier15,null,out var aims);
+            if(made.Count==0){
+                Is(!string.IsNullOrEmpty(aims[0].reason)&&aims[0].kind==AimKind.None&&Near(aims[0].width,door),name+"refusal "+aims[0].reason);
+                // Between parallel sides there is room for steps on one contour or the other.
+                Is(lean!=0,name+"refused "+aims[0].reason);refused15++;continue;
+            }
+            Is(made.Count==1&&aims[0].kind==AimKind.Deck&&aims[0].neighbour==1&&aims[0].reason==null&&Near(aims[0].delta,up),name+"aim");
+            var f=made[0].flight;spans15++;if(f.back)backs15++;
+            Is(made[0].partA==(f.back?1:0)&&made[0].partB==(f.back?0:1)&&made[0].Owner==made[0].partA&&Near(f.low,3+Math.Min(0,up))&&Near(f.high,3+Math.Max(0,up)),name+"link");
+            Is(up!=0||Stairs.Kind(aims[0])=="flat",name+"named "+Stairs.Kind(aims[0]));
+            // The rails open on both sides, as wide15 as the bridge.
+            float edge15=new Vector2(far15[0].x-far15[3].x,far15[0].y-far15[3].y).magnitude,along15=f.width*edge15/(far15[3].y-far15[0].y);
+            for(int part=0;part<2;part++){
+                var cuts15=Passage.Cuts(pier15.Rings(part),part,pier15.parts[part].points,made);int side=part==0?1:3;
+                for(int k=0;k<4;k++)Is(k==side||f.within&&cuts15[k].Count<2||cuts15[k].Count==0,name+"another side open");
+                float wide15=part==0?f.width:along15;
+                Is(cuts15[side].Count==1&&cuts15[side][0].y-cuts15[side][0].x>Math.Min(edge15,wide15)-.02f&&cuts15[side][0].y-cuts15[side][0].x<wide15+.2f,name+"rail "+part+" "+cuts15[side].Count);
+            }
+            // Something to walk on all the way over, and no jump.
+            var blocks=new List<Block>();var look=new Style{rail=true,railBar=true,rim=0};look.Ensure(4);
+            var holes=new[]{Passage.Holes(made,0),Passage.Holes(made,1)};
+            FlightShape.Build(f,look,blocks.Add);
+            FlightShape.Support(f,look,pier15.parts[made[0].Owner].points,holes[made[0].Owner],new List<Vector2>(),(at,top)=>Is(f.within||!Picking.Contains(near15,at-new Vector2(.02f,0))&&!Picking.Contains(far15,at),name+"post in a deck "+at),blocks.Add);
+            foreach(float beside in new[]{0f,-.35f,.35f}){
+                float last=float.NaN,z=5+f.width*beside;
+                for(float x=9;x<10+gap15+Math.Abs(lean)*2+1;x+=.05f){
+                    var feet=new Vector2(x,z);float top=float.MinValue;
+                    for(int part=0;part<2;part++)if(Picking.Contains(pier15.parts[part].points,feet)&&!holes[part].Exists(h=>Picking.Contains(h,feet)))top=Math.Max(top,pier15.Level(part));
+                    foreach(var item in blocks){
+                        if(item.kind!=Timber.Board)continue;
+                        var ring15=new List<Vector2>();foreach(var q15 in item.top)ring15.Add(new Vector2(q15.x,q15.z));
+                        if(!Picking.Contains(ring15,feet))continue;
+                        var one=item.top[0];var two=item.top[0];foreach(var q15 in item.top){if(q15.x<one.x)one=q15;if(q15.x>two.x)two=q15;}
+                        top=Math.Max(top,Mathf.Lerp(one.y,two.y,(x-one.x)/Math.Max(.001f,two.x-one.x)));
+                    }
+                    // Boards have gaps, and the last seven centimetres count as touching.
+                    if(top==float.MinValue)continue;
+                    Is(float.IsNaN(last)||Math.Abs(top-last)<.24f||f.outside&&f.within,name+"jump at "+x+" "+last+" "+top);last=top;
+                }
+                Is(Near(last,3+up)||f.within,name+"ends at "+last);
+            }
+            // One walking area over both decks, which the game can divide.
+            foreach(bool park in new[]{false,true}){
+                var zones=ZoneLayout.Create(pier15,park,made);Is(zones!=null&&zones.walks.Count==1,name+"areas "+zones?.walks.Count);
+                var spots=new List<Vector3>();bool here=false,there=false;
+                for(int k=0;k<zones.walks[0].Count;k++){
+                    var q15=zones.walks[0][k];float y=zones.walkLevels[0][k];spots.Add(new Vector3(q15.x,y,q15.y));
+                    here|=q15.x<9&&Near(y,3);there|=q15.x>45&&Near(y,3+up);
+                    if(q15.x>45)Is(Near(y,3+up),name+"height there");
+                }
+                Is(here&&there,name+"walk does not reach both");
+                var cut=GameArea.Triangles(spots);Is(cut.Count==spots.Count-2,name+"triangles "+cut.Count+" of "+spots.Count);
+                GameArea.Lanes(spots,cut,out int groups);Is(groups==1,name+"falls into "+groups);
+                foreach(var cell in zones.parks)Is(!Join.InteriorsOverlap(cell,f.zone),name+"park in the way");
+            }
+            if(shape15!=2)continue;
+            var net=WalkNet.Create(pier15,made,aims,null);
+            Is(net.Groups()==1&&net.gaps.Count==0&&net.spots.Exists(s=>s.at.x<-25&&Near(s.at.y,3))&&net.spots.Exists(s=>s.at.x>45&&Near(s.at.y,3+up)),name+"line "+net.Groups()+" "+string.Join(",",net.gaps));
+        }
+        Is(spans15>400&&backs15>10,"few bridges "+spans15+" "+backs15);
+        Plan Two15(float gap,float up,params Part[] more){
+            var parts=new List<Part>{Deck10(home,0,(1,.5f)),Deck10(Square(10+gap,0,30+gap,10),up)};parts.AddRange(more);return Of10(parts.ToArray());
+        }
+        // Not further than twelve metres and not higher than five.
+        Is(Only(Two15(11.9f,0),null,out var far12).kind==AimKind.Deck&&far12.Count==1&&Only(Two15(12.1f,0),null,out far12).kind==AimKind.None&&far12.Count==0,"reach of a bridge");
+        var tall15=Two15(5,3);tall15.parts[0].style.level=-2.1f;Is(Only(tall15,null,out _).reason?.Contains("5 м")==true,"height of a bridge");
+        // A road, a house and a third contour in the way are named, and the rail there stays shut.
+        foreach(int what in new[]{0,1,2}){
+            var bar=Square(12,-5,13,15);var site=new Site();if(what==0)site.roads=new List<List<Vector2>>{bar};if(what==1)site.obstacles=new List<List<Vector2>>{bar};
+            var plan=what==2?Two15(6,0,Deck10(Square(12,5.2f,13,15),0)):Two15(6,0);
+            var aim=Only(plan,site,out var made);
+            Is(made.Count==0&&aim.reason==(what==0?"Путь идёт через дорогу":"Путь перекрыт"),"bridge through "+what+" "+aim.reason);
+            Is(Passage.Cuts(plan.Rings(1),1,plan.parts[1].points,made)[3].Count==0,"open rail without a bridge");
+        }
+        // The nearest one wins, whether contour or path.
+        foreach(bool path15 in new[]{false,true}){
+            var site=new Site{lanes=new List<Lane>{Way10(path15?13:20,-5,path15?13:20,15,2)}};
+            Is(Only(Two15(5,0),site,out var made).kind==(path15?AimKind.Path:AimKind.Deck)&&made.Count==1,"nearest "+path15);
+        }
+        Is(Only(Two15(8,0,Deck10(Square(12,-5,14,15),0)),null,out _).neighbour==2,"the nearest contour");
+        // Entrances on both sides share one bridge, a ladder that was asked for stays a ladder.
+        foreach(float up in new[]{0f,1.5f,-1.5f})foreach(float gap in new[]{.5f,6}){
+            var plan=Two15(gap,up);plan.parts[1].style.entries.Add(new Opening{edge=3,t=.45f});plan.parts[1].style.openEntry=true;
+            var made=Stairs.Of(plan,null,out var aims);
+            Is(made.Count==1&&aims.Count==2&&aims[0].flight==aims[1].flight&&aims[1].neighbour==0&&aims[1].reason==null&&Near(aims[1].delta,-up),"two entrances, one bridge "+up+" "+gap);
+            Is(Stairs.Text(made)==Stairs.Text(Stairs.Of(plan.Copy(),null))&&Stairs.Text(made)!=Stairs.Text(Stairs.Of(Two15(gap+.1f,up),null)),"look of a bridge");
+        }
+        var asked15=Two15(5,0);asked15.parts[0].style.entries[0].way=(int)Way.Ladder+1;
+        Is(Only(asked15,Land(1),out var none15).ladder!=null&&none15.Count==0,"a ladder instead of a bridge");
+        // Rails on the way: as the contour has them until the entrance says otherwise.
+        foreach(bool rails15 in new[]{false,true})foreach(int say in new[]{0,1,2})foreach(int where15 in new[]{0,1,2}){
+            var plan=where15==0?Two15(5,1):where15==1?Two15(0,1):Of10(Deck10(home,0,(1,.5f)));
+            foreach(var part in plan.parts){part.style.rail=rails15;part.style.railBar=false;part.style.railHeight=1.3f;part.style.Ensure(4);}
+            string before=Stairs.Text(Stairs.Of(plan,Land()));
+            plan.parts[0].style.entries[0].rail=say;plan=plan.Copy();
+            var aim=Only(plan,Land(),out var made);bool want=say==0?rails15:say==1;int count=0;float top=0;var look=plan.parts[made[0].Owner].style;
+            Is(aim.railable&&aim.railed==want&&(say==0)==(Stairs.Text(made)==before),"rails told "+rails15+" "+say+" "+where15);
+            FlightShape.Build(made[0].flight,look,b=>{if(b.kind==Timber.Rail){count++;foreach(var q in b.top)top=Math.Max(top,q.y-made[0].flight.high);}},_=>true);
+            Is(count>0==want&&look.rail==rails15,"rails built "+rails15+" "+say+" "+where15);
+            Is(!want||(rails15?top>1.3f:top>1.05f&&top<1.25f),"height of the rails "+top);
+        }
+        var both15=Two15(5,1);both15.parts[1].style.entries.Add(new Opening{edge=3,t=.5f,rail=1});both15.parts[1].style.openEntry=true;
+        Is(Stairs.Of(both15,null,out var shared15).Count==1&&shared15.TrueForAll(a=>a.railed),"rails asked for from the other side");
+        Is(!Only(Two15(0,0),null,out _).railable,"no rails over a level joint");
+        // Steps or a ramp, as the entrance says.
+        foreach(var way in new[]{Way.Steps,Way.Ramp}){
+            var plan=Two15(11,1.5f);plan.parts[0].style.entries[0].way=(int)way+1;Only(plan,null,out var made);
+            Is(made[0].flight.kind==(way==Way.Ramp?FlightKind.Ramp:FlightKind.Stairs)&&!made[0].flight.within,"bridge by choice "+way);
+        }
+        Console.WriteLine($"PASS bridges between contours: {spans15} built, {backs15} with the climb in the far contour, {refused15} refused with a reason");
+    }
 
     // Land: wet, wet at one corner of the floor in front, unknown water, a bank too low or too high.
     (string what,Site site)[] bad={("wet",Land(1,_=>false)),("wet corner",Land(1,q=>!(q.x>13&&q.y>5.9f))),("unknown",Land(1,_=>null)),
@@ -983,6 +1185,14 @@ Console.WriteLine("PASS deck ray hits the pier plane");
         }
         foreach(var (at,top) in posts10)Is(at.x>10&&at.x<10+f.run+.01f&&top<f.high&&!Picking.Contains(lane10,new Vector2(at.x-.02f,at.y)),name+"post "+at);
         Is(posts10.Count>1||f.run<FlightShape.Sliver,name+"no posts");
+        // Both sides are held along the whole way, a pad right under its middle.
+        if(f.run>=FlightShape.Sliver)foreach(int side17 in new[]{-1,1}){
+            var line17=posts10.FindAll(p=>(p.at.y-5)*side17>0&&Math.Abs(p.at.y-5)>f.width*.5f-look.diameter).ConvertAll(p=>Vector2.Dot(p.at-f.foot,f.inward));line17.Sort();
+            if(f.width<1.3f&&line17.Count==0)continue;
+            Is(line17.Count>0&&line17[0]<1.3f&&line17[^1]>f.run-1.3f,name+"ends held");
+            for(int i=1;i<line17.Count;i++)Is(line17[i]-line17[i-1]<FlightShape.Bay+.01f,name+"long span "+(line17[i]-line17[i-1]));
+            for(int i=1;i+1<f.pieces.Count;i++)if(f.pieces[i].pad)Is(line17.Exists(d=>Math.Abs(d-(f.pieces[i].near+f.pieces[i].far)*.5f)<.01f),name+"pad without a post");
+        }
         // Someone walking along the middle always has a board under the feet, and no step is higher than a riser.
         float last=3;
         for(float d=.02f;d<aims[0].target.x-10-.02f;d+=.05f){
@@ -2682,7 +2892,7 @@ Console.WriteLine("PASS path width, rim fit and contour join");
     var raised=Hull("PropBoat01");raised.lift=.5f;
     Is(BoatCatalog.Build(new[]{raised}).Models[0].TryDraft(out draft1)&&Math.Abs(draft1-2.126f)<.001f,"boat raised over the water");
     raised.lift=5;Is(BoatCatalog.Build(new[]{raised}).Models[0].TryDraft(out draft1)&&draft1==0,"boat wholly above the water");
-    var dry=Hull("Sailboat_LowTri");dry.floating=false;
+    var dry=Hull("PropBoat01");dry.floating=false;
     Is(!BoatCatalog.Build(new[]{dry}).Models[0].TryDraft(out _)&&!BoatCatalog.Build(new[]{dry}).Models[0].TryAir(out _),"draft of a boat that does not float is unknown");
     var broadside=Hull("PropBoat02");broadside.min=new Vector3(-6,-1,-1);broadside.max=new Vector3(4,2,2);
     var turned2=BoatCatalog.Build(new[]{broadside}).Models[0];
@@ -2700,10 +2910,15 @@ Console.WriteLine("PASS path width, rim fit and contour join");
         Is(c.Models.Count==0&&c.Rejected[0].Value==issue,"boat "+issue);
     }
     // Names that only look like boats, and prefabs without an id.
-    var odd=BoatCatalog.Build(new[]{Hull("BoatFishing01"),Hull("PropBoat01 Mesh"),Hull("propboat01"),new BoatSource{name="PropBoat01"},default});
+    var odd=BoatCatalog.Build(new[]{Hull("Floating Dock Pontoon 3x12"),Hull("PropBoat01 Mesh"),Hull("BoatwayBuoy01"),Hull("Floating Boathouse"),Ashore(Hull("Boat 1")),new BoatSource{name="PropBoat01"},default});
     Is(odd.Models.Count==0&&odd.Rejected.Count==0&&odd.Missing.Count==BoatCatalog.Names.Length,"foreign names");
+    BoatSource Ashore(BoatSource s){s.floating=false;return s;}
+    // Any boat that floats is found, whatever its package calls it. Those of the game come first.
+    var packed=new[]{"Boat 1 (Floating)","Coast Guard Boat (Floating)","Pontoon Boat (Floating)","PropBoat01","PropBoat02","Sailboat (Floating)","Small Sailboat"};
+    var stocked=BoatCatalog.Build(Array.ConvertAll(packed,n=>Hull(n)));
+    Is(string.Join("|",new List<BoatModel>(stocked.Models).ConvertAll(m=>m.name))=="PropBoat01|PropBoat02|Boat 1 (Floating)|Coast Guard Boat (Floating)|Pontoon Boat (Floating)|Sailboat (Floating)|Small Sailboat","boats of a package");
     // Order does not depend on the order of the scan.
-    var fleet=new List<BoatSource>();foreach(var name in BoatCatalog.Names){fleet.Add(Hull(name,"",fleet.Count));fleet.Add(Hull(name," (b)",fleet.Count));}
+    var fleet=new List<BoatSource>();foreach(var name in packed){fleet.Add(Hull(name,"",fleet.Count));fleet.Add(Hull(name," (b)",fleet.Count));}
     string order1=Keys(BoatCatalog.Build(fleet));var dice=new System.Random(5);
     for(int turn=0;turn<200;turn++){
         for(int i=fleet.Count-1;i>0;i--){int j=dice.Next(i+1);(fleet[i],fleet[j])=(fleet[j],fleet[i]);}
@@ -2730,7 +2945,7 @@ Console.WriteLine("PASS path width, rim fit and contour join");
     foreach(var noKey in new[]{null,""})Is(bAlone.Find(noKey,"Sailboat_LowTri")==bAlone.Models[0]&&pair.Find(noKey,"Sailboat_LowTri")==null,"a name without a key");
     // The same key with other measures: the old model no longer holds.
     int changed1=0;
-    foreach(var change in new Func<BoatSource,BoatSource>[]{s=>{s.min.x-=.5f;return s;},s=>{s.max.z+=.5f;return s;},s=>{s.min.y-=.00001f;return s;},s=>{s.lift=.2f;return s;},s=>{s.floating=false;return s;}}){
+    foreach(var change in new Func<BoatSource,BoatSource>[]{s=>{s.min.x-=.5f;return s;},s=>{s.max.z+=.5f;return s;},s=>{s.min.y-=.00001f;return s;},s=>{s.lift=.2f;return s;}}){
         var c=BoatCatalog.Build(new[]{change(Hull("Sailboat_LowTri"," (1)"))});changed1++;
         Is(!c.Holds(saved1)&&c.Find(saved1.key)!=null&&c.Holds(c.Find(saved1.key)),"stale boat measures "+changed1);
     }
@@ -3075,7 +3290,7 @@ Console.WriteLine("PASS path width, rim fit and contour join");
     samples["too short"]=First(stock,s=>s.sections[0].axis=new List<Vector2>{new(0,0),new(2,0)});Is(Said(samples["too short"])=="noRoom1","too short");
     samples["contour"]=First(stock,s=>{s.sections[0].axis=null;s.sections[0].ring=new List<Vector2>{new(0,0),new(40,0),new(40,20),new(0,20)};s.depth=q=>q.x<8?-1:5;});
     Is(samples["contour"].around&&samples["contour"].capacity>0&&samples["contour"].blocked[0].id=="land","contour");
-    var strange=motor;strange.floating=false;samples["draft unknown"]=First(With(strange));
+    var strange=motor;strange.name="PropBoat01";strange.floating=false;samples["draft unknown"]=First(With(strange));
     Is(Said(samples["draft unknown"])=="unknownDraft1,allBlocked1"&&samples["draft unknown"].boats[0].draft==-1,"draft unknown "+Said(samples["draft unknown"]));
     // Thumbnails come from outside and may be absent.
     {
@@ -3333,6 +3548,27 @@ MarinaScene Cove(Func<Vector2,float?> bed){
         svg.Append("<text x=\"25.5\" y=\"-19.4\" fill=\"#40351c\">мель 0,6 м</text></svg>\n");
         System.IO.File.WriteAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"../../../../docs/marina/C/03-scene.svg"),svg.ToString());now1=stock1;
     }
+    // Places closed by a click: the others stand, a second click brings the same picture back.
+    {
+        Is(Drawn(view)==set1,"as applied");
+        foreach(var id in new[]{"a","b"})foreach(var kind in new[]{MarkKind.Boat,MarkKind.Free}){
+            var mark=view.Marks.Find(m=>m.section.id==id&&m.kind==kind);var middle17=(mark.points[0]+mark.points[2])*.5f;string key17=mark.berth.key;
+            var count17=view.Layout.Of(id);
+            Is(view.Under(_=>middle17)==mark.berth&&view.Under(_=>null)==null&&view.Under(_=>new Vector2(-500,0))==null,"the place under the cursor");
+            Is(view.Toggle(mark.berth),"closed");string cross=Drawn(view);
+            Is(cross==set1.Replace(kind+id+key17+string.Join(",",mark.points),"Barred"+id+key17+string.Join(",",mark.points))&&cross!=set1,"only this place changes "+key17);
+            var less=view.Layout.Of(id);bool boat=kind==MarkKind.Boat;
+            Is(less.capacity==count17.capacity-1&&less.filled==count17.filled-(boat?1:0)&&less.visible==count17.visible-(boat?1:0),"counts without the closed place");
+            // Other boats number the places anew; the spot on the water stays closed.
+            foreach(var c in new[]{"select:"+id,"interval:0","fill:100"})view.Command(c);
+            foreach(var m in view.Marks)if(m.section.id==id&&m.berth!=null)Is(m.kind==MarkKind.Barred==Berths.Barred(m.section.boats.bars,m.points),"closed by the spot");
+            view.Cancel();Is(Drawn(view)==set1,"cancel opens it");
+            view.Toggle(view.Layout.all.Find(b=>b.key==key17));view.Toggle(view.Under(_=>middle17));Is(Drawn(view)==set1,"the second click opens it");
+        }
+        foreach(var b in view.Layout.all.FindAll(b=>b.Open&&b.branch=="a"))view.Toggle(b);
+        view.Command("select:a");Is(view.State().capacity==0&&!Array.Exists(view.State().notes,n=>n.id=="allBlocked"),"all closed by hand is no warning");
+        view.Cancel();
+    }
     Console.WriteLine($"PASS marina preview: {view.Marks.Count} lines from the layout, direction, cancel, depth and catalog changes");
 }
 {
@@ -3379,6 +3615,14 @@ MarinaScene Cove(Func<Vector2,float?> bed){
         }
     }
     void Exact(string what){Settle(what);Is(Mine().Count==panel3.Layout.Visible&&world.Count==Mine().Count+1,what+" nothing left over");}
+    // A closed place loses its boat, even while the depth is unknown, and nothing else changes.
+    foreach(bool blind in new[]{false,true}){
+        Open();Settle("before closing");var spot17=panel3.Layout.all.Find(b=>b.visible);panel3.Toggle(spot17);
+        if(blind){bed3=_=>null;scene3.depthReady=false;scene3.depthVersion++;}
+        var gone17=Plan1();Is(gone17.Changes==1&&gone17.steps.Exists(s=>s.act==BoatAct.Remove&&s.berth==spot17.key),"closed place "+blind+" "+Tally(gone17));
+        if(blind)continue;
+        Do(gone17);panel3.Toggle(panel3.Layout.all.Find(b=>b.key==spot17.key));Is(Plan1().steps.FindAll(s=>s.act==BoatAct.Create).Count==1,"opened again");Exact("opened again");
+    }
     Open();var first1=Plan1();
     Is(first1.steps.TrueForAll(s=>s.act==BoatAct.Create&&s.id==0)&&first1.steps.Count==panel3.Layout.Visible&&first1.waiting.Count==0,"first apply creates");
     Exact("first");string built=string.Join(",",Mine().ConvertAll(h=>h.id));
@@ -3678,4 +3922,69 @@ MarinaScene Cove(Func<Vector2,float?> bed){
         Do(BoatPlan.Make(BoatIntent.RemoveOwner,"me",book));Is(world.Count==1&&book.Count==1,at6+": removed with the pier");
     }
     Console.WriteLine($"PASS mixed marina: 10 runs of a ring and two walkways, {matched-matched6} boats as drawn, {turned6} openings, {late6} late commands dropped");
+}
+{
+    void Is(bool ok,string what){if(!ok)throw new Exception("Marina site: "+what);}
+    // What is saved comes back the same, through text and all.
+    var fields14=new System.Text.Json.JsonSerializerOptions{IncludeFields=true};
+    BoatSource Boat14(string name,float length,float width,float draft,float lift)=>new BoatSource{id="StaticObjectPrefab:"+name,name=name,floating=true,lift=lift,
+        min=new Vector3(-width/2,-draft-lift,-length/2),max=new Vector3(width/2,3,length/2-.6f)};
+    var stock14=BoatCatalog.Build(new[]{Boat14("Boat 1 (Floating)",10.2f,3.1f,1.2f,-1.3f),Boat14("Sailboat (Floating)",12.8f,3.8f,2,-2)});
+    var kept14=new MarinaSettings{on=true,started=true,alongside=true,random=false,sides=MoorSide.Left,interval=1.5f,fill=.35f,seed=-77,types=new List<BoatModel>(stock14.Models)};
+    MarinaSettings Through(MarinaSettings s)=>System.Text.Json.JsonSerializer.Deserialize<SavedMarina>(System.Text.Json.JsonSerializer.Serialize(SavedMarina.Of(s),fields14),fields14).Read();
+    var back14=Through(kept14);
+    Is(back14.on&&back14.started&&back14.alongside&&!back14.random&&back14.sides==MoorSide.Left&&back14.interval==1.5f&&back14.fill==.35f&&back14.seed==-77&&back14.types.Count==2&&back14.types.TrueForAll(stock14.Holds),"saved and read");
+    Is(SavedMarina.Of(new MarinaSettings())==null&&SavedMarina.Of(null)==null,"a contour without a marina saves nothing");
+    kept14.on=false;Is(!Through(kept14).on&&Through(kept14).types.Count==2,"switched off, the choice stays");
+    var bad14=new SavedMarina{on=true,sides=9,interval=float.NaN,fill=7,types=new[]{null,new SavedBoat(),new SavedBoat{key="x",box=new float[6]},new SavedBoat{key="y",box=new float[2]}}}.Read();
+    kept14.bars.AddRange(new[]{new Vector2(3.25f,-7.5f),new Vector2(-1,2)});var shut14=Through(kept14).bars;
+    Is(shut14.Count==2&&shut14[0]==kept14.bars[0]&&shut14[1]==kept14.bars[1]&&back14.bars.Count==0,"closed places are saved");
+    Is(new SavedMarina{bars=new[]{1,float.NaN,2,3,4}}.Read().bars.Count==1,"broken closed places");
+    Is(bad14.types.Count==0&&bad14.sides==MoorSide.Both&&bad14.interval==3&&bad14.fill==1,"a broken save");
+    // A copy of a contour is the same contour with settings of its own.
+    var one14=new Part{points=new List<Vector2>{new(0,0),new(40,0),new(40,12),new(0,12)}};one14.boats.on=one14.boats.started=true;one14.boats.types.AddRange(stock14.Models);
+    var two14=one14.Copy();two14.boats.fill=0;two14.boats.types.Clear();
+    Is(two14.id==one14.id&&one14.boats.fill==.75f&&one14.boats.types.Count==2&&new Part().id!=new Part().id,"copies of a contour");
+    // Contours and a walkway become sections, what is not closed yet does not.
+    var walk14=new Part{axis=new List<Vector2>{new(40,6),new(80,6)},pathWidth=3};walk14.points=WalkPath.Outline(walk14.axis,3);
+    var parts14=new List<Part>{one14,walk14,new Part()};var site14=new MarinaScene{depth=_=>5f};
+    void Fill14(List<Link> links=null,List<List<Vector2>> decks=null)=>MarinaSite.Fill(site14,parts14,_=>2,links,decks,ring=>MarinaSite.Water(ring,q=>q.x<20?null:7f));
+    Fill14();
+    Is(site14.sections.Count==2&&site14.sections[0].ring==one14.points&&site14.sections[0].boats==one14.boats&&site14.sections[0].water==7&&site14.sections[1].axis==walk14.axis&&site14.sections[1].ring==null&&site14.sections[1].width==3&&site14.sections[1].water==null,"sections");
+    var panel14=new MarinaPanel(site14,()=>stock14);panel14.Follow(one14.id);
+    Is(panel14.Receive("@"+one14.id+":fill:100")&&one14.boats.fill==1,"the panel changes the contour itself");
+    int all14=panel14.Layout.Visible;Is(all14>8,"boats at the contour "+all14);
+    // The key changes with the shape and nothing else.
+    string key14=MarinaSite.Key(site14);one14.boats.fill=.5f;Fill14();Is(MarinaSite.Key(site14)==key14,"the same shape");
+    one14.points[1]=new Vector2(41,0);Is(MarinaSite.Key(site14)!=key14,"a moved point");one14.points[1]=new Vector2(40,0);one14.boats.fill=1;
+    // Water in front of a ladder is kept free.
+    var ways14=new Ways();ways14.ladders.Add(new Ladder{center=new Vector2(20,0),along=new Vector2(1,0),outward=new Vector2(0,-1)});
+    Fill14(ways14);panel14.Touch();var laid14=panel14.Layout;
+    Is(site14.zones.Count==1&&laid14.Visible>0&&laid14.all.TrueForAll(b=>!b.Open||!Join.InteriorsOverlap(b.hull,site14.zones[0]))&&laid14.Visible<=all14,"a boat before the ladder");
+    Is(MarinaSite.Water(one14.points,_=>null)==null&&MarinaSite.Water(one14.points,q=>float.NaN)==null,"no water");
+    Is(MarinaSite.Close(new List<Vector2>{new(0,0),new(1,1)},new List<Vector2>{new(5,0),new(6,1)},4.1f)&&!MarinaSite.Close(new List<Vector2>{new(0,0),new(1,1)},new List<Vector2>{new(5,0),new(6,1)},3.9f),"near and far");
+    // After loading: only what is lost is put back, never more, and nothing is moved or removed.
+    Fill14();panel14.Touch();var full14=panel14.Layout;var held14=new List<HeldBoat>();long next14=1;
+    foreach(var s in BoatPlan.Make(BoatIntent.Apply,"pier",held14,site14,full14).steps)held14.Add(new HeldBoat{id=next14++,owner="pier",branch=s.branch,berth=s.berth,model=s.model.key,alive=true,origin=s.origin,forward=s.forward,height=s.height});
+    Is(held14.Count==full14.Visible&&MarinaSite.Missing(BoatPlan.Make(BoatIntent.Apply,"pier",held14,site14,full14),held14.Count,full14.Visible).Count==0,"nothing is lost");
+    held14.RemoveRange(0,3);Is(MarinaSite.Missing(BoatPlan.Make(BoatIntent.Apply,"pier",held14,site14,full14),held14.Count,full14.Visible) is {Count:3} lost14&&lost14.TrueForAll(s=>s.act==BoatAct.Create),"three are lost");
+    // A big pier with many models has to be laid out while the player waits for nothing.
+    var many14=new List<BoatSource>();for(int i=0;i<9;i++)many14.Add(Boat14("Boat "+i,7+i,2+i*.25f,1,-1));
+    var fleet14=BoatCatalog.Build(many14);var big14=new Part{points=new List<Vector2>()};
+    for(int i=0;i<60;i++){double turn=i*Math.PI/30;big14.points.Add(new Vector2((float)Math.Cos(turn)*90,(float)Math.Sin(turn)*50));}
+    big14.boats.on=true;big14.boats.interval=0;big14.boats.types.AddRange(fleet14.Models);
+    parts14=new List<Part>{big14};Fill14();var wide14=new MarinaPanel(site14,()=>fleet14);_=wide14.Layout;
+    var clock14=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<5;i++){wide14.Touch();_=wide14.Layout;}
+    Console.WriteLine($"PASS marina site: saved and read, contours and a walkway, ladder, lost boats, {wide14.Layout.Capacity} places laid out in {clock14.Elapsed.TotalMilliseconds/5:0.0} ms");
+}
+{
+    // The height of a deck counts from the land or the water under its edges.
+    var deck=new Plan{height=530,parts=new List<Part>{new Part{points=new List<Vector2>{new(0,0),new(20,0),new(20,10),new(0,10)}}}};
+    if(!Clearance.Of(deck,q=>528-q.x*.05f,out float low,out float high)||Math.Abs(low-2)>.01f||Math.Abs(high-3)>.01f)throw new Exception("deck over a slope "+low+" "+high);
+    deck.parts.Add(new Part{points=new List<Vector2>{new(30,0),new(40,0),new(40,10)},style=new Style{level=1.5f}});
+    if(!Clearance.Of(deck,_=>529,out low,out high)||Math.Abs(low-1)>.01f||Math.Abs(high-2.5f)>.01f)throw new Exception("two decks "+low+" "+high);
+    // A hump in the middle of a long edge counts too, and a deck inside a slope is at zero.
+    if(!Clearance.Of(deck,q=>q.x>9&&q.x<13&&q.y<1?531:528,out low,out _)||low!=0)throw new Exception("hump under an edge "+low);
+    if(Clearance.Of(new Plan{height=530},_=>528,out _,out _))throw new Exception("height without a contour");
+    Console.WriteLine("PASS deck height over the land and the water");
 }

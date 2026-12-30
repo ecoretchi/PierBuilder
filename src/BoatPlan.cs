@@ -122,7 +122,7 @@ namespace PierBuilder
             step.model=kind<0?null:types[kind];
             bool same=want!=null&&want.key==h.model;
             // The player no longer wants this boat, whatever the water is like.
-            bool dropped=kind<0||section.boats.fill<=0;
+            bool dropped=kind<0||section.boats.fill<=0||b.barred||!b.Open&&Berths.Barred(section.boats.bars,Hull(types[kind],h.origin,h.forward));
             // Too little is known to say that the boat has to go. Part of the depth missing also moves
             // the filling elsewhere, so while it is being measured no known place is a verdict either.
             bool doubt=!dropped&&!same&&(b.unsure.Contains(kind)||!ready&&(b.Open||b.issue==BerthIssue.UnknownDepth));

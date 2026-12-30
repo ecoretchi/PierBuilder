@@ -2,6 +2,7 @@ using Colossal.Mathematics;
 using Game.Buildings;
 using Game.Citizens;
 using Game.Prefabs;
+using Game.Simulation;
 using Unity.Entities;
 using Unity.Mathematics;
 using UnityEngine;
@@ -28,6 +29,24 @@ namespace PierBuilder
             LeisureUtils.GetProviderVisitors(EntityManager,gate,prefab,1f,out int visitors,out int places);
             if(places>0){life.visitors=visitors;life.places=places;}
             return life;
+        }
+        string clearKey;int clearFrame;float clearLow,clearHigh;
+        // -1 while there is no closed contour, the panel shows a dash. The land and the water are read again twice a second at most.
+        void ReadClearance(Plan plan){
+            var key=new System.Text.StringBuilder().Append(selected?.Id??0);
+            foreach(var part in plan.parts)key.Append(';').Append(part.points.Count).Append(',').Append(plan.Level(part));
+            string name=key.ToString();
+            if(name==clearKey&&Mathf.Abs(UnityEngine.Time.frameCount-clearFrame)<30)return;
+            clearKey=name;clearFrame=UnityEngine.Time.frameCount;
+            var land=terrain.GetHeightData(true);
+            if(waters==null)waters=World.GetOrCreateSystemManaged<WaterSystem>();
+            var surface=waters.GetSurfaceData(out var wait);wait.Complete();
+            bool known=waters.Loaded&&surface.isCreated&&surface.hasDepths;
+            if(!Clearance.Of(plan,q=>{
+                var at=new float3(q.x,plan.height,q.y);
+                float ground=TerrainUtils.SampleHeight(ref land,at);
+                return known?Mathf.Max(ground,WaterUtils.SampleHeight(ref surface,ref land,at)):ground;
+            },out clearLow,out clearHigh))clearLow=clearHigh=-1;
         }
         // The game keeps names given by the player, saves them, and drops them with the entity.
         Game.UI.NameSystem Names=>World.GetOrCreateSystemManaged<Game.UI.NameSystem>();

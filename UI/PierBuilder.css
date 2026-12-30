@@ -126,6 +126,11 @@
 .pb-doorspace { flex:1 1 0; min-width:0; }
 .pb-doornote { flex:1 1 0; min-width:0; color:#aebbc7; font-size:12rem; }
 .pb-doorwidth { justify-content:space-between; margin:0; color:#c4cdd6; font-size:13rem; }
+.pb-doorladder { margin:6rem 0 0; }
+.pb-doorshift { margin:6rem 0 0; }
+.pb-doorshift .pb5-slider { width:124rem!important; }
+.pb-shiftauto { width:52rem; height:24rem; margin:0!important; padding:0; font-size:12rem; }
+.pb-doorspace { flex:1 1 0; }
 .pb-doorwidth .pb5-sliderow { flex:0 0 auto; }
 .pb-doorwidth .pb5-slider { width:184rem; margin:0 6rem; }
 .pb-doorwidth .pb5-readout { width:48rem; }
@@ -492,6 +497,8 @@
 .pb-focus { display:flex; align-items:center; justify-content:center; width:34rem; height:34rem; padding:0; border:0; border-radius:6rem; background-color:transparent; }
 .pb-focus:hover { background-color:rgba(75,195,241,.22); }
 .pb-focus img { width:24rem; height:24rem; }
+.pb-routes { margin-left:6rem; }
+.pb-routeson,.pb-routeson:hover { background-color:#2a86aa; }
 
 /* The park card: low sliders and close rows, the same contents. */
 .pb-stat { margin:0; }

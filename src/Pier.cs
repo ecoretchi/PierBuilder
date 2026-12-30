@@ -9,7 +9,12 @@ namespace PierBuilder
         internal Style style=new Style();
         internal List<Vector2> axis=new List<Vector2>();
         internal float pathWidth;
+        // Stays with the contour through editing and saving: its boats are known by it.
+        internal string id=Fresh();
+        internal MarinaSettings boats=new MarinaSettings();
+        internal static string Fresh()=>System.Guid.NewGuid().ToString("N").Substring(0,8);
         internal Part Copy()=>new Part{
+            id=id,boats=boats.Copy(),
             points=new List<Vector2>(points),
             style=style==null?new Style():style.Copy(),
             axis=axis==null?new List<Vector2>():new List<Vector2>(axis),

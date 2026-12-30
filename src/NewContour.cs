@@ -27,7 +27,7 @@ namespace PierBuilder
             last=null;dirty=true;Status=DrawHint;
         }
         void StopAdding(){
-            adding=false;draft.points.Clear();ClearStartAxis();
+            adding=false;reopened=null;draft.points.Clear();ClearStartAxis();
             RememberActive();
             shown=closing=false;last=null;dirty=true;Status=EditHint;
         }

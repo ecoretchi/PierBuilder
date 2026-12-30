@@ -52,6 +52,13 @@ namespace PierBuilder
         }
         internal bool PickContour(Vector2 mouse){
             if(!Cam||shapes.Count==0||Count!=0||pathAxis.Count!=0)return false;
+            int found=ContourUnder(mouse);
+            if(found<0)return false;
+            ChooseContour(found);
+            return true;
+        }
+        // The contour whose deck is under the cursor, the nearest one to the camera.
+        int ContourUnder(Vector2 mouse){
             var ray=Cam.ScreenPointToRay(mouse);
             int found=-1;float near=float.MaxValue;
             for(int i=0;i<shapes.Count;i++){
@@ -59,9 +66,7 @@ namespace PierBuilder
                 var p=ray.GetPoint(d);
                 if(Picking.Contains(shapes[i].points,new Vector2(p.x,p.z))){found=i;near=d;}
             }
-            if(found<0)return false;
-            ChooseContour(found);
-            return true;
+            return found;
         }
         void ChooseContour(int index){
             if(index<0||index>=shapes.Count)return;
@@ -75,6 +80,7 @@ namespace PierBuilder
             bool drawing=Count>0||pathAxis.Count>0;
             shapes.RemoveAt(index);
             if(startedFrom==index)startedFrom=-1;else if(startedFrom>index)startedFrom--;
+            if(shapes.Count==0)DropMarina();
             ClearHold();ClearBranch();drag=dragRing=-1;InsertionMark=null;
             candidate=hoverEntry=-1;placing=false;dirty=true;last=null;shown=false;
             nextGateCheck=0;zonePreview=null;
@@ -152,10 +158,16 @@ namespace PierBuilder
             SeatOnContours(outline);
             var error=ContourError(outline,style);
             if(error!=null){Status=error;return false;}
-            shapes.Add(new Part{points=outline,style=style.Copy()});
+            shapes.Add(Again(new Part{points=outline,style=style.Copy()}));
             draft.points.Clear();
             Committed();
             return true;
+        }
+        // A finished contour that Undo has opened again. Closed once more it is the same one, with its boats.
+        Part reopened;
+        Part Again(Part part){
+            if(reopened!=null){part.id=reopened.id;part.boats=reopened.boats;reopened=null;}
+            return part;
         }
         // Common to both modes: the new contour is chosen and the next one can be started.
         void Committed(){

@@ -758,6 +758,9 @@ function Panel(){
    : setting(caption(key,title),h(PierSlider,{key,field:key,value:s[key],min,max,step,scale,unit}));
  const label=closed?t.name||"Пирс № "+t.selected:edit?"Редактирование пирса":"Новый пирс";
  const money=n=>String(n||0).replace(/\B(?=(\d{3})+(?!\d))/g," ")+" ₡";
+ // Over the land or the water, from the lowest place to the highest. Below zero there is no closed contour yet.
+ const lowest=(Number(t.height)||0).toFixed(1),highest=(Number(t.heightTop)||0).toFixed(1);
+ const deckHeight=t.height<0?"—":(lowest+(Number(highest)>Number(lowest)?" – "+highest:"")+" м").replace(/\./g,",");
  const detail=(key,value)=>div("pb-detail",h("span",null,key),h("strong",null,value));
  const total=s.park&&t.price?money(t.unlimited?0:t.due):money(0);
  const monthly=s.park?t.upkeep:0;
@@ -821,20 +824,19 @@ function Panel(){
       div("pb-factsection pb-own-facts",
         div("pb-maker",h("img",{src:"coui://ui-mods/images/pierbuilder/pierLogo.png"}),
           h("div",null,div("pb-makerkind","Постройка PierBuilder"),div("pb-makername",boards+" · "+comma(t.area.toFixed(1))+" м²"))),
-        fact("Высота настила",comma(t.height.toFixed(2))+(t.heightTop-t.height>=.05?" – "+comma(t.heightTop.toFixed(2)):"")+" м"),
+        fact("Высота настила",deckHeight),
         fact("Сваи",t.piles||0),
         fact("Скамейки / табуреты",(t.benches||0)+" / "+((t.seats||0)-(t.benches||0))),
         fact("Перила",s.rail?(t.railTypes.find(x=>x.id===s.railFence)?.label||"Есть"):"Нет"),
         fact("Доски / зазор",Math.round(100*s.width)+" см / "+Math.round(s.gap*100)+" см"),
         s.park&&fact("Вместимость",t.capacity||0),
-        fact("Стоимость строительства",money(s.park?t.price:0)),
         !s.park&&fact("Содержание",money(monthly)+"/мес."),
         s.walking?div("pb-factnote",caption("walk",(t.surface||"Пешеходная зона").replace("Walking Area","Пешеходная зона"))):btn("Добавить пешеходную зону","surface",false,"walk"),
         s.park&&t.service&&div("pb-factnote",caption("tree",t.service)),
         t.status&&/не удалось|слишком узко|недоступна/i.test(t.status)&&div("pb-warning",t.status),
         div("pb-infoacts",btn("Редактировать","edit",true,"editDark"),btn("Новый пирс","new",false,"plus"),
           h("button",{className:"pb5-button pb-infodrop",onClick:()=>send("remove")},icon("trash"),"Удалить")))),
-    h("div",{className:"pb-infofoot",onMouseDown:moveWindow},h("button",{className:"pb-focus",title:"Показать на карте",onMouseDown:e=>e.stopPropagation(),onClick:()=>send("focus")},h("img",{src:asset("cardFocus")}))));
+    h("div",{className:"pb-infofoot",onMouseDown:moveWindow},h("button",{className:"pb-focus",title:"Показать на карте",onMouseDown:e=>e.stopPropagation(),onClick:()=>send("focus")},h("img",{src:asset("cardFocus")})),s.park&&h("button",{className:"pb-focus pb-routes"+(t.routes?" pb-routeson":""),title:"Маршруты к пирсу: пешком зелёные, машины голубые, велосипеды жёлтые",onMouseDown:e=>e.stopPropagation(),onClick:()=>send("routes")},h("img",{src:asset(t.routes?"routes-accent":"routes")}))));
  }
  const reach=m=>(m||0)>=1000?((m||0)/1000).toFixed(1).replace(".",",")+" км":Math.round(m||0)+" м";
  const num=v=>String(v??0).replace(".",",");
@@ -1016,7 +1018,7 @@ function Panel(){
    const known=item.kind!=="none"&&doorKinds[item.kind];
    return (known||doorKinds.none)[0]+(known&&item.rise>.15?" · перепад "+doorRise(item.rise):"");
  };
- // The reason belongs to the hint over the panel. The settings show the fact alone.
+ // The reason belongs to the hint over the panel. The settings show the fact alone, unless the ladder asked for is not there.
  const doorNote=item=>doorFact(item)+(item.note?" · "+item.note.charAt(0).toLowerCase()+item.note.slice(1):"");
  const doorWays=["Авто","Ступени","Пандус","Лестница"];
  const doorTip=words=>({onMouseEnter:()=>setHint(words),onMouseLeave:()=>setHint("")});
@@ -1025,11 +1027,24 @@ function Panel(){
    const i=openDoors[0],item=t.doors[i],many=openDoors.length>1,own=openDoors.map(k=>t.doors[k]);
    const who=(many?"Входы ":"Вход ")+openDoors.map(k=>k+1).join(", "),where=many?" у выбранных входов":" у этого входа";
    const sameWay=own.every(d=>d.way===item.way),sameWidth=own.every(d=>d.width===item.width);
+   const railed=own.filter(d=>d.railable).every(d=>d.railed);
+   const movable=openDoors.find(k=>t.doors[k].movable)??-1;
    return div("pb-doorset",
-     h("div",{className:"pb-doorline",...doorTip(many?who+" · настройка идёт на все выбранные":who+" · "+doorNote(item))},h("strong",null,who),div("pb-doornote",many?(sameWidth?"":"ширина разная"):doorFact(item))),
+     h("div",{className:"pb-doorline",...doorTip(many?who+" · настройка идёт на все выбранные":who+" · "+doorNote(item))},h("strong",null,who),div("pb-doornote",many?(sameWidth?"":"ширина разная"):item.missed?item.note:doorFact(item))),
      div("pb-doorline",...doorWays.map((name,way)=>h("button",{key:way,title:who+": "+name.toLowerCase(),className:"pb5-button pb-doorpick"+(sameWay&&item.way===way?" pb5-active":""),
-       onClick:()=>send("doorWay:"+i+":"+way),...doorTip(way===0?"Авто"+where+": до 1,8 м ступени, выше пандус":way===1?"Ступени"+where:way===2?"Пандус"+where+", а где он не помещается — ступени":"Вертикальная лестница"+where+": до 2,5 м, жители по ней не ходят")},icon(["auto","stairs","ramp","ladder"][way],25)))),
-     div("pb-doorline pb-doorwidth",text("Ширина"),h(PierSlider,{key:"doorWidth"+i,field:"doorWidth:"+i,rest:4,value:item.width,min:1,max:12,step:.5,scale:1,unit:"м"})));
+       onClick:()=>send("doorWay:"+i+":"+way),...doorTip(way===0?"Авто"+where+": до 1,8 м ступени, выше пандус":way===1?"Ступени"+where:way===2?"Пандус"+where+", а где он не помещается — ступени":"Вертикальная лестница"+where+", жители по ней не ходят")},icon(["auto","stairs","ramp","ladder"][way],25))),
+       // Nothing to put rails on, no tick.
+       own.some(d=>d.railable)&&div("pb-doorspace"),
+       own.some(d=>d.railable)&&h("button",{className:"pb-tick"+(railed?" pb-ticked":""),title:who+": перила",onClick:()=>send("doorRail:"+i+":"+(railed?0:1)),
+         ...doorTip(railed?"Убрать перила с перехода"+where:"Поставить перила на ступени, пандус или мостик"+where)},div("pb-tickbox",railed&&icon("check",12)),"Перила")),
+     div("pb-doorline pb-doorwidth",text("Ширина"),h(PierSlider,{key:"doorWidth"+i,field:"doorWidth:"+i,rest:4,value:item.width,min:1,max:12,step:.5,scale:1,unit:"м"})),
+     // Only between two contours, where the climb can lie on either of them.
+     movable>=0&&h("div",{className:"pb-doorline pb-doorwidth pb-doorshift",...doorTip("0 % — переход на своём контуре, 100 % — на соседнем")},text("Смещение"),
+       h(PierSlider,{key:"doorShift"+i,field:"doorShift:"+i,rest:0,value:t.doors[movable].shift,min:0,max:100,step:10,scale:1,unit:"%"}),
+       h("button",{className:"pb5-button pb-shiftauto"+(own.some(d=>d.movable&&d.shifted)?"":" pb5-active"),title:who+": место перехода выбирает мод",onClick:()=>send("doorShift:"+i+":-1"),
+         ...doorTip("Мод сам выбирает место: сначала верхний настил, потом нижний")},"Авто")),
+     // Only where a ladder stands or is asked for.
+     item.length>0&&own.some(d=>d.way===3||d.kind==="ladder")&&h("div",{className:"pb-doorline pb-doorwidth pb-doorladder",...doorTip("Наибольшая длина лестницы"+where+". Если до низа дальше, она висит в воздухе")},text("Длина до"),h(PierSlider,{key:"doorLadder"+i,field:"doorLadder:"+i,rest:2.5,value:item.length,min:1,max:10,step:.5,scale:1,unit:"м"})));
  };
  const doorsMany=h("button",{className:"pb-tick"+(t.doorsMany?" pb-ticked":""),title:"Выбирать несколько входов",
    ...doorTip(t.doorsMany?"Клики добавляют входы к выбранным, настройка идёт на все":"Включите, чтобы выбрать несколько входов и настроить их вместе"),
@@ -1126,7 +1141,7 @@ function Panel(){
  const summary=compact?null:div("pb-column pb-side pb-summary",
    ...(railView?[div("pb-heading","Preview"),railView]:[]),
    div("pb-heading"+(railView?" pb-totalhead":""),"Итог"),
-   detail("Высота настила",(Number(t.height)||0).toFixed(2)+" м"),
+   detail("Высота настила",deckHeight),
    detail("Сваи",t.piles||0),
    detail("Скамейки / табуреты",(t.benches||0)+" / "+Math.max(0,(t.seats||0)-(t.benches||0))),
    ...berths());
@@ -1236,11 +1251,12 @@ function Panel(){
    // The compact cards carry no words: the picture tells the size, the hint tells the rest.
   const cards=m.boats.map(boat=>{
      const state=boat.state==="missing"?"нет в игре":boat.state==="changed"?"размеры изменились":"";
-     const title=[boat.name,metres(boat.length)+" × "+metres(boat.width),
+     const named=String(boat.name||"").replace(/\s*\(floating\)/i,"");
+     const title=[named,metres(boat.length)+" × "+metres(boat.width),
        boat.draft>=0?"осадка "+metres(boat.draft):"осадка неизвестна",state,!boat.icon&&"без миниатюры"].filter(Boolean).join(" · ");
      return h("button",{key:boat.key,title,className:"pb-boat"+(boat.picked?" pb-boaton":"")+(boat.state==="missing"?" pb-boatgone":"")+(compact?" pb-boatmini"+(boat.state==="changed"?" pb-boatchanged":""):""),
        onClick:()=>send(to+"type:"+boat.key),onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")},
-       h(BoatPic,{key:boat.icon||"none",src:boat.icon,glyph:compact?boatSizes.find(([id])=>id===boat.size)?.[3]:undefined}),!compact&&div("pb-boatname",boat.name),!compact&&div("pb-boatsize"+(state?" pb-boatstate":""),state||metres(boat.length)));
+       h(BoatPic,{key:boat.icon||"none",src:boat.icon,glyph:compact?boatSizes.find(([id])=>id===boat.size)?.[3]:undefined}),!compact&&div("pb-boatname",named),!compact&&div("pb-boatsize"+(state?" pb-boatstate":""),state||metres(boat.length)));
    });
    const level=(field,title,glyph,value,max,step,steps,unit)=>compact
      ?cycle(to+field,title,glyph,value,steps,1,unit)
@@ -1304,7 +1320,7 @@ function Panel(){
  const more=compact&&div("pb-column pb-deck pb-more",...seatPart,...(marinaPart||[]));
  const columns=[deck,textureWindow||(s.rail&&rails[1])||summary||more];
  // How the next entrance leads down or up. Those that stand are changed in the first column.
- const climbs=[["Авто","Для новых входов: мод выбирает сам, до 1,8 м ступени, выше пандус","auto","Авто"],["Ступени","Для новых входов: ступени","stairs","Ступени"],["Пандус","Для новых входов: пандус, а где он не помещается — ступени","ramp","Пандус"],["Лестница","Для новых входов: вертикальная лестница до 2,5 м, жители по ней не ходят","ladder","Лестница"]];
+ const climbs=[["Авто","Для новых входов: мод выбирает сам, до 1,8 м ступени, выше пандус","auto","Авто"],["Ступени","Для новых входов: ступени","stairs","Ступени"],["Пандус","Для новых входов: пандус, а где он не помещается — ступени","ramp","Пандус"],["Лестница","Для новых входов: вертикальная лестница, жители по ней не ходят","ladder","Лестница"]];
  const climb=climbs[s.climb]?s.climb:0;
  const climbHint=i=>({onMouseEnter:()=>setHint(climbs[i][1]),onMouseLeave:()=>setHint("")});
  const climbRow=compact

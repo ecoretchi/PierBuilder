@@ -57,29 +57,28 @@ namespace PierBuilder
                 var start=ring[gate.edge];
                 var edge=ring[(gate.edge+1)%ring.Count]-start;
                 var entrance=start+edge.normalized*part.style.Center(edge.magnitude,gate);
-                var target=new float3(entrance.x,plan.Level(part),entrance.y);
+                float deck=plan.Level(part);
+                var target=new float3(entrance.x,deck,entrance.y);
                 Transform spot;
-                bool linked=false;
                 if(!kept&&old!=Entity.Null&&EntityManager.HasComponent<Transform>(old)&&math.distance(EntityManager.GetComponentData<Transform>(old).m_Position,target)<12f){
                     spot=EntityManager.GetComponentData<Transform>(old);kept=true;location=spot;
-                    linked=EntityManager.HasComponent<Game.Buildings.Building>(old)&&EntityManager.GetComponentData<Game.Buildings.Building>(old).m_RoadEdge!=Entity.Null;
-                    onPath=linked;
-                }else if(site.Frontage(target,out spot)){
-                    linked=true;
+                    onPath=EntityManager.HasComponent<Game.Buildings.Building>(old)&&EntityManager.GetComponentData<Game.Buildings.Building>(old).m_RoadEdge!=Entity.Null;
+                }else if(site.Frontage(target,out spot)&&Near(ref heights,spot,deck)){
                     if(!onPath){location=spot;kept=true;onPath=true;}
                 }else{
+                    // Without a path in reach the park still opens, its entrance waits at the exit.
                     spot=new Transform{m_Position=target,m_Rotation=quaternion.identity};
                     if(!kept){location=spot;kept=true;}
                 }
-                if(!linked)continue;
-                spot.m_Position.y=TerrainUtils.SampleHeight(ref heights,spot.m_Position);
-                if(math.abs(spot.m_Position.y-plan.Level(part))>2)return "Перепад высоты у входа больше 2 м";
             }
             }
             if(!any||!kept)return "Укажите вход на краю пирса";
             if(onPath)location.m_Position.y=TerrainUtils.SampleHeight(ref heights,location.m_Position);
             return null;
         }
+        // No further up or down than stairs go.
+        static bool Near(ref TerrainHeightData heights,Transform spot,float deck)=>
+            math.abs(TerrainUtils.SampleHeight(ref heights,spot.m_Position)-deck)<=Stairs.Most;
         float nextConnect;
         internal void ConnectParks(){
             if(store==null||UnityEngine.Time.unscaledTime<nextConnect)return;
@@ -88,29 +87,55 @@ namespace PierBuilder
                 if(item.Style==null||!item.Style.park||item.Plan==null)continue;
                 var gate=GateOf(item.Id);
                 if(gate==Entity.Null||!EntityManager.HasComponent<Game.Buildings.Building>(gate))continue;
+                Disguise(item,gate);
+                // The game gives every new building crime of its own; without it no crime gathers here and no thief picks the pier.
+                if(EntityManager.HasComponent<Game.Buildings.CrimeProducer>(gate))EntityManager.RemoveComponent<Game.Buildings.CrimeProducer>(gate);
                 if(EntityManager.GetComponentData<Game.Buildings.Building>(gate).m_RoadEdge!=Entity.Null)continue;
-                if(!PathSpot(item.Plan,out var spot,out float level))continue;
+                if(!PathSpot(item.Plan,out var spot))continue;
                 var heights=terrain.GetHeightData(true);
                 spot.m_Position.y=TerrainUtils.SampleHeight(ref heights,spot.m_Position);
-                if(math.abs(spot.m_Position.y-level)>2)continue;
                 EntityManager.SetComponentData(gate,spot);
                 if(!EntityManager.HasComponent<Updated>(gate))EntityManager.AddComponent<Updated>(gate);
             }
         }
-        bool PathSpot(Plan plan,out Transform location,out float level){
-            location=default;level=plan.height;
+        // Hidden only takes the picture away: the mouse still finds the building. The game's rays pass through a marker.
+        // It has the name of its pier, because the game names it where a visitor is going.
+        void Disguise(Pier item,Entity gate){
+            var prefab=EntityManager.GetComponentData<PrefabRef>(gate).m_Prefab;
+            if(EntityManager.HasComponent<ObjectGeometryData>(prefab)){
+                var shape=EntityManager.GetComponentData<ObjectGeometryData>(prefab);
+                if((shape.m_Flags&Game.Objects.GeometryFlags.Marker)==0){
+                    shape.m_Flags|=Game.Objects.GeometryFlags.Marker;EntityManager.SetComponentData(prefab,shape);
+                }
+            }
+            string name=NameOf(item);
+            if(name.Length==0)name="Пирс № "+item.Id;
+            if(!Names.TryGetCustomName(gate,out var old)||old!=name)Names.SetCustomName(gate,name);
+        }
+        // The game can still select it, for one by a click on where a visitor is going. Then the card of the pier opens, not the game's panel.
+        bool OpenGate(){
+            var gate=m_ToolSystem.selected;
+            if(gate==Entity.Null||Active||m_ToolSystem.activeTool!=m_DefaultToolSystem||!EntityManager.Exists(gate)||!EntityManager.HasComponent<Game.Buildings.Park>(gate))return false;
+            foreach(var item in store.Items)if(GateOf(item.Id)==gate){
+                m_ToolSystem.selected=Entity.Null;Toggle();selected=item;return true;
+            }
+            return false;
+        }
+        bool PathSpot(Plan plan,out Transform location){
+            location=default;
             plan.Ensure();
+            var heights=terrain.GetHeightData(true);
             foreach(var part in plan.parts){
                 part.style.Ensure(part.points.Count);
                 if(!part.style.openEntry)continue;
-                level=plan.Level(part);
+                float level=plan.Level(part);
                 var ring=part.style.Border(part.points);
                 foreach(var gate in part.style.entries){
                     if(gate.edge<0||gate.edge>=ring.Count)continue;
                     var start=ring[gate.edge];
                     var edge=ring[(gate.edge+1)%ring.Count]-start;
                     var entrance=start+edge.normalized*part.style.Center(edge.magnitude,gate);
-                    if(site.Frontage(new float3(entrance.x,level,entrance.y),out location))return true;
+                    if(site.Frontage(new float3(entrance.x,level,entrance.y),out location)&&Near(ref heights,location,level))return true;
                 }
             }
             return false;

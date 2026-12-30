@@ -9,9 +9,15 @@ namespace PierBuilder
         public float t=.5f;
         // Zero for both means as the contour says: saves made before every entrance had its own have only that.
         public float width;
-        // 1 the mod decides, 2 steps, 3 a ramp.
+        // 1 the mod decides, 2 steps, 3 a ramp, 4 a ladder.
         public int way;
-        internal Opening Copy()=>new Opening{edge=edge,t=t,width=width,way=way};
+        // The greatest length of its ladder in metres. Zero until the player sets it.
+        public float ladder;
+        // Rails of its stairs or ramp: 0 as the contour has them, 1 yes, 2 no.
+        public int rail;
+        // Where its stairs or ramp to the next contour lie: 0 the mod decides, otherwise 1 plus the share of the climb on that contour.
+        public float shift;
+        internal Opening Copy()=>new Opening{edge=edge,t=t,width=width,way=way,ladder=ladder,rail=rail,shift=shift};
     }
     [Serializable] internal sealed class Style
     {

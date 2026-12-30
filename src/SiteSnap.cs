@@ -113,7 +113,7 @@ namespace PierBuilder
             Road(g.m_Left.m_Left);Road(g.m_Right.m_Right);
             if(g.m_MiddleRadius>0){Road(g.m_Left.m_Right);Road(g.m_Right.m_Left);}
         }
-        bool Usable(Entity e)=>em.Exists(e)&&!em.HasComponent<Deleted>(e)&&!em.HasComponent<Game.Tools.Temp>(e);
+        bool Usable(Entity e)=>em.Exists(e)&&!em.HasComponent<Deleted>(e)&&!em.HasComponent<Game.Tools.Temp>(e)&&!em.HasComponent<PierBoat>(e);
         internal Vector2 Find(Vector2 position,Mask mask,IEnumerable<Pier> piers,Pier exclude){
             cursor=chosen=new float2(position.x,position.y);best=1.44f;Label=null;Axis=default;aim=default;
             var nearby=new Nearby{region=new Bounds2(cursor-2,cursor+2),ids=hits};

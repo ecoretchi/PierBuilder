@@ -363,7 +363,7 @@
     "boats": [
       {
         "key": "StaticObjectPrefab:MotorBoat_LowTri",
-        "name": "MotorBoat_LowTri",
+        "name": "PropBoat01",
         "icon": "",
         "size": "small",
         "state": "ready",

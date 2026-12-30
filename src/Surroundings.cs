@@ -71,6 +71,8 @@ namespace PierBuilder
         internal bool Alive(Entity e)=>e!=Entity.Null&&Usable(e);
         void Thing(Entity e,float lowest,float highest,Site site){
             if(!Usable(e)||em.HasComponent<Overridden>(e)||!em.HasComponent<Game.Objects.Transform>(e)||!em.HasComponent<PrefabRef>(e))return;
+            // Boats give way to the stairs, not the other way round.
+            if(em.HasComponent<PierBoat>(e))return;
             // The pier goes through trees everywhere, its stairs do too. The park service of a pier stands hidden at the exit itself.
             if(em.HasComponent<Game.Tools.Hidden>(e)||em.HasComponent<Game.Objects.Plant>(e))return;
             var prefab=em.GetComponentData<PrefabRef>(e).m_Prefab;
@@ -183,10 +185,11 @@ namespace PierBuilder
                     throw;
                 }
             }
-            bool done=renewal.Run(id,UnityEngine.Time.unscaledTime,!known||Stairs.Text(before)!=Stairs.Text(links),
+            bool differs=!known||Stairs.Text(before)!=Stairs.Text(links);
+            bool done=renewal.Run(id,UnityEngine.Time.unscaledTime,differs,
                 ()=>placed?SyncZones(item,area,links):ZoneSync.Same,Show,
                 error=>{if(error!=null)PierLog.Error(error);else PierLog.Warn("zones of pier "+id+" cannot follow the stairs yet, trying again later");});
-            if(done)Remember(id,links,aims);
+            if(done){Remember(id,links,aims);if(differs)AskBoats(id,false);}
             return done;
         }
 

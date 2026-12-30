@@ -11,7 +11,7 @@ namespace PierBuilder
         internal Flight flight;
         internal int Upper=>flight.UpperIsB?partB:partA;
         // The part whose wood the flight is made of.
-        internal int Owner=>Upper<0?partA:Upper;
+        internal int Owner=>Upper<0||flight.shore!=null?partA:Upper;
     }
 
     internal static class Passage
@@ -94,6 +94,7 @@ namespace PierBuilder
                     if(!first&&!second)continue;
                     joined.Add(first?(link.partB,contact.edgeB):(link.partA,contact.edgeA));
                     link.flight.Opening(out var from,out var to);
+                    if(second&&link.flight.shore!=null){from=link.flight.shore[0];to=link.flight.shore[1];}
                     float x=Along(a,b,from),y=Along(a,b,to);
                     float beside=link.flight.cut==null?0:Beside;
                     spans.Add(new Vector2(Math.Max(0,Math.Min(x,y)-beside),Math.Min(length,Math.Max(x,y)+beside)));

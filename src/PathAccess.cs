@@ -42,6 +42,9 @@ namespace PierBuilder
         public Style style;
         public float[] axis;
         public float pathWidth;
+        // Both are missing in older saves.
+        public string id;
+        public SavedMarina marina;
     }
     internal sealed class SavedDeck
     {
@@ -57,9 +60,10 @@ namespace PierBuilder
             for(int n=0;n<p.parts.Count;n++){
                 var part=p.parts[n];
                 part.style.Ensure(part.points.Count);
-                save.parts[n]=new SavedPart{coordinates=Pack(part.points),style=part.style,axis=Pack(part.axis),pathWidth=part.pathWidth};
+                save.parts[n]=new SavedPart{coordinates=Pack(part.points),style=part.style,axis=Pack(part.axis),pathWidth=part.pathWidth,id=part.id,marina=SavedMarina.Of(part.boats)};
             }
-            return JsonConvert.SerializeObject(save);
+            // Names of boats come from packages. WriteBlob cuts by letters, so every letter has to be one byte.
+            return JsonConvert.SerializeObject(save,new JsonSerializerSettings{StringEscapeHandling=StringEscapeHandling.EscapeNonAscii});
         }
         internal static PierRecord Capture(Plan p,Style s){
             string json=Json(p,s);
@@ -86,7 +90,10 @@ namespace PierBuilder
                     saved.style.Ensure(points.Count);
                     if(saved.style.Error(points)!=null)return null;
                     var axis=Unpack(saved.axis,EdgePick.Limit*2)??new List<Vector2>();
-                    plan.parts.Add(new Part{points=points,style=saved.style,axis=axis,pathWidth=saved.pathWidth});
+                    var part=new Part{points=points,style=saved.style,axis=axis,pathWidth=saved.pathWidth};
+                    if(!string.IsNullOrEmpty(saved.id)&&saved.id.Length<=16&&!plan.parts.Exists(p=>p.id==saved.id))part.id=saved.id;
+                    if(saved.marina!=null)part.boats=saved.marina.Read();
+                    plan.parts.Add(part);
                 }
                 return plan;
             }
@@ -322,11 +329,11 @@ namespace PierBuilder
         }
         void Retire(int id){
             if(!surfaces.TryGetValue(id,out var entity))return;
-            ClearTies(entity);ClearAxis(entity);ClearBenches(entity);ClearRails(entity);ClearExtras(entity);
+            ClearTies(entity);ClearAxis(entity);ClearBenches(entity);ClearBoats(entity);ClearRails(entity);ClearExtras(entity);
             var gate=GateOf(id);if(gate!=Entity.Null)EntityManager.AddComponent<Deleted>(gate);
             if(EntityManager.Exists(entity)&&EntityManager.HasComponent<PierRecord>(entity))
                 EntityManager.AddComponent<Deleted>(entity);
-            surfaces.Remove(id);ForgetStairs(id);axisIdle.Remove(id);
+            surfaces.Remove(id);ForgetStairs(id);axisIdle.Remove(id);boatsDue.Remove(id);
         }
         internal void RestoreSurfaces(){
             if(!restore||!Ready||!Init())return;
@@ -359,7 +366,7 @@ namespace PierBuilder
                             var item=store.Commit(null,p,p.parts[0].style,view);
                             surfaces[item.Id]=entity;Remember(item.Id,links,aims);
                             // The saved areas may still belong to other stairs.
-                            renewal.Need(item.Id);ShowBenches(item.Id,true);ShowRails(item.Id,true);
+                            renewal.Need(item.Id);AskBoats(item.Id,true);ShowBenches(item.Id,true);ShowRails(item.Id,true);
                             RestoreExtras(entity,p);
                             QueuePark(entity,p,p.parts[0].style);
                             restored++;

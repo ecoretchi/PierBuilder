@@ -21,6 +21,8 @@ namespace PierBuilder
         internal const float Sliver=.25f;
         internal const float Cheek=.05f,RiserBoard=.03f,Post=.106f,RailWidth=.125f,RailDepth=.085f,RailInset=.065f;
         const float Between=1.5f,Apart=1.2f;
+        // Thin timbers over a slope sag where a deck does not: posts stand closer than under it.
+        internal const float Bay=3f;
         readonly Flight f;
         readonly Style s;
         readonly Action<Block> block;
@@ -36,6 +38,7 @@ namespace PierBuilder
         // Steps, pads or a ramp with their sides and the strip over the gap. guard tells whether the deck beside the cut can carry a rail.
         internal static void Build(Flight flight,Style style,Action<Block> to,Func<List<Vector2>,bool> guard=null){
             if(flight.bare)return;
+            style=flight.Look(style);
             var shape=new FlightShape(flight,style,to);
             shape.Strip();
             if(flight.cut==null)return;
@@ -45,6 +48,11 @@ namespace PierBuilder
             // A sliver between a deck and the corner of a path has no room for a rail or a post.
             if(!style.rail||flight.outside&&flight.run<Sliver)return;
             var knots=Walkway.Knots(flight);
+            // The open side of the corner before a far contour that leans.
+            if(flight.shore!=null&&flight.wedge!=null&&flight.slack>.4f){
+                float side=Mathf.Sign(Vector2.Dot(flight.wedge[2]-flight.foot,flight.along))*(shape.half-RailInset),deep=flight.slack*(1-RailInset*2/flight.width);
+                shape.Fence(side,flight.UpperIsB?flight.run:-deep,flight.UpperIsB?flight.run+deep:0,null,_=>flight.UpperIsB?flight.high:flight.low,0);
+            }
             foreach(int sign in new[]{-1,1}){
                 shape.Fence(sign*(shape.half-RailInset),0,flight.run,knots,d=>Walkway.Level(knots,d,flight),shape.Rise()*.5f);
                 // The rail along the upper edge already ends in a post here. Closer than two rails to the side of the deck
@@ -186,11 +194,24 @@ namespace PierBuilder
             bool Free(List<Vector2> area)=>Join.Covers(ring,area)&&!Passage.Meets(area.ToArray(),holes);
             var stations=new List<float>();
             float first=Math.Min(Math.Max(style.rim,radius),flight.run*.5f);
-            int bays=Math.Max(1,(int)Math.Ceiling((flight.run-first)/Math.Max(1f,style.spacing)-.001f));
             // Outside, a post keeps off the deck at one end and off the path at the other.
             float last=flight.outside?Math.Max(first,flight.run-radius):flight.run;
             float begin=flight.Start;
-            for(int i=0;i<=bays;i++)stations.Add(first+(last-first)*i/bays);
+            // Every pad between two climbs has a post under its middle, the rest is shared evenly.
+            var marks=new List<float>{first};
+            for(int i=1;i+1<flight.pieces.Count;i++){
+                var p=flight.pieces[i];float mid=(p.near+p.far)*.5f;
+                if(p.pad&&mid>=marks[marks.Count-1]+Apart&&mid<=last-Apart)marks.Add(mid);
+            }
+            marks.Add(last);stations.Add(first);
+            for(int k=1;k<marks.Count;k++){
+                float from=marks[k-1],way=marks[k]-from;
+                int bays=Math.Max(1,(int)Math.Ceiling(way/Mathf.Clamp(style.spacing,1,Bay)-.001f));
+                for(int i=1;i<=bays;i++)stations.Add(from+way*i/bays);
+            }
+            // At the edge of the lower deck a post would stand half in its boards.
+            if(flight.over>0)for(int i=0;i<stations.Count;i++)
+                if(Math.Abs(stations[i]-flight.over)<radius+.02f)stations[i]=flight.over+radius+.02f<=flight.run?flight.over+radius+.02f:flight.over-radius-.02f;
             void Stand(int row,Vector2 at,float height){
                 if(piles.Exists(q=>(q-at).sqrMagnitude<Apart*Apart))return;
                 foreach(var (q,line) in own)if((q-at).magnitude<(line==row?Apart:style.diameter+.05f))return;

@@ -64,7 +64,9 @@ namespace PierBuilder
                 else line.Add(aim.At(0,-Past(aim,-1)));
                 Join(line,aim.center);
                 if(aim.neighbour>=0){
-                    if(other)Join(line,net.Meet(axes[aim.neighbour],aim.neighbour,aim.center,aim.outward,stops[aim.neighbour],ends));
+                    // Straight over a bridge first, then on to the axis.
+                    if(aim.flight?.shore!=null)Join(line,aim.target);
+                    if(other)Join(line,net.Meet(axes[aim.neighbour],aim.neighbour,aim.flight?.shore!=null?aim.target:aim.center,aim.outward,stops[aim.neighbour],ends));
                     else Join(line,aim.At(0,Past(aim,1)));
                 }else{
                     // Down to the land, or up to the place where the join to the path starts.
@@ -88,7 +90,7 @@ namespace PierBuilder
         static float Past(Aim aim,float way){
             float past=Flight.Clear;var f=aim.flight;
             if(f!=null&&f.cut!=null)foreach(float depth in new[]{0,f.run})past=Math.Max(past,Vector2.Dot(f.At(0,depth)-aim.center,aim.outward)*way+Flight.Clear);
-            return past;
+            return f?.shore!=null&&way>0?Math.Max(past,aim.free+Flight.Clear):past;
         }
         static void Join(List<Vector2> line,Vector2 q){
             if((q-line[line.Count-1]).magnitude>.05f)line.Add(q);

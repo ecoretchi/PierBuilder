@@ -237,13 +237,16 @@ namespace PierBuilder
         void Climb(Flight flight,Floor upper,Floor lower){
             var knots=Walkway.Knots(flight);
             float early=(knots.Count>0?-knots[0].x:0)+.1f,half=flight.width*.5f;
-            float gap=Math.Max(flight.Gap(-half),flight.Gap(half));
-            var strip=new Strip{flight=flight,knots=knots,half=half-Walkway.Side,start=-gap-Past,end=flight.run+Past};
-            var stands=flight.outside?lower:upper;
-            var closed=flight.outside?Box(flight,half+Aside,-early,flight.run+Past):Box(flight,half+Aside,-Past,flight.run+early);
-            var around=Box(flight,half+Aside+Apron,-gap-Onto,flight.run+Onto);
+            float gap=Math.Max(flight.Gap(-half),flight.Gap(half)),end=flight.run;
+            // The far side of a bridge may lean away.
+            if(flight.UpperIsB)end+=flight.slack;else gap+=flight.slack;
+            var strip=new Strip{flight=flight,knots=knots,half=half-Walkway.Side,start=-gap-Past,end=end+Past};
+            // Up to the edge the stairs take floor of the lower deck, from there on of the upper one.
+            float edge=flight.outside?flight.run:flight.over;
+            var around=Box(flight,half+Aside+Apron,-gap-Onto,end+Onto);
             foreach(var floor in new[]{upper,lower})if(floor!=null)floor.core=Clipper.Difference(floor.core,around,FillRule.NonZero);
-            if(stands!=null)stands.safe=Clipper.Difference(stands.safe,closed,FillRule.NonZero);
+            if(edge>0&&lower!=null)lower.safe=Clipper.Difference(lower.safe,Box(flight,half+Aside,-early,edge+Past),FillRule.NonZero);
+            if(!flight.outside&&upper!=null)upper.safe=Clipper.Difference(upper.safe,Box(flight,half+Aside,edge-Past,flight.run+early),FillRule.NonZero);
             var path=Box(flight,strip.half,strip.start,strip.end);
             if(flight.tip!=null){
                 // On to the path at the outer end, along its side and not square.
@@ -255,11 +258,11 @@ namespace PierBuilder
                 path=new Paths64{Local(ring)};
                 if(down)strip.start=most;else strip.end=most;
             }
-            var ends=new List<(Floor floor,float near,float far)>{(upper,flight.run,flight.run+Onto),(lower,-gap-Onto,-gap)};
+            var ends=new List<(Floor floor,float near,float far)>{(upper,end,end+Onto),(lower,-gap-Onto,-gap)};
             foreach(var (floor,near,far) in ends)if(floor!=null)
                 path.AddRange(Clipper.Intersect(Box(flight,strip.half,near,far),floor.bare,FillRule.NonZero));
             strip.path=Clipper.Union(path,FillRule.NonZero);
-            strip.start=Math.Min(strip.start,-gap-Onto);strip.end=Math.Max(strip.end,flight.run+Onto);
+            strip.start=Math.Min(strip.start,-gap-Onto);strip.end=Math.Max(strip.end,end+Onto);
             strips.Add(strip);
         }
         // Heights of a walk, with points added where a slope begins and ends. The added ones stand out a little,

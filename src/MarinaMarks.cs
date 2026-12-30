@@ -5,7 +5,8 @@ using UnityEngine;
 namespace PierBuilder
 {
     // Boat: a place that is filled and whose model is there. Missing: filled, but the model is gone. Free: open and not filled.
-    internal enum MarkKind { Axis, Arrow, Boat, Missing, Free }
+    // Barred: closed by the player.
+    internal enum MarkKind { Axis, Arrow, Boat, Missing, Free, Barred }
 
     // One line of the preview in plan. Drawn every frame, stored nowhere.
     internal struct Mark
@@ -26,7 +27,7 @@ namespace PierBuilder
             foreach(var section in scene.sections){
                 Direction(section,marks);
                 foreach(var b in layout.all)if(b.branch==section.id&&b.Open)
-                    marks.Add(new Mark{kind=!b.filled?MarkKind.Free:b.visible?MarkKind.Boat:MarkKind.Missing,section=section,berth=b,points=b.hull,closed=true});
+                    marks.Add(new Mark{kind=b.barred?MarkKind.Barred:!b.filled?MarkKind.Free:b.visible?MarkKind.Boat:MarkKind.Missing,section=section,berth=b,points=b.hull,closed=true});
             }
             return marks;
         }

@@ -48,20 +48,21 @@ namespace PierBuilder
                 if(adding&&shapes.Count>0){StopAdding();return;}
                 if(Editing||shapes.Count==0)return;
                 var lastPart=shapes[shapes.Count-1];
-                shapes.RemoveAt(shapes.Count-1);
+                shapes.RemoveAt(shapes.Count-1);reopened=lastPart;if(shapes.Count==0)DropMarina();
                 style=lastPart.style.Copy();MatchCard();
                 if(lastPart.axis!=null&&lastPart.axis.Count>0)ReopenPath(lastPart);
                 else{pathMode=false;adding=true;draft.points.Clear();draft.points.AddRange(lastPart.points);}
                 activeContour=shapes.Count;startedFrom=-1;DrawingEnabled=true;last=null;dirty=true;Status="";return;
             }
             draft.points.RemoveAt(Count-1);style.Ensure(Count);if(!style.openEntry&&shapes.Count==0)ResetEntrance();last=null;dirty=true;
-            if(Count==0)ClearStartAxis();
+            if(Count==0){ClearStartAxis();reopened=null;}
             if(Count==0&&shapes.Count==0)ResetDraft();
             Status="";
         }
         protected override JobHandle OnUpdate(JobHandle deps){
             var k=Keyboard.current;var mouse=Mouse.current;
             if(!Ready||!Active||k==null||mouse==null||!Init())return deps;
+            overBerth=null;
             if(confirming){
                 if(removeNow||k.escapeKey.wasPressedThisFrame||mouse.rightButton.wasPressedThisFrame)ResolveRemoval(removeNow);
                 return deps;
@@ -97,6 +98,7 @@ namespace PierBuilder
             // From here on the two modes part: the walkway has its own clicks, snaps and finish in PathDrawing.cs.
             if(pathMode){PathUpdate(mouse,pos,blocked,k.shiftKey.isPressed);return deps;}
             if(pathTrail!=null)pathTrail.Hide();
+            if(BerthInput(mouse,pos,blocked))return deps;
             if(!blocked&&!PointsOn&&mouse.leftButton.wasPressedThisFrame&&PickContour(pos))return deps;
             // One step at a time: a new contour never changes the ready ones, and their points never start a new one.
             switch(Step){

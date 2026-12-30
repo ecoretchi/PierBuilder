@@ -66,8 +66,15 @@ namespace PierBuilder
         // Why nothing can be built here.
         internal string reason;
         internal Flight flight;
+        // Whether the flight has something to put rails on, and whether they are there.
+        internal bool railable,railed;
+        // Whether the climb can lie on either contour, the share of it on the other one, and whether it is not where the player wants it.
+        internal bool movable,displaced;
+        internal float shift;
         // Stands where no flight fits. The exit still leads nowhere, so the reason stays.
         internal Ladder ladder;
+        // Why there is no ladder, where one could be looked for.
+        internal string unhung;
         internal Vector2 Along=>new Vector2(-outward.y,outward.x);
         internal Vector2 At(float side,float depth)=>center+new Vector2(-outward.y,outward.x)*side+outward*depth;
         internal List<Vector2> Box(float near,float far)=>new List<Vector2>{
@@ -75,9 +82,9 @@ namespace PierBuilder
     }
 
     // Stairs appear by themselves where an exit is, and nowhere else. An exit on a side shared with a contour leads
-    // to that contour, otherwise to the nearest path or sidewalk straight ahead, otherwise down to dry land.
+    // to that contour, otherwise to the nearest path, sidewalk or contour straight ahead, otherwise down to dry land.
     // Nothing here is saved: the exits and the heights are, and the stairs follow from them.
-    internal static class Stairs
+    internal static partial class Stairs
     {
         // Higher than this nobody builds stairs by itself, and further than this no path is looked for.
         internal const float Most=5f,Reach=12f;
@@ -118,6 +125,8 @@ namespace PierBuilder
                 text.Append(link.partA).Append('>').Append(link.partB).Append(' ').Append(f.kind);
                 foreach(float value in new[]{f.foot.x,f.foot.y,f.inward.x,f.inward.y,f.width,f.run,f.approach,f.low,f.high})
                     text.Append(' ').Append(Mathf.RoundToInt(value*100));
+                if(f.rail>0)text.Append(" r").Append(f.rail);
+                if(f.shore!=null)foreach(var q in f.shore)text.Append(' ').Append(Mathf.RoundToInt(q.x*100)).Append(' ').Append(Mathf.RoundToInt(q.y*100));
                 text.Append(';');
             }
             // Waves move the water a little all the time.
@@ -152,15 +161,34 @@ namespace PierBuilder
                         if(Hang(aim)||aim.waiting)return;
                         aim.reason=null;
                     }
-                    if(!Walk(plan,aim,edge,site,flights))Down(plan,aim,edge,site,flights);
+                    bool across=Across(plan,aim,out var bank);
+                    if(!Walk(plan,aim,edge,site,flights,across?bank.axis:Reach)&&!(across&&Bridge(plan,aim,edge,site,bank,links,flights)))Down(plan,aim,edge,site,flights);
                 }
-                if(aim.flight==null||flights.Contains(aim.flight))return;
-                links.Add(new Link{partA=aim.part,partB=aim.neighbour,flight=aim.flight});flights.Add(aim.flight);
+                if(aim.flight==null)return;
+                // Two entrances may share a flight, then rails asked for by either are there.
+                int asked=plan.parts[aim.part].style.entries[aim.entry].rail;
+                if(asked>0)aim.flight.rail=aim.flight.rail==0?asked:Math.Min(aim.flight.rail,asked);
+                if(flights.Contains(aim.flight))return;
+                bool back=aim.flight.back;
+                links.Add(new Link{partA=back?aim.neighbour:aim.part,partB=back?aim.part:aim.neighbour,flight=aim.flight});flights.Add(aim.flight);
+            }
+            foreach(var aim in aims){
+                aim.railable=aim.flight!=null&&!aim.flight.bare&&aim.flight.kind!=FlightKind.Flat;
+                aim.movable=aim.railable&&aim.neighbour>=0&&aim.flight.shore==null;
+                if(aim.movable){
+                    float lower=aim.flight.Lower,asked=plan.parts[aim.part].style.entries[aim.entry].shift-1;
+                    aim.shift=aim.delta<0?lower:1-lower;
+                    // A few centimetres at the ends are left out on purpose.
+                    aim.displaced=asked>=0&&Math.Abs(aim.shift-asked)*aim.flight.run>Flight.Bite+.01f;
+                    if(asked>=0&&!aim.displaced)aim.shift=asked;
+                }
+                aim.railed=aim.railable&&aim.flight.Railed(plan.parts[links.Find(link=>link.flight==aim.flight).Owner].style);
             }
             // Ladders come after all the flights, so they never take the place of one.
             foreach(var aim in aims)if(aim.ladder==null)Hang(aim);
             bool Hang(Aim aim){
-                aim.ladder=Ladder.At(aim,plan.Level(aim.part),site,(box,level)=>Clear(plan,box,site)==null&&Lies(site,box,level,plan.Level(aim.part),null)==null
+                var entry=plan.parts[aim.part].style.entries[aim.entry];
+                aim.ladder=Ladder.At(aim,plan.Level(aim.part),site,Ladder.Length(entry),Asked(plan,aim)==Way.Ladder||entry.ladder>0,(box,level)=>Clear(plan,box,site)==null&&Lies(site,box,level,plan.Level(aim.part),null)==null
                     &&!flights.Exists(o=>Join.InteriorsOverlap(o.Body(),box))&&!links.ladders.Exists(o=>(o.center-aim.center).magnitude<Ladder.Wide));
                 if(aim.ladder!=null)links.ladders.Add(aim.ladder);
                 return aim.ladder!=null;
@@ -193,6 +221,27 @@ namespace PierBuilder
                 if(d<best){best=d;way=Flying(next.style.DoorWay(entry));}
             }
             return way;
+        }
+        // Shares of the climb on the lower deck, in the order they are tried. Where the player's place is too narrow, the nearest one that fits.
+        static float[] Places(Part own,Part next,int edge,Aim aim,float width){
+            float share=own.style.entries[aim.entry].shift-1;
+            if(share<0){
+                // The entrance of the other contour in this very place has the same stairs.
+                float best=float.MaxValue;next.style.Ensure(next.points.Count);
+                foreach(var entry in next.style.entries){
+                    var there=new Aim();
+                    if(entry.shift<1||entry.edge!=edge||!Spot(next,entry,there))continue;
+                    float d=(there.center-aim.center).magnitude;
+                    if(d<best&&d<(there.width+width)*.5f){best=d;share=2-entry.shift;}
+                }
+            }
+            if(share<0)return new[]{0f,1f};
+            share=Mathf.Clamp01(share);
+            float low=aim.delta<0?share:1-share;
+            var places=new List<float>{0,.25f,.5f,.75f,1};
+            places.Sort((a,b)=>{int by=Math.Abs(a-low).CompareTo(Math.Abs(b-low));return by!=0?by:a.CompareTo(b);});
+            places.Remove(low);places.Insert(0,low);
+            return places.ToArray();
         }
         // What stands at an exit, as the panel names it.
         internal static string Kind(Aim aim)=>
@@ -232,12 +281,13 @@ namespace PierBuilder
                     // The choice of the player comes first, and steps where a ramp has no room.
                     var wish=Wish(plan,aim);if(wish==Way.Auto)wish=Facing(next,k,aim.center);
                     if(wish==Way.Ramp&&Math.Abs(contact.delta)<=Flight.FlatRise+.0001f)wish=Way.Auto;
+                    var places=Places(own,next,k,aim,width);
                     foreach(var way in wish==Way.Ramp?new[]{Way.Ramp,Way.Steps}:new[]{wish})foreach(float share in Shares){
                         float slim=Math.Max(Flight.MinWidth,width*share),spare=(width-slim)*.5f/whole.magnitude;
                         foreach(float shift in Shifts){
                             if(shift!=0&&spare<.0001f)break;
-                            foreach(bool outside in new[]{false,true}){
-                                aim.flight=Flight.Create(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),way,slim,out var why,others,seat+spare*shift,outside,Slope);
+                            foreach(float place in places){
+                                aim.flight=Flight.Create(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),way,slim,out var why,others,seat+spare*shift,false,Slope,place);
                                 if(aim.flight!=null){aim.reason=null;return true;}
                                 aim.reason=aim.reason??why;
                             }
@@ -253,11 +303,11 @@ namespace PierBuilder
             NoFloor="За выходом на настиле нет места для площадки";
 
         // The nearest path or sidewalk straight ahead that can be reached.
-        static bool Walk(Plan plan,Aim aim,int edge,Site site,List<Flight> others){
+        static bool Walk(Plan plan,Aim aim,int edge,Site site,List<Flight> others,float most){
             if(site?.lanes==null)return false;
             var found=new List<(float free,float axis,float far,Lane lane,float level)>();
             foreach(var lane in site.lanes)
-                if(Ahead(aim,lane,out float free,out float axis,out float far,out float level)&&free<=Reach)found.Add((free,axis,far,lane,level));
+                if(Ahead(aim,lane,out float free,out float axis,out float far,out float level)&&free<=most)found.Add((free,axis,far,lane,level));
             found.Sort((a,b)=>a.free.CompareTo(b.free));
             foreach(var (free,axis,far,lane,level) in found){
                 var target=aim.At(0,axis);
@@ -500,8 +550,8 @@ namespace PierBuilder
         }
         // Not over a road, not through anything that stands there and not through a contour, whatever its height.
         static string Clear(Plan plan,List<Vector2> area,Site site){
-            if(site.roads!=null)foreach(var road in site.roads)if(Join.InteriorsOverlap(area,road))return Crossing;
-            if(site.obstacles!=null)foreach(var item in site.obstacles)if(Join.InteriorsOverlap(area,item))return Blocked;
+            if(site?.roads!=null)foreach(var road in site.roads)if(Join.InteriorsOverlap(area,road))return Crossing;
+            if(site?.obstacles!=null)foreach(var item in site.obstacles)if(Join.InteriorsOverlap(area,item))return Blocked;
             foreach(var part in plan.parts)if(Join.InteriorsOverlap(area,part.points))return Blocked;
             return null;
         }

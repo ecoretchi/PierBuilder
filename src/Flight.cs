@@ -31,6 +31,12 @@ namespace PierBuilder
         internal FlightKind kind;
         internal float width,low,high,run;
         internal bool outside;
+        // Metres of a climb between two contours that stand on the lower deck, the rest is cut into the upper one. Zero when all of it lies on one side.
+        internal float over;
+        // Less than this on either side is not worth a cut.
+        internal const float Bite=.15f;
+        // Share of the climb on the lower deck.
+        internal float Lower=>outside?1:run>0?over/run:0;
         // Middle of the foot as a share of the upper contour's own edge.
         internal float seat;
         internal Vector2 foot,along,inward;
@@ -56,7 +62,11 @@ namespace PierBuilder
         // Ends of the gap in the rails, on the upper edge.
         internal void Opening(out Vector2 from,out Vector2 to){
             if(kind==FlightKind.Flat){from=contact.from;to=contact.to;}
-            else{from=At(-width*.5f,0);to=At(width*.5f,0);}
+            else{
+                // Stairs on the lower deck start away from the border of the two.
+                float border=contact.edgeB>=0&&shore==null?Lower*run:0;
+                from=At(-width*.5f,border);to=At(width*.5f,border);
+            }
         }
         // The zone with room for the rails on both sides of it.
         internal List<Vector2> Room(){
@@ -81,6 +91,29 @@ namespace PierBuilder
         internal bool bare;
         // The corner between the end of the floor and such a path, at the height of the outer end.
         internal List<Vector2> wedge;
+        // Ends of the opening in the far contour of a bridge over a gap, null for every other flight. slack: how much further
+        // the far edge is on its other side. back: the climb lies in the far contour, so that one is part A of the link.
+        internal List<Vector2> shore;
+        internal float slack;
+        internal bool back;
+        // Turns a flight that leaves the deck into a bridge to the edge of another contour.
+        internal void Land(int other,List<Vector2> ends,float lean,bool from){
+            contact.edgeB=other;shore=ends;slack=lean;back=from;
+            zone=Box(-Clear-(UpperIsB?0:slack),run+Clear+(UpperIsB?slack:0));
+        }
+        // What its entrances say about rails, the same numbers as Opening.rail.
+        internal int rail;
+        internal bool Railed(Style look)=>rail==0?look.rail:rail==1;
+        // The look of the contour with the rails this flight should have. A contour without rails lends no pattern, so they are the plain custom ones.
+        internal Style Look(Style look){
+            if(Railed(look)==look.rail)return look;
+            var own=look.Copy();own.rail=!look.rail;
+            if(own.rail){
+                own.railBar=true;own.railBaluster=own.railV=own.railCross=false;
+                own.railHeight=1.05f;own.railMid=own.railHeight*.48f;own.railStep=2;
+            }
+            return own;
+        }
         // A flight that leaves the deck: down or up, it starts at the edge and never covers the deck itself. center is on the edge.
         internal static Flight Out(int edge,Vector2 center,Vector2 along,Vector2 outward,float width,float deck,float end,int steepness=0,float reach=0){
             float rise=Math.Abs(end-deck);bool up=end>deck;
@@ -106,7 +139,7 @@ namespace PierBuilder
         // Metres the flight goes past the edge of the deck.
         internal float Beyond=>within?approach:run;
         // Where the deck begins, as a depth of a flight that is cut into it.
-        internal float Start=>within&&!outside?approach:0;
+        internal float Start=>over>0?over:within&&!outside?approach:0;
         // The same climb as Out makes, moved back into the deck by its own length.
         internal static Flight Into(int edge,Vector2 center,Vector2 along,Vector2 outward,float width,float deck,float end,int steepness=0,float free=0){
             float steps=Out(edge,center,along,outward,width,deck,end,steepness).run;
@@ -132,7 +165,7 @@ namespace PierBuilder
 
         // seat keeps the place chosen by the player; without it the middle of the contact is tried first.
         internal static Flight Create(List<Vector2> a,int edgeA,float heightA,List<Vector2> b,int edgeB,float heightB,
-            Way way,float width,out string reason,List<Flight> others=null,float? seat=null,bool outside=false,int steepness=0){
+            Way way,float width,out string reason,List<Flight> others=null,float? seat=null,bool outside=false,int steepness=0,float split=0){
             reason=null;
             if(!Contact.Find(a,edgeA,heightA,b,edgeB,heightB,out var contact)){reason="Настилы не соприкасаются сторонами";return null;}
             float rise=Math.Abs(contact.delta);
@@ -159,6 +192,10 @@ namespace PierBuilder
                 var next=new Flight{outside=outside&&!flat,contact=contact,kind=option.kind,slope=option.slope,width=width,along=along,inward=inward,
                     low=Math.Min(heightA,heightB),high=Math.Max(heightA,heightB)};
                 next.Lay();
+                if(!flat&&split>0){
+                    float over=split*next.run;
+                    if(next.run-over<Bite)next.outside=true;else if(over>=Bite)next.over=over;
+                }
                 for(int i=0;i<(seat.HasValue?1:Seats.Length);i++){
                     next.seat=seat.HasValue?Mathf.Clamp(seat.Value,first,last):Mathf.Lerp(first,last,Seats[i]);
                     next.foot=start+span*next.seat;
@@ -167,6 +204,12 @@ namespace PierBuilder
                         int block=next.Blocked(ring,floor,others);
                         if(block==0){reason=null;return next;}
                         worst=Math.Max(worst,block);continue;
+                    }
+                    if(next.over>0){
+                        next.Stand(next.foot+inward*(next.run-next.over));
+                        int stop=next.Astride(ring,floor,others);
+                        if(stop==0){reason=null;return next;}
+                        worst=Math.Max(worst,stop);continue;
                     }
                     next.cut=flat?null:next.Box(0,next.run);
                     next.lean=(next.Apart(1,floor,floorEdge)-next.Apart(-1,floor,floorEdge))*.5f;
@@ -182,7 +225,7 @@ namespace PierBuilder
                 }
                 reason=worst==3?"Проход пересекается с соседним":
                     worst==2?"Перед "+(next.slope>0?"трапом":"лестницей")+" на нижнем настиле нужно "+Metres(Clear)+" свободного места":
-                    (next.slope>0?"Трапу":"Лестнице")+" нужно "+Metres(next.run+Clear)+" вглубь верхнего настила при ширине "+Metres(width);
+                    (next.slope>0?"Трапу":"Лестнице")+" нужно "+Metres(next.run-next.over+Clear)+" вглубь верхнего настила при ширине "+Metres(width);
             }
             return null;
         }
@@ -222,6 +265,13 @@ namespace PierBuilder
         int Blocked(List<Vector2> ring,List<Vector2> floor,List<Flight> others){
             if(!Join.Covers(floor,Box(-Clear,run-Join.Touch)))return 2;
             if(!Join.Covers(ring,Box(run,run+Clear)))return 1;
+            if(others!=null)foreach(var other in others)if(other!=null&&Join.InteriorsOverlap(zone,other.zone))return 3;
+            return 0;
+        }
+        // The same for a climb that lies on both decks.
+        int Astride(List<Vector2> ring,List<Vector2> floor,List<Flight> others){
+            if(!Join.Covers(floor,Box(-Clear,over-Join.Touch)))return 2;
+            if(!Join.Covers(ring,Box(over,run+Clear)))return 1;
             if(others!=null)foreach(var other in others)if(other!=null&&Join.InteriorsOverlap(zone,other.zone))return 3;
             return 0;
         }

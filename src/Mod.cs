@@ -29,6 +29,7 @@ namespace PierBuilder
             updateSystem.UpdateBefore<PierBulldoze,ToolSystem>(SystemUpdatePhase.MainLoop);
             updateSystem.UpdateAt<PierTool>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAfter<PierPropLift,Game.Common.ModificationBarrier1>(SystemUpdatePhase.Modification1);
+            updateSystem.UpdateBefore<PierRoutesOn,TrafficRoutesSystem>(SystemUpdatePhase.Modification2);updateSystem.UpdateAfter<PierRoutesOff,TrafficRoutesSystem>(SystemUpdatePhase.Modification2);
             updateSystem.UpdateAt<PierSpotSweep>(SystemUpdatePhase.ModificationEnd);
             updateSystem.UpdateAt<PierOverlay>(SystemUpdatePhase.Rendering);
             updateSystem.UpdateAt<PierMeasurement>(SystemUpdatePhase.UITooltip);
@@ -51,6 +52,7 @@ namespace PierBuilder
             tool.FinishRails();
             tool.FinishStairs();
             tool.KeepExits();
+            tool.KeepBoats();
             tool.RefreshRailColors();
             tool.RestoreParks();
             tool.ConnectParks();
@@ -95,7 +97,7 @@ namespace PierBuilder
             InitAreas();
             parks=World.GetOrCreateSystemManaged<ParkCatalog>();
             World.GetOrCreateSystemManaged<PierFenceCatalog>();
-            World.GetOrCreateSystemManaged<PierBoatCatalog>();
+            InitBoats();
             citySystem=World.GetOrCreateSystemManaged<Game.Simulation.CitySystem>();
             InitRails();
             railChoices=null;
@@ -111,12 +113,12 @@ namespace PierBuilder
             loaded=false;Hovered=null;Controller.hover=false;
             ResetDraft();
             EndSelection();
-            store.Clear();surfaces.Clear();extraAreas.Clear();ForgetStairs();attachId=0;restore=false;railsPending=false;restoreWait=0;railChoices=null;ClearPreviewRails();
+            store.Clear();surfaces.Clear();extraAreas.Clear();boatsDue.Clear();ForgetStairs();attachId=0;restore=false;railsPending=false;restoreWait=0;railChoices=null;ClearPreviewRails();
             if(mats!=null)foreach(var m in mats)UnityEngine.Object.Destroy(m);
             mats=null;
         }
         void ResetDraft(){
-            zonePreview=null;
+            zonePreview=null;DropMarina();reopened=null;
             removingContour=-1;confirming=false;confirmReset=false;removeNow=false;bulldozer=null;placing=false;candidate=-1;
             if(preview!=null){preview.Dispose();preview=null;}
             if(pathTrail!=null){pathTrail.Dispose();pathTrail=null;}
@@ -183,6 +185,7 @@ namespace PierBuilder
             previewPlan=plan;
             Draw(preview,plan,null,!native,links);
             PreviewZones(plan,links);
+            SyncMarina(links);
             pace.Took(UnityEngine.Time.unscaledTime,(float)watch.Elapsed.TotalSeconds,native?.1f:0);
         }
         // The game sometimes takes the rails of a preview away. Only they are put back, the deck is still right.
@@ -207,12 +210,17 @@ namespace PierBuilder
                 }
             }catch(Exception ex){ClearExtras(area,true);ClearBenches(area,true);ClearRails(area,true);if(EntityManager.Exists(area))EntityManager.DestroyEntity(area);structure.Dispose();PierLog.Error(ex);Status="Ошибка мода. Подробности в журнале: Настройки, PierBuilder, «Открыть журнал».";return false;}
             string kept=NameOf(editing);
-            if(editing!=null)Retire(editing.Id);
+            if(editing!=null){
+                if(surfaces.TryGetValue(editing.Id,out var before))HandBoats(before,area);
+                Retire(editing.Id);
+            }
             selected=store.Commit(editing,plan,plan.parts[0].style,structure);
             Remember(selected.Id,links,aims);
             if(area!=Unity.Entities.Entity.Null)surfaces[selected.Id]=area;
             if(kept.Length>0)RenamePier(selected.Id,kept);
-            editing=null;drag=-1;return true;
+            editing=null;drag=-1;
+            ShowBoats(area,true);PlaceBoats(selected,false);
+            return true;
         }
     }
 }

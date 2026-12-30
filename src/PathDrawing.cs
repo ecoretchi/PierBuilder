@@ -52,6 +52,7 @@ namespace PierBuilder
         void UndoPath(){
             // The path never reopens a finished contour: with no points left it only gives the drawing back.
             if(pathAxis.Count>0)pathAxis.RemoveAt(pathAxis.Count-1);else pathMode=false;
+            if(pathAxis.Count==0)reopened=null;
             last=null;dirty=true;Status="";
         }
         void ReopenPath(Part part){
@@ -68,7 +69,7 @@ namespace PierBuilder
             style.FitRim(outline);
             var error=ContourError(outline,style);
             if(error!=null){Status=error;return false;}
-            shapes.Add(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth});
+            shapes.Add(Again(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth}));
             pathAxis.Clear();
             pathMode=false;
             if(pathTrail!=null)pathTrail.Hide();

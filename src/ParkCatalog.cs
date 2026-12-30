@@ -86,6 +86,8 @@ namespace PierBuilder
             var costs=gate.AddOrGetComponent<ServiceConsumption>();
             costs.m_Upkeep=upkeep;
             costs.m_WaterConsumption=0;costs.m_ElectricityConsumption=0;costs.m_GarbageAccumulation=0;costs.m_TelecomNeed=0;
+            // Zero hazard stops random fires, fire from neighbours and lightning. Without this component the game takes 100.
+            gate.AddOrGetComponent<DestructibleObject>().m_FireHazard=0;
             var place=gate.AddOrGetComponent<PlaceableObject>();
             place.m_ConstructionCost=0;place.m_XPReward=0;
             var park=gate.AddOrGetComponent<Park>();

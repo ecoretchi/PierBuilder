@@ -26,6 +26,8 @@ namespace PierBuilder
         internal float interval=3,fill=1;
         internal bool random=true;
         internal int seed;
+        // Spots on the water the player keeps free: a place with one of them inside takes no boat.
+        internal List<Vector2> bars=new List<Vector2>();
     }
 
     // A chosen type by the measures the layout was made for. A model that is
@@ -63,6 +65,8 @@ namespace PierBuilder
         // Chosen for every open berth, filled or not.
         internal int type=-1;
         internal bool filled,visible;
+        // Closed by the player. It still holds its room and its turn in the filling, so no other boat moves.
+        internal bool barred;
         // Outline of the chosen boat, the origin of its prefab and the direction of its local z.
         // Which end is the bow is not known, so the direction says nothing about it.
         internal Vector2 origin,forward;
@@ -270,7 +274,10 @@ namespace PierBuilder
             if(Hits(hull,m.zones))return BerthIssue.Passage;
             // The interval is a matter of one pontoon. Boats of another one stay a fender away.
             var own=Box(berth,across,away,Math.Min(Interval(branch),Fender));var foreign=Box(berth,across,away,Fender);
-            foreach(var other in taken)if(Join.InteriorsOverlap(other.branch==branch.id?own:foreign,other.hull))return BerthIssue.Boat;
+            foreach(var other in taken){
+                var mine=other.branch==branch.id?own:foreign;
+                if(!Apart(mine,other.hull)&&!Apart(other.hull,mine)&&Join.InteriorsOverlap(mine,other.hull))return BerthIssue.Boat;
+            }
             if(!model.TryDraft(out float draft))return BerthIssue.UnknownDraft;
             float need=draft+(Finite(m.underKeel)?Math.Max(0,m.underKeel):0);
             if(m.depth==null)return BerthIssue.UnknownDepth;
@@ -286,7 +293,22 @@ namespace PierBuilder
             return shallow?BerthIssue.Shallow:unknown?BerthIssue.UnknownDepth:BerthIssue.None;
         }
         static bool Hits(List<Vector2> hull,List<List<Vector2>> areas){
-            if(areas!=null)foreach(var area in areas)if(Join.InteriorsOverlap(hull,area))return true;
+            if(areas!=null)foreach(var area in areas)if(!Apart(hull,area)&&Join.InteriorsOverlap(hull,area))return true;
+            return false;
+        }
+        // A side of the box with the whole area beyond it. Tells most of the pairs apart without cutting outlines.
+        static bool Apart(List<Vector2> box,List<Vector2> area){
+            if(area==null||area.Count<3)return true;
+            var middle=(box[0]+box[2])*.5f;
+            for(int i=0;i<4;i++){
+                var a=box[i];var span=box[(i+1)%4]-a;var out1=new Vector2(-span.y,span.x);
+                // A millimetre of rounding. The exact test forgives five.
+                float slack=-.001f*span.magnitude;
+                if(Vector2.Dot(middle-a,out1)>0)out1=-out1;
+                bool beyond=true;
+                for(int k=0;k<area.Count&&beyond;k++)beyond=Vector2.Dot(area[k]-a,out1)>=slack;
+                if(beyond)return true;
+            }
             return false;
         }
 
@@ -295,20 +317,26 @@ namespace PierBuilder
             foreach(var b in open){
                 b.type=branch.random?Draw(branch,b):Turn(usable,b);
                 Seat(branch,b);
+                b.barred=Barred(branch.bars,b.hull);
             }
             // The filled berths are the first ones in an order that depends on the seed and the keys alone:
             // a higher filling adds boats and moves none.
             var order=new List<Berth>(open);
             order.Sort((a,b)=>{int by=Hash(branch.seed,"fill",a.key).CompareTo(Hash(branch.seed,"fill",b.key));return by!=0?by:string.CompareOrdinal(a.key,b.key);});
-            var count=new BerthCount{capacity=open.Count,filled=(int)Math.Floor(open.Count*(Finite(branch.fill)?Mathf.Clamp01(branch.fill):0)+.5f)};
-            for(int i=0;i<count.filled;i++){
-                order[i].filled=true;
+            int full=(int)Math.Floor(open.Count*(Finite(branch.fill)?Mathf.Clamp01(branch.fill):0)+.5f);
+            var count=new BerthCount{capacity=open.FindAll(b=>!b.barred).Count};
+            for(int i=0;i<full;i++){
+                if(order[i].barred)continue;
+                order[i].filled=true;count.filled++;
                 order[i].visible=branch.types[order[i].type].here;
                 if(order[i].visible)count.visible++;
             }
             counts[branch.id]=count;
             Capacity+=count.capacity;Filled+=count.filled;Visible+=count.visible;
         }
+        internal static bool Barred(List<Vector2> bars,List<Vector2> hull)=>bars.Exists(q=>Picking.Contains(hull,q));
+        // The spot that closes a place: near the edge, in the middle of it, so a boat of any size there covers it.
+        internal static Vector2 Bar(Berth b)=>b.edge+b.outward*(Fender+Math.Min(1,(b.hull[2]-b.hull[1]).magnitude*.5f));
         // The highest draw of the types wins. A new type only takes berths over, the others keep their boats.
         static int Draw(Branch m,Berth b){
             int best=-1;ulong top=0;

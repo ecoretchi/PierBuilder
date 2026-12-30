@@ -7,7 +7,7 @@ description: 'How Cities: Skylines II is built and how a mod changes it. Use whe
 
 A mod is a .NET assembly the game loads through `Game.Modding.IMod`.
 City state lives in ECS components that systems change in phases the game schedules itself, and most content is prefab data.
-This skill holds a working loop and the traps an agent meets with the decompile open; look everything else up in the decompile each time.
+This skill holds a working loop and the traps an agent meets with the decompile open; look everything else up each time, the wiki first and the decompile after it, as "Which source answers what" says.
 
 ## Trap reports
 
@@ -52,6 +52,15 @@ Asked to turn reports off, write `Trap reports: off` into the setup record.
 6. On a surprise, stop, establish what the game really does, and note it as a trap candidate.
 
 ## Which source answers what
+
+To learn how something in the game works, go in this order and stop at the first source that answers:
+
+1. The wiki: [Modding](https://cs2.paradoxwikis.com/Modding) and the pages it links, such as [PrefabSystem](https://cs2.paradoxwikis.com/PrefabSystem).
+2. The community [code reference](https://ps1ke.github.io/Cities-Skylines-2-Modding-Guide/), one page per game type, and its local counterpart `C:\Users\McGee\source\cs2-docs\guide`. A web search for the type or field name finds the page.
+3. `Game.dll` itself, when the first two are silent, too general or contradict each other. Decompile only the types in question.
+
+A wiki page may describe an older game version. Before code relies on an exact condition or number from it, confirm that one spot in `Game.dll`.
+In the reply, say which source gave the answer.
 
 - The decompile answers for anything C# names.
   Its tree is `src/<Assembly>/<Namespace>/<Type>.cs` with a few files one level up, so search `src/**`; `SystemOrder.cs` holds every phase registration the game makes.

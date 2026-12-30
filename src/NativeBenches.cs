@@ -46,7 +46,7 @@ namespace PierBuilder
                     EntityManager.AddComponent<Updated>(e);
                 }
             }
-            ShowRails(id,visible);
+            ShowRails(id,visible);ShowBoats(area,visible);
         }
         // Snapshot before structural changes. A saved link is keyed by the
         // deterministic bench index, independent of stool and railing geometry.

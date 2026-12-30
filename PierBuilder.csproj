@@ -18,6 +18,7 @@
     <Copy SourceFiles="$(PkgClipper2)/lib/netstandard2.0/Clipper2Lib.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(PkgClipper2)/License.txt" DestinationFiles="$(OutDir)Clipper2-LICENSE.txt" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(PkgLib_Harmony)\lib\net472\0Harmony.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(PkgLib_Harmony)\LICENSE" DestinationFiles="$(OutDir)Harmony-LICENSE.txt" SkipUnchangedFiles="true" />
   </Target>
   <ItemGroup><PackageReference Include="Clipper2" Version="2.0.0" GeneratePathProperty="true" /></ItemGroup>
 </Project>

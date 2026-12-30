@@ -24,6 +24,7 @@ namespace PierBuilder
         internal Pier Hovered {get;private set;}
         internal void PickFromDefaultTool(){
             Hovered=null;
+            if(!confirming&&!Editing&&!HasDraft&&OpenGate())return;
             var mouse=Mouse.current;
             if(confirming||store.Last==null||Editing||HasDraft||(!Active&&!Removing&&m_ToolSystem.activeTool!=m_DefaultToolSystem)||
                 mouse==null||!Cam)return;

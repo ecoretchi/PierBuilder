@@ -9,7 +9,7 @@ const state={
   attractionMin:1,attractionMax:10,leisureMin:1,leisureMax:30,wellbeingMin:1,wellbeingMax:10,coverageMin:250,coverageMax:2000,capacityMin:100,capacityMax:1000,
   attractionSuggested:4,leisureSuggested:8,wellbeingSuggested:4,coverageSuggested:800,capacitySuggested:300,
   contours:[{name:"1",kind:"piles",on:false},{name:"2",kind:"pontoon",on:true}],
-  doors:[{kind:"stairs",note:null,rise:1.2,width:4,way:0,on:false},{kind:"ramp",note:null,rise:2.4,width:3,way:2,on:true},{kind:"ladder",note:"Жители по ней не ходят",rise:1.9,width:4,way:0,on:false},{kind:"none",note:"Под выходом вода",rise:0,width:4,way:0,on:false}],
+  doors:[{kind:"stairs",movable:true,shifted:true,shift:40,railable:true,railed:true,note:null,rise:1.2,length:2.5,width:4,way:0,on:false},{kind:"ramp",railable:true,railed:false,note:null,rise:2.4,length:2.5,width:3,way:2,on:true},{kind:"ladder",note:"Жители по ней не ходят",rise:1.9,length:2.5,width:4,way:0,on:false},{kind:"none",note:"Под выходом вода",rise:0,length:2.5,width:4,way:0,on:false}],
   styles:[
     {name:"Ясень / Дуб",color:4,color2:1,twoBoards:true},
     {name:"123",color:1,color2:1,twoBoards:false},
@@ -34,7 +34,7 @@ const state={
 // ?card=pier and ?card=park show the card of a built pier instead of the editor.
 const cardKind=new URLSearchParams(location.search).get("card");
 if(cardKind){
-  Object.assign(state,{selected:2,nameable:true,name:"",editing:false,status:"",area:2901,height:529.04,heightTop:533.04,piles:177,benches:10,seats:10,price:94180,upkeep:3450,attraction:3,leisure:7,wellbeing:10,coverage:2400,capacity:850,efficiency:100,maintenance:100,visitors:0,visitorPlaces:80,surface:"Проходы: 1 · Парк: 7 · Связи: 144",service:"Нет связи с тропинкой",railTypes:[{id:"custom",label:"Кастомные перила"},{id:"FenceCityParkHigh01",label:"Парковая ограда"}]});
+  Object.assign(state,{selected:2,nameable:true,name:"",editing:false,status:"",area:2901,height:1.23,heightTop:2.38,piles:177,benches:10,seats:10,price:94180,upkeep:3450,attraction:3,leisure:7,wellbeing:10,coverage:2400,capacity:850,efficiency:100,maintenance:100,visitors:0,visitorPlaces:80,surface:"Проходы: 1 · Парк: 7 · Связи: 144",service:"",railTypes:[{id:"custom",label:"Кастомные перила"},{id:"FenceCityParkHigh01",label:"Парковая ограда"}]});
   Object.assign(state.style,{park:cardKind==="park",railFence:"custom",walking:true});
 }
 let nextTextureNumber=1;
@@ -76,6 +76,7 @@ window["cs2/api"]={
     else if(parts[0]==="railBar"||parts[0]==="railBaluster"||parts[0]==="railV"||parts[0]==="railCross"){style.rail=true;style.railFence="custom";style.railParts=true;if(parts[0]==="railBar")style.railBar=!style.railBar;else if(parts[0]==="railV"){style.railV=!style.railV;style.railCross=false;}else if(parts[0]==="railCross"){style.railCross=!style.railCross;style.railV=false;}else if(!style.railBaluster){if(style.railStep>=.8)style.railPostStep=style.railStep;style.railStep=.25;style.railBaluster=true;}else{style.railBaluster=false;style.railStep=style.railPostStep>=.8?style.railPostStep:2;}}
     else if(parts[0]==="railColor"&&Number.isFinite(num)){if(num<0)style.railColorSet=false;else{style.railColor=num;style.railColorSet=true;}}
     else if(parts[0]==="removeContour"){state.confirming=true;state.confirmReset=false;state.deleteContour=num+1;}
+    else if(command==="routes")state.routes=!state.routes;
     else if(command==="remove"){state.confirming=true;state.confirmReset=false;state.deleteContour=0;}
     else if(command==="reset"){state.confirming=true;state.confirmReset=true;state.deleteContour=0;}
     else if(command==="cancelRemove"){state.confirming=false;state.confirmReset=false;state.deleteContour=0;}
@@ -94,6 +95,9 @@ window["cs2/api"]={
     else if(parts[0]==="doorsMany"){state.doorsMany=!state.doorsMany;if(!state.doorsMany){const first=state.doors.findIndex(item=>item.on);state.doors=state.doors.map((item,i)=>({...item,on:i===first}));}}
     else if(parts[0]==="removeDoor")state.doors.splice(num,1);
     else if(parts[0]==="doorWay")for(const door of state.doors.filter(item=>item.on)){door.way=Number(parts[2]);if(door.kind!=="none"){door.kind=door.way===3&&door.rise<=2.5?"ladder":door.way===2||(door.way!==1&&door.rise>1.8)?"ramp":"stairs";door.note=door.kind==="ladder"?"Жители по ней не ходят":null;}}
+    else if(parts[0]==="doorLadder")for(const door of state.doors.filter(item=>item.on))door.length=Number(parts[2]);
+    else if(parts[0]==="doorShift")for(const door of state.doors.filter(item=>item.on&&item.movable)){door.shifted=Number(parts[2])>=0;door.shift=Math.max(0,Number(parts[2]));}
+    else if(parts[0]==="doorRail")for(const door of state.doors.filter(item=>item.on&&item.railable))door.railed=Number(parts[2])>0;
     else if(parts[0]==="doorWidth")for(const door of state.doors.filter(item=>item.on))door.width=Number(parts[2]);
     else if(parts[0]==="addDoor")state.placing=!state.placing;
     else if(parts[0]==="addContour"){const kind=parts[1]||"piles";state.adding=!(state.adding&&state.addingKind===kind);state.addingKind=kind;}

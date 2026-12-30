@@ -91,18 +91,35 @@ namespace PierBuilder
         }
         static readonly Color Amber=new Color(1,.74f,.25f,.95f);
         // The pontoon being set is bright, the others are dimmed. Boats lie on the water, the direction on the deck.
-        void Marina(MarinaPanel panel){
+        // Places are faint until the cursor is on them: a click closes a place or opens it again.
+        void Marina(MarinaPanel panel,string over){
             var chosen=panel.Chosen;
             foreach(var mark in panel.Marks){
                 bool axis=mark.kind==MarkKind.Axis||mark.kind==MarkKind.Arrow;
+                // Left and right matter only where there are boats.
+                if(axis&&!mark.section.boats.on)continue;
                 float h=axis?mark.section.level:mark.section.water??mark.section.level;
                 var color=axis?Blue:mark.kind==MarkKind.Boat?White:mark.kind==MarkKind.Missing?Amber:Green;
-                if(mark.section!=chosen)color.a*=.45f;
+                bool barred=mark.kind==MarkKind.Barred,hover=!axis&&mark.berth.key==over;
+                if(barred)color=Red;
+                if(axis){if(mark.section!=chosen)color.a*=.45f;}
+                else color.a=hover?1:mark.section==chosen?.5f:.3f;
                 float width=Width(At(mark.points[0],h))*(mark.kind==MarkKind.Boat||mark.kind==MarkKind.Arrow?1.8f:1.2f);
+                if(hover)width*=1.7f;
                 int n=mark.points.Count;
+                if(!axis){
+                    var p=mark.points;float across=(p[1]-p[0]).magnitude;
+                    var tint=color;tint.a=.16f;
+                    if(hover)Line(At((p[0]+p[1])*.5f,h),At((p[2]+p[3])*.5f,h),tint,across);
+                    if(barred){
+                        tint.a=hover?.7f:.4f;
+                        float bar=Mathf.Clamp(Mathf.Min(across,(p[2]-p[1]).magnitude)*.12f,.25f,1);
+                        Line(At(p[0],h),At(p[2],h),tint,bar);Line(At(p[1],h),At(p[3],h),tint,bar);
+                    }
+                }
                 for(int i=mark.closed?0:1;i<n;i++){
                     var a=At(mark.points[(i+n-1)%n],h);var b=At(mark.points[i],h);
-                    if(mark.kind==MarkKind.Free||mark.kind==MarkKind.Missing)buffer.DrawDashedLine(color,new Line3.Segment(a,b),width,4*width,3*width);
+                    if(!axis)buffer.DrawDashedLine(color,new Line3.Segment(a,b),width,4*width,3*width);
                     else Line(a,b,color,width);
                 }
             }
@@ -116,7 +133,7 @@ namespace PierBuilder
             if(t.zonePreview!=null)
                 for(int i=0;i<t.zonePreview.boundaries.Count;i++)
                     Border(t.zonePreview.boundaries[i],t.zonePreview.boundaryLevels[i]+.05f,Green,1.4f);
-            if(t.marina!=null)Marina(t.marina);
+            if(t.marina!=null&&!t.Dragging)Marina(t.marina,t.overBerth);
             if(t.Placing){t.DrawEntrance(this);return;}
             t.DrawOpenDoor(this);
             int rings=t.ShapeCount+(t.Count>0?1:0);
