@@ -37,7 +37,7 @@
 .pb5-active img { opacity:1; }
 .pb-strip .pb5-button { margin-left:3rem; background-color:#222d39; height:26rem; }
 .pb-strip .pb5-button:hover { background-color:#485969; }
-.pb-snaps { display:flex; flex-direction:column; flex-shrink:0; padding:3rem; width:86rem; }
+.pb-snaps { display:flex; flex-direction:column; flex-shrink:0; align-self:flex-start; padding:3rem; width:86rem; }
 .pb-snaprow { display:flex; flex-direction:row; flex-shrink:0; width:80rem; height:40rem; }
 .pb-snaps .pb5-button { flex-shrink:0; width:36rem; height:36rem; margin:2rem; padding:0; }
 .pb-snaps img { margin:0!important; }
@@ -55,22 +55,30 @@
 /* The game has no selector for "without a class", so the closed mark is the plain one and the open section turns it down. */
 .pb-foldmark { width:0; height:0; margin:0 8rem 0 2rem; border-top:4rem solid transparent; border-bottom:4rem solid transparent; border-left:6rem solid #c4cdd6; border-right:0; }
 .pb-foldopen .pb-foldmark { margin:1rem 7rem 0 1rem; border-left:4rem solid transparent; border-right:4rem solid transparent; border-top:6rem solid #c4cdd6; border-bottom:0; }
-.pb-foldbody { display:flex; flex-direction:column; }
+.pb-foldbody,.pb-foldall { position:relative; display:flex; flex-direction:column; flex-shrink:0; }
+.pb-foldall { transition:top .12s ease-out; }
+.pb-foldview { position:relative; display:flex; flex-direction:column; flex:0 1 auto; min-height:0; }
+/* A section that does not fit. The cut reaches over the paddings, so the edge of an open texture tab still meets its window. */
+.pb-foldcut { position:relative; display:flex; flex-direction:column; flex:0 1 auto; min-height:0; margin:0 -15rem 0 -10rem; padding:0 15rem 0 10rem; overflow:hidden; z-index:2; }
+.pb-foldfree { overflow:visible; }
+.pb-foldscroll { position:absolute; right:-10rem; top:0; bottom:0; width:8rem; border-radius:4rem; background-color:#19232d; z-index:3; }
+.pb-foldthumb { position:absolute; left:1rem; right:1rem; min-height:24rem; border-radius:3rem; background-color:#4bc1f5; }
+.pb-foldscroll:hover .pb-foldthumb { background-color:#aff1ff; }
 .pb-foldhead .pb-boardturn { margin:0; }
 .pb-texturehead { margin:4rem 0 0; }
 .pb-foldhead.pb-supports { margin-bottom:2rem; }
 .pb-deck .pb-texturehead { margin-bottom:0; }
 .pb-samples { width:358rem; display:flex; flex-direction:column; min-height:0; }
+/* The height of the panel is set here, not measured: as tall as the price block with its park. */
+.pb-settings { min-height:360rem; }
+.pb-samples,.pb-folds,.pb-railwin { height:360rem; }
 .pb-samples .pb-foldhead { margin:0 0 4rem; flex-shrink:0; }
 .pb-samples .pb-foldbody { margin-bottom:4rem; }
 .pb-samples .pb-contours,.pb-samples .pb-kinds { margin-bottom:4rem; }
 .pb-samplename { margin:0 8rem 0 auto; white-space:nowrap; }
-.pb-stylerow { display:flex; flex-direction:row; align-items:stretch; min-height:0; }
+.pb-stylerow { display:flex; flex-direction:row; align-items:stretch; flex:0 1 auto; min-height:0; }
 .pb-styles { position:relative; flex:1; min-width:0; overflow:hidden; }
 .pb-styleitems { position:relative; display:flex; flex-direction:row; flex-wrap:wrap; }
-.pb-stylescroll { position:relative; width:12rem; margin-left:4rem; background-color:#19232d; border-radius:5rem; }
-.pb-stylethumb { position:absolute; left:2rem; right:2rem; min-height:24rem; border-radius:4rem; background-color:#4bc1f5; }
-.pb-stylescroll:hover .pb-stylethumb { background-color:#aff1ff; }
 .pb-contours { display:flex; flex-direction:row; flex-wrap:wrap; margin:0 0 8rem; }
 .pb-kinds { display:flex; flex-direction:row; margin:0 0 8rem; }
 .pb-kinds .pb5-button { margin-right:4rem; }
@@ -223,7 +231,6 @@
 .pb-railpick { display:flex; flex-direction:column; }
 .pb-railwin { position:relative; }
 .pb-railwin .pb-close { position:static; width:28rem; height:26rem; }
-.pb-railbody { display:flex; flex-direction:column; }
 .pb-rails { display:flex; flex-direction:row; align-items:center; gap:4rem; background-color:transparent; border-radius:5rem; padding:0; margin:2rem 0; }
 .pb-rails .pb5-button { width:28rem; height:28rem; margin:0; padding:0; border:1rem solid transparent; }
 .pb-railtab { position:relative; z-index:2; width:28rem; height:28rem; margin-left:16rem; }
@@ -233,7 +240,9 @@
 .pb-railframe { position:absolute; left:0; top:4rem; right:4rem; bottom:4rem; border:3rem solid #43547a; border-radius:8rem; pointer-events:none; }
 .pb-rails img { margin:0!important; }
 .pb-filter { width:100%; height:28rem; margin:0 0 4rem; padding:0 8rem; border:0; border-radius:5rem; background-color:#19232d; color:#d4e5ee; font-size:13rem; }
-.pb-fencerow { display:flex; flex-direction:row; align-items:stretch; }
+.pb-railbody { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; }
+.pb-railbody .pb-filter { flex-shrink:0; }
+.pb-fencerow { display:flex; flex-direction:row; align-items:stretch; flex:0 1 auto; min-height:0; }
 .pb-fences { position:relative; flex:1; overflow:hidden; background-color:#19232d; border-radius:5rem; padding:2rem; }
 .pb-fenceitems { position:relative; display:flex; flex-direction:column; }
 .pb-fences .pb5-button { width:100%; height:28rem; margin:2rem 0; padding:0 6rem; justify-content:flex-start; }
@@ -327,6 +336,7 @@
 .pb-controls { width:212rem; }
 .pb-controls .pb-heading { font-size:19rem; }
 .pb-controls > .pb5-button { width:100%; height:32rem; justify-content:flex-start; margin-top:6rem; }
+.pb-controls .pb-note { margin-top:4rem; font-size:12rem; line-height:15rem; }
 .pb-controls .pb-trash { background-color:transparent; padding:0; }
 .pb-trash:hover,.pb-confirm .pb-footer .pb5-button:last-child { background-color:#843d43; }
 .pb-entrycount { margin-left:auto; font-weight:bold; }
@@ -435,8 +445,8 @@
 .pb-zones .pb-compactrow { flex-wrap:nowrap; }
 .pb-zones .pb5-slider { width:111rem; margin:0 7rem; height:24rem; }
 .pb-zones .pb5-readout { width:48rem; }
-.pb-pathwidth { margin-top:6rem; }
-.pb-pathwidth .pb5-slider { width:111rem; margin:0 7rem; height:24rem; }
+.pb-pathwidth { display:flex; flex-direction:row; align-items:center; justify-content:space-between; margin-top:4rem; padding:0 4rem; }
+.pb-pathwidth .pb5-slider { width:70rem; margin:0 4rem; height:24rem; }
 .pb-pathwidth .pb5-readout { width:48rem; }
 
 .pb-parkhead .pb-switchrow > div:first-child { font-size:12rem!important; white-space:nowrap; }

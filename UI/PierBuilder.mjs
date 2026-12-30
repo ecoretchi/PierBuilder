@@ -395,7 +395,7 @@ export function sliderStep(x,left,width,steps){
  const fraction=Math.max(0,Math.min(1,(x-left)/Math.max(1,width)));
  return steps[Math.round(fraction*(steps.length-1))];
 }
-const railRow=32,railListMin=128;
+const railRow=32;
 function railQuery(value){return typeof value==="string"?value.trim().toLowerCase():""}
 function railMatches(item,query){
  const q=railQuery(query);
@@ -407,8 +407,8 @@ function railPicker(types,selected,style,setHint,query,setQuery,offset,setOffset
  const prefabs=(types||[]).filter(item=>!customRail(item.id));
  const prefabOn=!customRail(selected);
  const items=prefabs.filter(item=>railMatches(item,query));
- const view=Math.min(Math.max(railListMin,room||0),Math.max(railRow,items.length*railRow+4));
- const max=Math.max(0,items.length*railRow+4-view);
+ const full=Math.max(railRow,items.length*railRow+4),view=Math.min(room||full,full);
+ const max=full-view>1?full-view:0;
  const top=Math.min(max,Math.max(0,typeof offset==="number"?offset:0));
  const thumb=max<=0?100:Math.max(18,100*view/Math.max(view,items.length*railRow+4));
  const thumbTop=max<=0?0:(100-thumb)*top/max;
@@ -468,8 +468,8 @@ function railPicker(types,selected,style,setHint,query,setQuery,offset,setOffset
        onChange:type,onInput:type,
        onMouseDown:e=>{if(e.stopPropagation)e.stopPropagation()},
        onKeyDown:e=>{if(e.stopPropagation)e.stopPropagation()}}),
-     div("pb-fencerow",
-       h("div",{className:"pb-fences",ref:box,style:{height:view+"rem"},onWheel:wheel},
+     h("div",{className:"pb-fencerow",style:{height:full+"rem"}},
+       h("div",{className:"pb-fences",ref:box,onWheel:wheel},
          items.length?h("div",{className:"pb-fenceitems",style:{top:(-top)+"rem"}},
            ...items.map(item=>h("button",{key:item.id,title:item.label,className:"pb5-button"+(selected===item.id?" pb5-active":""),
              onMouseEnter:()=>setHint(item.label),onMouseLeave:()=>setHint(""),
@@ -478,6 +478,77 @@ function railPicker(types,selected,style,setHint,query,setQuery,offset,setOffset
        max>0&&h("div",{className:"pb-fencescroll",title:"Прокрутка",onMouseDown:start},
          h("div",{className:"pb-fencethumb",style:{height:thumb+"%",top:thumbTop+"%"}})))));
  return [buttons,picker];
+}
+// How many pixels one rem takes, by the price block of a known width.
+const remOf=node=>{
+ const costs=node?.closest?.(".pb-body")?.querySelector?.(".pb-costs");
+ return costs?costs.getBoundingClientRect().width/312:0;
+};
+// The game lays a new block out a frame or two later, so the sizes are read again then. They only set the scroll bar: the heights are in the CSS.
+function keepFit(fit){
+ let frame=0;
+ const next=left=>{if(window.requestAnimationFrame)frame=window.requestAnimationFrame(()=>{fit(left===1);if(left>1)next(left-1)})};
+ fit();next(2);
+ window.addEventListener("resize",fit);
+ return ()=>{window.removeEventListener("resize",fit);if(frame&&window.cancelAnimationFrame)window.cancelAnimationFrame(frame)};
+}
+// A whole accordion under one scroll: the headings move away together with the sections. The CSS cuts it from the first frame.
+// "open" lists the open sections. One that has just been opened is brought into sight.
+function FoldScroll({open,children}){
+ const view=R.useRef(null),inner=R.useRef(null),drag=R.useRef(null),was=R.useRef(null),aim=R.useRef(""),at=R.useRef(0);
+ const [size,setSize]=R.useState({full:0,room:0});
+ const [offset,setOffset]=R.useState(0);
+ R.useEffect(()=>()=>{if(drag.current)drag.current()},[]);
+ R.useEffect(()=>{
+  const now=open.split("|");
+  if(was.current)aim.current=now.find(title=>title&&!was.current.includes(title))||"";
+  was.current=now;
+ },[open]);
+ R.useEffect(()=>keepFit(settled=>{
+  const scale=remOf(view.current),node=inner.current;
+  if(!(scale>0)||!node)return;
+  const box=node.getBoundingClientRect(),full=box.height/scale,room=view.current.getBoundingClientRect().height/scale;
+  if(!(room>0))return;
+  if(Math.abs(full-size.full)>.5||Math.abs(room-size.room)>.5)setSize({full,room});
+  if(settled!==true||!aim.current)return;
+  const heads=[...node.children].filter(item=>String(item.className).includes("pb-foldhead"));
+  const i=heads.findIndex(item=>item.querySelector(".pb-fold")?.title===aim.current),place=item=>(item.getBoundingClientRect().top-box.top)/scale;
+  aim.current="";
+  if(i<0)return;
+  const from=place(heads[i]),to=heads[i+1]?place(heads[i+1]):full;
+  if(from<at.current||to>at.current+room)setOffset(Math.max(0,Math.min(from,to-room)));
+ }));
+ const cut=size.full>size.room+1,most=cut?size.full-size.room:0,top=Math.min(most,Math.max(0,offset));
+ at.current=top;
+ const thumb=cut?Math.max(18,100*size.room/size.full):100;
+ const wheel=e=>{
+  if(!cut)return;
+  e.preventDefault?.();e.stopPropagation?.();
+  setOffset(Math.max(0,Math.min(most,top+(e.deltaY||0))));
+ };
+ const start=e=>{
+  if(e.button!==0||!cut)return;
+  e.preventDefault();e.stopPropagation();
+  if(drag.current)drag.current();
+  const rect=e.currentTarget.getBoundingClientRect(),part=thumb/100;
+  // The middle of the thumb follows the mouse.
+  const move=ev=>setOffset(most*Math.max(0,Math.min(1,((ev.clientY-rect.top)/Math.max(1,rect.height)-part/2)/(1-part))));
+  const clear=()=>{
+   window.removeEventListener("mousemove",move);
+   window.removeEventListener("mouseup",clear);
+   window.removeEventListener("blur",clear);
+   drag.current=null;
+  };
+  drag.current=clear;
+  window.addEventListener("mousemove",move);
+  window.addEventListener("mouseup",clear);
+  window.addEventListener("blur",clear);
+  move(e);
+ };
+ // Once it is known to fit, nothing is cut, and the hints over the textures may stand out of it.
+ return h("div",{className:"pb-foldview",ref:view},
+  h("div",{className:"pb-foldcut"+(size.room>0&&!cut?" pb-foldfree":""),onWheel:wheel},h("div",{className:"pb-foldall",ref:inner,style:{top:-top+"rem"}},children)),
+  cut&&h("div",{className:"pb-foldscroll",title:"Прокрутка разделов",onMouseDown:start},h("div",{className:"pb-foldthumb",style:{height:thumb+"%",top:(100-thumb)*top/most+"%"}})));
 }
 function PierSlider({field,rest,value,min,max,step,scale,unit,locked,mark,steps}){
  const [live,setLive]=R.useState(null);
@@ -595,17 +666,13 @@ function Panel(){
  const [railOpen,setRailOpen]=R.useState(false);
  const railDrag=R.useRef(null);
  const railBox=R.useRef(null);
- const [railRoom,setRailRoom]=R.useState(railListMin);
- const [styleScroll,setStyleScroll]=R.useState(0);
- const [styleRoom,setStyleRoom]=R.useState(234);
+ const [railRoom,setRailRoom]=R.useState(278);
  const [compact,setCompact]=R.useState(false);
  const [deckFold,setDeckFold]=R.useState(0);
  const [textureTip,setTextureTip]=R.useState("");
  const [textureTipSide,setTextureTipSide]=R.useState("");
  // Of the picture in the generator settings alone. The pier always takes the board color.
  const [textureMapTint,setTextureMapTint]=R.useState(true);
- const styleView=R.useRef(null);
- const styleDrag=R.useRef(null);
  const [railTintOpen,setRailTintOpen]=R.useState(false);
  const railTintBox=R.useRef(null);
  const railTintKey=R.useRef(null);
@@ -620,68 +687,18 @@ function Panel(){
  // An entrance picked on the pier itself shows its settings, even from under the open templates.
  const pickedDoors=(t.doors||[]).map((item,i)=>item.on?i:"").join(" ").trim();
  R.useEffect(()=>{if(pickedDoors)openSample("Входы")},[pickedDoors]);
- R.useEffect(()=>()=>{if(railDrag.current)railDrag.current();if(styleDrag.current)styleDrag.current()},[]);
+ R.useEffect(()=>()=>{if(railDrag.current)railDrag.current()},[]);
  R.useEffect(()=>{
    const node=nameFocus.current;
    if(!t.namingKind||!node)return;
    if(node.focus)node.focus();
    if(node.select)node.select();
  },[t.namingKind,t.namingIndex]);
- // Where the price block would end on its own. The blocks share one height, so its spare room is left out: else the lists could only grow.
- const costsEnd=panel=>{
-  const costs=panel.parentNode&&panel.parentNode.querySelector&&panel.parentNode.querySelector(".pb-costs");
-  const spare=costs&&costs.querySelector(".pb-space"),last=costs&&costs.children[costs.children.length-1];
-  return spare&&last?last.getBoundingClientRect().bottom-spare.getBoundingClientRect().height:0;
- };
- // The list of prefab rails reaches down to the end of the panel, which the first two columns and the price set.
- R.useEffect(()=>{
-  const node=railBox.current,own=node&&node.closest&&node.closest(".pb-railwin"),panel=node&&node.closest&&node.closest(".pb-settings");
-  if(!own||!panel||!panel.querySelector)return;
-  const fit=()=>{
-   const scale=own.getBoundingClientRect().width/369;
-   if(!(scale>0))return;
-   const ends=[".pb-samples",".pb-deck"].map(sel=>{
-    const col=panel.querySelector(sel),kids=col&&col.children,last=kids&&kids.length?kids[kids.length-1]:col;
-    return last?last.getBoundingClientRect().bottom:0;
-   });
-   const bottom=Math.min((window.innerHeight||0)-12,Math.max(...ends,costsEnd(panel)));
-   const next=Math.max(railListMin,Math.floor((bottom-node.getBoundingClientRect().top)/scale));
-   if(next!==railRoom)setRailRoom(next);
-  };
-  fit();
-  window.addEventListener("resize",fit);
-  return ()=>window.removeEventListener("resize",fit);
- });
- R.useEffect(()=>{
-   const node=styleView.current;
-   if(!node||!node.getBoundingClientRect)return;
-   const fit=()=>{
-     const rect=node.getBoundingClientRect();
-     const scale=rect.width>0?rect.width/Math.max(1,node.offsetWidth||300):1;
-     let bottom=(window.innerHeight||0)-12;
-     const panel=node.closest&&node.closest(".pb-settings");
-     if(panel&&panel.querySelector){
-       const edges=[".pb-deck",".pb-side",".pb-more"].map(sel=>{
-         const col=panel.querySelector(sel);
-         // The list of prefab rails takes its height from this column, so it has no say here.
-        if(col&&String(col.className).includes("pb-railwin"))return 0;
-        const kids=col&&col.children;
-         const last=kids&&kids.length?kids[kids.length-1]:col;
-         return last&&last.getBoundingClientRect?last.getBoundingClientRect().bottom:0;
-       }).concat(costsEnd(panel)).filter(value=>value>0);
-       if(edges.length)bottom=Math.min(bottom,Math.max(...edges));
-     }
-     // What stands under the list, the rail preview, keeps its place.
-    const own=node.closest&&node.closest(".pb-samples"),tail=own&&own.children&&own.children[own.children.length-1];
-    const below=tail&&tail.getBoundingClientRect?Math.max(0,tail.getBoundingClientRect().bottom-rect.bottom):0;
-    const room=Math.floor((bottom-rect.top-below)/Math.max(.2,scale));
-     const next=Math.max(156,room);
-     if(next!==styleRoom)setStyleRoom(next);
-   };
-   fit();
-   window.addEventListener("resize",fit);
-   return ()=>window.removeEventListener("resize",fit);
- });
+ // The CSS gives the list of prefab rails its height. Its scroll bar needs to know it.
+ R.useEffect(()=>keepFit(()=>{
+  const node=railBox.current,scale=remOf(node),now=scale>0?node.getBoundingClientRect().height/scale:0;
+  if(now>0&&Math.abs(now-railRoom)>.5)setRailRoom(now);
+ }));
  R.useEffect(()=>{
    if(!railTintOpen)return;
    const hide=e=>{
@@ -813,7 +830,7 @@ function Panel(){
         fact("Стоимость строительства",money(s.park?t.price:0)),
         !s.park&&fact("Содержание",money(monthly)+"/мес."),
         s.walking?div("pb-factnote",caption("walk",(t.surface||"Пешеходная зона").replace("Walking Area","Пешеходная зона"))):btn("Добавить пешеходную зону","surface",false,"walk"),
-        s.park&&div("pb-factnote",caption("tree",t.service||"Проверка входа")),
+        s.park&&t.service&&div("pb-factnote",caption("tree",t.service)),
         t.status&&/не удалось|слишком узко|недоступна/i.test(t.status)&&div("pb-warning",t.status),
         div("pb-infoacts",btn("Редактировать","edit",true,"editDark"),btn("Новый пирс","new",false,"plus"),
           h("button",{className:"pb5-button pb-infodrop",onClick:()=>send("remove")},icon("trash"),"Удалить")))),
@@ -827,7 +844,6 @@ function Panel(){
  const wellbeing=span(t.wellbeingMin,t.wellbeingMax,t.wellbeing,1,Math.max(1,t.wellbeingSuggested||t.wellbeing||1));
  const coverage=span(t.coverageMin,t.coverageMax,t.coverage,250,Math.max(250,t.coverageSuggested||t.coverage||250));
  const capacity=span(t.capacityMin,t.capacityMax,t.capacity,100,Math.max(100,t.capacitySuggested||t.capacity||100));
- const pathOnly=!!(t.warning&&/тропинки|тропинк/i.test(t.warning));
  const tips={
    tourism:{title:"Туризм "+(t.attraction||1),body:"Привлекает туристов: повышает туристическую привлекательность города. Рекомендуется: "+(t.attractionSuggested||t.attraction||1)+"."},
    leisure:{title:"Отдых "+(t.leisure||0),body:"Сколько удовольствия получает от одного посещения горожанин, который ищет, чем заняться. Рекомендуется: "+(t.leisureSuggested||t.leisure||0)+"."},
@@ -841,7 +857,7 @@ function Panel(){
    return [...new Set([lo,lo+(mid-lo)/2,mid,mid+(hi-mid)/2,hi].map(snap))].sort((a,b)=>a-b);
  };
  const parkCardCompact=false;
- const stat=(key,label,value,shown,field,min,max,step,mark,locked)=>h("div",{className:"pb-stat"+(key==="tourism"?" pb-rating":"")+(pathOnly&&key!=="tourism"?" pb-muted":""),
+ const stat=(key,label,value,shown,field,min,max,step,mark,locked)=>h("div",{className:"pb-stat"+(key==="tourism"?" pb-rating":""),
    onMouseEnter:()=>s.park&&setTip(key),onMouseLeave:()=>setTip("")},
    tip===key&&s.park&&h("div",{className:"pb-tip"},h("strong",null,tips[key].title),h("div",null,tips[key].body)),
    h("div",{className:"pb-statrow"},
@@ -863,12 +879,12 @@ function Panel(){
          h("strong",null,s.tileSize+" м")])));
      const tourismStat=stat("tourism","Туризм",t.attraction||1,String(t.attraction||1),"attraction",tourism[0],tourism[1],1,t.attractionSuggested||t.attraction||1,false);
      const rest=[
-       stat("leisure","Отдых",t.leisure||0,String(t.leisure||0),"leisure",leisure[0],leisure[1],1,t.leisureSuggested||t.leisure||0,pathOnly),
-       stat("wellbeing","Благополучие",t.wellbeing||0,num(t.wellbeing||0),"wellbeing",wellbeing[0],wellbeing[1],.5,t.wellbeingSuggested||t.wellbeing||0,pathOnly),
-       stat("coverage","Охват",t.coverage||0,reach(t.coverage),"coverage",coverage[0],coverage[1],50,t.coverageSuggested||t.coverage||0,pathOnly),
-       stat("capacity","Вместимость",t.capacity||0,String(t.capacity||0),"capacity",capacity[0],capacity[1],50,t.capacitySuggested||t.capacity||0,pathOnly)];
+       stat("leisure","Отдых",t.leisure||0,String(t.leisure||0),"leisure",leisure[0],leisure[1],1,t.leisureSuggested||t.leisure||0),
+       stat("wellbeing","Благополучие",t.wellbeing||0,num(t.wellbeing||0),"wellbeing",wellbeing[0],wellbeing[1],.5,t.wellbeingSuggested||t.wellbeing||0),
+       stat("coverage","Охват",t.coverage||0,reach(t.coverage),"coverage",coverage[0],coverage[1],50,t.coverageSuggested||t.coverage||0),
+       stat("capacity","Вместимость",t.capacity||0,String(t.capacity||0),"capacity",capacity[0],capacity[1],50,t.capacitySuggested||t.capacity||0)];
      if(!s.park)return null;
-     return parkCardCompact?[div("pb-statrain",zone,tourismStat,!pathOnly&&rest),...(pathOnly?rest:[])]:[zone,tourismStat,...rest];
+     return parkCardCompact?[div("pb-statrain",zone,tourismStat,rest)]:[zone,tourismStat,...rest];
    })(),
    div("pb-path",detail("Тропинка",s.walking?"Есть":"Нет")),
    s.park&&t.price>0&&div("pb-budget",
@@ -876,7 +892,7 @@ function Panel(){
      detail("Настил и опоры",money(t.deckCost)),t.railCost>0&&detail("Перила",money(t.railCost)),t.furnitureCost>0&&detail("Мебель",money(t.furnitureCost))),
    div("pb-space"),
    div("pb-bottom",div("pb-total",edit?"Доплата  "+total:total,text("+"+money(monthly)+"/мес.","#92e7bf")),
-     s.park&&t.warning?div("pb-note pb-warning",t.warning):(!s.park||t.unlimited||t.price)?div("pb-note",!s.park?"Без парка строительство бесплатно.":t.unlimited?"Неограниченный бюджет.":"Тропинку можно подвести позже."):null,
+     s.park&&t.warning?div("pb-note pb-warning",t.warning):(!s.park||t.unlimited)?div("pb-note",s.park?"Неограниченный бюджет.":"Без парка строительство бесплатно."):null,
      div("pb-build",btn(edit?"Отмена":"Назад","back",false,"back"),btn(edit?"Применить":"Построить","finish",true,"checkDark"))));
  const snapItems=snaps.filter(([k])=>!edit||k!=="magnet").map(([key,name])=>h("button",{
    key,title:name,onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint(""),className:"pb5-button"+(t[key]?" pb5-active":""),onClick:()=>send(key)},icon(key,19)));
@@ -968,44 +984,6 @@ function Panel(){
    h("div",{className:"pb-stylewrap"},styleCard("Новый стиль","Новый стиль",!!t.makingStyle,()=>{send("newStyle");setBoardPick(-1);setNameDraft(null)},
      div("pb-styleplus","+")))
  ];
- // Compact cards are half the size, six in a row. The one being named takes two places and may leave one empty.
- const styleRows=compact?Math.ceil((styleCards.length+(t.namingKind?2:0))/6):Math.ceil(styleCards.length/3);
- const styleContent=styleRows*(compact?40:78);
- const styleCap=typeof styleRoom==="number"&&styleRoom>=156?styleRoom:234;
- const styleViewH=Math.min(styleContent,styleCap);
- const styleMax=Math.max(0,styleContent-styleViewH);
- const styleTop=Math.min(styleMax,Math.max(0,typeof styleScroll==="number"?styleScroll:0));
- const styleThumb=styleMax<=0?100:Math.max(18,100*styleViewH/Math.max(styleViewH,styleContent));
- const styleThumbTop=styleMax<=0?0:(100-styleThumb)*styleTop/styleMax;
- const setStyleTop=value=>setStyleScroll(Math.max(0,Math.min(styleMax,value)));
- const styleWheel=e=>{
-   if(styleMax<=0)return;
-   if(e.preventDefault)e.preventDefault();
-   if(e.stopPropagation)e.stopPropagation();
-   setStyleTop(styleTop+(e.deltaY||0));
- };
- const styleDragStart=e=>{
-   if(e.button!==0||styleMax<=0)return;
-   e.preventDefault();e.stopPropagation();
-   if(styleDrag.current)styleDrag.current();
-   const rect=e.currentTarget.getBoundingClientRect();
-   const height=rect.height||styleViewH;
-   function move(ev){
-     const y=Math.max(0,Math.min(1,(ev.clientY-rect.top)/Math.max(1,height)));
-     setStyleTop(y*styleMax);
-   }
-   function clear(){
-     window.removeEventListener("mousemove",move);
-     window.removeEventListener("mouseup",clear);
-     window.removeEventListener("blur",clear);
-     styleDrag.current=null;
-   }
-   styleDrag.current=clear;
-   window.addEventListener("mousemove",move);
-   window.addEventListener("mouseup",clear);
-   window.addEventListener("blur",clear);
-   move(e);
- };
  const foldTips={"Входы":"Входы выбранного контура. Клик — настройки входа, «+» — новый вход"};
  const foldHead=(title,open,toggle,headClass,aside)=>h("div",{className:"pb-foldhead"+(headClass?" "+headClass:""),onClick:toggle},
    h("button",{className:"pb-fold"+(open?" pb-foldopen":""),title:title,
@@ -1013,14 +991,15 @@ function Panel(){
      onClick:e=>{e?.stopPropagation?.();toggle()}},
      h("span",{className:"pb-foldmark"}),title),
    aside);
+ const openSamples=[];
  const sampleFold=(title,aside,...body)=>{
    const view=compact?"compact:":"",shown=name=>!sampleShut.includes(view+name);
    // Both start open, and the templates give way as soon as the contour has the entrances section.
    const open=shown(title)&&!(title==="Шаблоны пирсов"&&t.doors&&shown("Входы"));
    // Closing the entrances leaves the templates closed.
    const close=()=>setSampleShut(shut=>[...new Set([...shut,view+title,...(title==="Входы"?[view+"Шаблоны пирсов"]:[])])]);
-   return [foldHead(title,open,open?close:()=>openSample(title),"",aside),
-     open?div("pb-foldbody",...body):null];
+   if(open)openSamples.push(title);
+   return [foldHead(title,open,open?close:()=>openSample(title),"",aside),open?div("pb-foldbody",...body):null];
  };
  // A click on a part of the custom rails brings their preview into sight: unfolded in the compact view, out from under the texture settings in the detailed one.
  const showPreview=()=>{
@@ -1064,17 +1043,15 @@ function Panel(){
    h("div",{key:"add",className:"pb-contourwrap"},h("button",{className:"pb-contour pb-contouradd"+(t.placing?" pb-contouradding":""),title:t.placing?"Закончить расстановку входов":"Новый вход",
      ...doorTip(t.placing?"Закончить расстановку входов":"Поставить вход: щёлкните по краю пирса"),onClick:()=>send("addDoor")},"+"))),
    openDoors.length>0&&doorSettings()];
- const wood=div("pb-column pb-samples",
+ const samples=[
    ...(contours?sampleFold("Понтоны и контуры",null,contours):[]),
    ...(doors?sampleFold("Входы",doorsMany,...doors):[]),
    ...sampleFold("Шаблоны пирсов",h("div",{className:"pb-samplename"},text(t.styleSlot>=0&&saved[t.styleSlot]?savedLabel(saved[t.styleSlot]):(boards>1?boardLabel(s):woodLabel(s.color)),"#5ad5fc")),
-   h("div",{className:"pb-stylerow"+(compact?" pb-stylesmini":""),style:{height:styleViewH+"rem"}},
-     h("div",{className:"pb-styles",ref:styleView,style:{height:styleViewH+"rem"},onWheel:styleWheel},
-       h("div",{className:"pb-styleitems",style:{top:(-styleTop)+"rem"}},...styleCards)),
-     styleMax>0&&h("div",{className:"pb-stylescroll",title:"Прокрутка шаблонов",onMouseDown:styleDragStart},
-       h("div",{className:"pb-stylethumb",style:{height:styleThumb+"%",top:styleThumbTop+"%"}})))),
+   // Compact cards are half the size, six in a row.
+   div("pb-stylerow"+(compact?" pb-stylesmini":""),div("pb-styles",div("pb-styleitems",...styleCards)))),
    // The detailed view has the preview over its totals. The compact one has no totals and keeps it here.
-   ...(compact&&railView?sampleFold("Preview",null,railView):[]));
+   ...(compact&&railView?sampleFold("Preview",null,railView):[])];
+ const wood=div("pb-column pb-samples",h(FoldScroll,{key:compact?"compact":"detailed",open:openSamples.join("|")},...samples));
  const textures=(t.textures&&t.textures.length)?t.textures:presetTextures;
  const presetCount=textures.filter(card=>card.preset).length||7;
  const editCard=t.textureEdit>=2?textures[t.textureEdit]:null;
@@ -1296,7 +1273,7 @@ function Panel(){
      onMouseEnter:()=>setHint(floats?"Понтон держится на уровне воды":"Высота только этого контура, от общей высоты пирса"),onMouseLeave:()=>setHint("")},
      icon("level",16),div("pb-increment",floats?"вода":shownOf(levelNow,1,"м"))),
    !floats&&div("pb-levelarrows",levelArrow("chevronUp","Поднять контур",1),levelArrow("chevronDown","Опустить контур",-1)));
- const deck=div("pb-column pb-deck",
+ const deckParts=[
    fold(0,"Настил и контур",boardTurn,"",
      !compact&&(floats?line(caption("level","Высота контура"),text("по уровню воды")):h("div",{onMouseEnter:()=>setHint("Высота только этого контура, от общей высоты пирса"),onMouseLeave:()=>setHint("")},
        number("level","Высота контура",-5,5,.1))),
@@ -1321,7 +1298,8 @@ function Panel(){
        h(PierSlider,{key:picked===2?"shade3":picked===1?"shade2":"shade",field:picked===2?"shade3":picked===1?"shade2":"shade",value:picked===2?s.shade3:picked===1?s.shade2:s.shade,min:0,max:200,step:1,scale:1,unit:"%"})),
      div("pb-frame pb-shaderow",flag("variation","Оттенки досок"),mute(!s.variation,flag("randomShades","Случайный порядок"))),
      textureBlock("deck",s.textureSlot??0,textureTurn)),
-   ...(compact?[div("pb-gap"),supports,div("pb-gap"),...railPart]:[supports,fold(2,"Перила и мебель",null,"",...railPart,div("pb-gap"),...seatPart),marinaPart]));
+   ...(compact?[div("pb-gap"),supports,div("pb-gap"),...railPart]:[supports,fold(2,"Перила и мебель",null,"",...railPart,div("pb-gap"),...seatPart),marinaPart])].flat();
+ const deck=compact?div("pb-column pb-deck",...deckParts):div("pb-column pb-deck pb-folds",h(FoldScroll,{open:String(deckFold<0?"":["Настил и контур","Опоры и подкосы","Перила и мебель","Марина"][deckFold]||"")},...deckParts));
  // The compact view has no totals: the furniture takes their column, and the marina follows it.
  const more=compact&&div("pb-column pb-deck pb-more",...seatPart,...(marinaPart||[]));
  const columns=[deck,textureWindow||(s.rail&&rails[1])||summary||more];
@@ -1340,7 +1318,7 @@ function Panel(){
     btn("Дорожка","path",!!t.pathMode&&!t.placing,"walkway"),
     btn("Входы","entrance",t.placing,"openEntry",(s.entries?.length|| (s.openEntry?1:0))&&t.count>=3?(s.entries?.length||1):0),
     t.pathMode&&!t.placing&&(compact?div("pb-compactrow",cycle("pathWidth","Ширина дорожки","walkway",t.pathWidth||2.4,compactSteps.pathWidth,1,"м")):div("pb-pathwidth",text("Ширина"),h(PierSlider,{field:"pathWidth",value:t.pathWidth||2.4,min:1,max:8,step:.1,scale:1,unit:"м"}))),
-    t.placing&&div("pb-note","ЛКМ по краю — новый вход, по входу — его настройки. ПКМ по входу — убрать."),
+    t.placing&&div("pb-note","Край — новый вход, вход — настройки, ПКМ — убрать."),
     div("pb-step"+(t.grid?"":" pb-step-off"),
        h("button",{className:"pb5-button pb-step-toggle"+(t.grid?" pb5-active":""),title:"Привязка к шагу длины",
           onClick:()=>send("grid"),onMouseEnter:()=>setHint("Нажмите, чтобы "+(t.grid?"отключить":"включить")+" привязку к шагу длины"),onMouseLeave:()=>setHint("")},

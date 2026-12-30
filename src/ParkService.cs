@@ -37,8 +37,8 @@ namespace PierBuilder
             if(selected==null||!selected.Style.park)return "";
             var gate=GateOf(selected.Id);
             if(gate==Entity.Null||!EntityManager.HasComponent<Game.Buildings.Building>(gate))return "Вход парка не найден";
-            var building=EntityManager.GetComponentData<Game.Buildings.Building>(gate);
-            return building.m_RoadEdge==Entity.Null?"Нет связи с тропинкой":"Вход подключён к тропинке";
+            // The road edge says nothing about the path at the exit: the game links buildings to roads only.
+            return "";
         }
         string FindGate(Plan plan,out Transform location){
             location=default;
