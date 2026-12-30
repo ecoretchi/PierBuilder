@@ -90,7 +90,7 @@ namespace PierBuilder
             for(int i=0;i<templates.Length&&i<saved.Length;i++){
                 if(saved[i]==null)continue;
                 var copy=saved[i].Copy();
-                copy.entries=null;copy.level=0;
+                copy.entries=null;copy.level=0;copy.climb=0;
                 copy.color=i;copy.color2=i;copy.color3=i;copy.twoBoards=false;copy.threeBoards=false;
                 copy.Ensure();
                 templates[i]=copy;
@@ -109,7 +109,7 @@ namespace PierBuilder
 
         internal static WoodPair Capture(Style style){
             var copy=style.Copy();
-            copy.entries=null;copy.level=0;
+            copy.entries=null;copy.level=0;copy.climb=0;
             copy.Ensure();
             return new WoodPair{color=copy.color,color2=copy.color2,color3=copy.color3,twoBoards=copy.twoBoards,threeBoards=copy.threeBoards,style=copy};
         }
@@ -119,6 +119,7 @@ namespace PierBuilder
             next.entries=current?.entries;
             next.openEntry=current!=null&&current.openEntry;
             next.level=current?.level??0;
+            next.climb=current?.climb??0;
             next.card=item?.id??"";
             next.entryEdge=current?.entryEdge??0;
             next.entryT=current?.entryT??.5f;

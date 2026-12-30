@@ -310,6 +310,66 @@ foreach(int mask in new[]{1,4,8,13,15,2}){
     foreach(int bit in new[]{1,4,8})if(picks.Contains(bit)!=((mask&bit)!=0))throw new Exception("Missing bench type");
 }
 Console.WriteLine("PASS bench model selection, cycling and stool exclusion");
+{
+    void Sits(bool ok13,string what13){if(!ok13)throw new Exception("Seating: "+what13);}
+    // Seats by side of the line, and none of them on the walk.
+    (int left13,int right13,ZoneLayout zone13) Seat13(Plan plan13,List<Vector2> axis13,string name13){
+        plan13.Ensure();var links13=new List<Link>();int left13=0,right13=0;
+        var zone13=ZoneLayout.Create(plan13,false,links13);Sits(zone13!=null&&zone13.walks.Count>0,name13+" has no walk");
+        for(int i=0;i<plan13.parts.Count;i++){
+            var part13=plan13.parts[i];var border13=part13.style.Border(part13.points);bool mine13=i==plan13.parts.Count-1;
+            Furnish.Layout(border13,part13.style,(c,u,w,d,b,h)=>{
+                if(b!=.43f)return;
+                var x13=u*(w*.5f);var y13=new Vector2(-u.y,u.x)*(d*.5f);var box13=new List<Vector2>{c-x13-y13,c+x13-y13,c+x13+y13,c-x13+y13};
+                foreach(var walk13 in zone13.walks)Sits(!Join.InteriorsOverlap(box13,walk13),name13+" seat on the walk at "+c);
+            },null,shared:Passage.Openings(plan13.Rings(i),i,border13,links13));
+            if(mine13)Furnish.Layout(border13,part13.style,(c,u,w,d,b,h)=>{},null,(model13,c,v)=>{
+                float near13=float.MaxValue,side13=0;
+                for(int k=1;k<axis13.Count;k++){
+                    var span13=axis13[k]-axis13[k-1];float t=Mathf.Clamp01(Vector2.Dot(c-axis13[k-1],span13)/span13.sqrMagnitude);
+                    var off13=c-axis13[k-1]-span13*t;if(off13.magnitude<near13){near13=off13.magnitude;side13=span13.x*off13.y-span13.y*off13.x;}
+                }
+                if(side13>0)left13++;else right13++;return true;
+            },shared:Passage.Openings(plan13.Rings(i),i,border13,links13));
+        }
+        return (left13,right13,zone13);
+    }
+    var lines13=new List<List<Vector2>>{
+        new(){new(0,0),new(40,0)},new(){new(0,0),new(0,-40)},new(){new(3,2),new(30,25)},
+        new(){new(0,0),new(25,0),new(25,25)},new(){new(0,0),new(25,0),new(40,-14),new(60,-14)},new(){new(0,0),new(20,0),new(20,20),new(45,20),new(45,-10)}};
+    int runs13=0;
+    foreach(var axis13 in lines13)foreach(float wide13 in new[]{2.4f,3f,4f,4.17f,4.2f,4.4f,4.59f,4.61f,5f,8f})foreach(int mask13 in new[]{1,15})foreach(bool back13 in new[]{false,true}){
+        var line13=new List<Vector2>(axis13);if(back13)line13.Reverse();
+        var band13=WalkPath.Outline(line13,wide13);string name13=$"{lines13.IndexOf(axis13)} {wide13} {mask13} {back13}";
+        Style Look13()=>new Style{rim=0,seating=mask13,seatSpacing=4,openEntry=false,entries=new List<Opening>()};
+        var (left13,right13,zone13)=Seat13(new Plan{height=2,parts=new List<Part>{new Part{points=band13,style=Look13(),axis=line13,pathWidth=wide13}}},line13,name13);
+        if(wide13<4.18f)Sits(left13+right13==0,name13+" too narrow "+left13+" "+right13);
+        else if(wide13<4.6f)Sits(left13>3&&right13==0||right13>3&&left13==0,name13+" one side "+left13+" "+right13);
+        else Sits(left13>2&&right13>2,name13+" both sides "+left13+" "+right13);
+        Sits(zone13.walks.Count==1,name13+" the walk falls apart "+zone13.walks.Count);
+        foreach(var q13 in line13)if(q13!=line13[0]&&q13!=line13[line13.Count-1])Sits(zone13.walks[0].Count>0&&Picking.Contains(zone13.walks[0],q13),name13+" the axis leaves the walk at "+q13);
+        runs13++;
+    }
+    // An exit on the side with furniture moves it to the other one.
+    var straight13=new List<Vector2>{new(0,0),new(40,0)};var ring13=WalkPath.Outline(straight13,4.4f);
+    foreach(int edge13 in new[]{0,1,2,3}){
+        if((ring13[(edge13+1)%4]-ring13[edge13]).magnitude<5)continue;
+        var look13=new Style{rim=0,seating=1,seatSpacing=4,openEntry=true,entries=new List<Opening>{new Opening{edge=edge13,t=.5f}}};
+        var (left13,right13,_)=Seat13(new Plan{height=2,parts=new List<Part>{new Part{points=ring13,style=look13,axis=straight13,pathWidth=4.4f}}},straight13,"exit "+edge13);
+        Sits(left13+right13>3&&(left13==0||right13==0),"exit "+edge13+" "+left13+" "+right13);
+        bool up13=ring13[edge13].y>0;Sits(up13?left13==0:right13==0,"the seats stay beside the exit");
+    }
+    // A walkway from a wide13 contour at the same height: still one walk13, the contour keeps all its benches.
+    foreach(float wide13 in new[]{3f,4.4f,6f}){
+        var yard13=new List<Vector2>{new(-20,-15),new(0,-15),new(0,15),new(-20,15)};
+        var look13=new Style{rim=0,seating=1,seatSpacing=4,openEntry=false,entries=new List<Opening>()};
+        Sits(Seating.Stretches(yard13,look13)==null,"a wide contour is as before");
+        var (left13,right13,zone13)=Seat13(new Plan{height=2,parts=new List<Part>{new Part{points=yard13,style=look13.Copy()},new Part{points=WalkPath.Outline(straight13,wide13),style=look13.Copy(),axis=straight13,pathWidth=wide13}}},straight13,"joined "+wide13);
+        Sits(zone13.walks.Count==1,"joined "+wide13+" walks "+zone13.walks.Count);
+        Sits(wide13<4.18f?left13+right13==0:wide13<4.6f?left13==0!=(right13==0):left13>0&&right13>0,"joined "+wide13+" "+left13+" "+right13);
+    }
+    Console.WriteLine("PASS furniture on narrow decks: "+runs13+" walkways, none, one side or both, never on the walk");
+}
 
 foreach(int seat in new[]{0,1,2,4,8,15}){
     int props=0,rails=0;
@@ -630,8 +690,10 @@ Console.WriteLine("PASS deck ray hits the pier plane");
     }
     // Steps for .9 metres need 1.2 of them, and the landing has to fit on the path or before it.
     foreach(var (free,wide10,ok) in new[]{(1.3f,2f,true),(1.1f,2f,false),(1.3f,.5f,false),(1.7f,.5f,true)}){
+        // On a deck of ten metres the steps go inside instead, on one of two there is no room for that.
         var site=new Site{lanes=new List<Lane>{Way10(10+free+wide10*.5f,-5,10+free+wide10*.5f,15,2.1f,width:wide10)}};
-        var aim=Only(Of10(Deck10(home,0,(1,.5f))),site,out var made);
+        Only(Of10(Deck10(home,0,(1,.5f))),site,out var deep10);Is(deep10.Count==1&&deep10[0].flight.within!=ok,"inside "+free+" "+wide10);
+        var aim=Only(Of10(Deck10(Square(8,0,10,10),0,(1,.5f))),site,out var made);
         Is(made.Count==(ok?1:0)&&(ok?aim.kind==AimKind.Path:aim.kind==AimKind.None&&aim.reason.Contains("нужно")),"room "+free+" "+wide10+" "+aim.reason);
     }
     // Too high, and no floor inside the exit.
@@ -651,7 +713,101 @@ Console.WriteLine("PASS deck ray hits the pier plane");
     }
     // The nearest path does not fit, the next one does.
     var second=new Site{lanes=new List<Lane>{Way10(12,-5,12,15,1.5f),Way10(17,-5,17,15,2)}};
-    Is(Near(Only(Of10(Deck10(home,0,(1,.5f))),second,out _).free,6),"the next path");
+    Is(Near(Only(Of10(Deck10(home,0,(1,.5f))),second,out var nearest10).free,1)&&nearest10[0].flight.within,"the nearest path from inside");
+    // The steps to the path behind would lie on the one in front.
+    Is(Only(Of10(Deck10(Square(8,0,10,10),0,(1,.5f))),second,out var over10).kind==AimKind.None&&over10.Count==0,"steps over a path");
+    // A sidewalk right at the edge: the climb lies inside the deck, down and up, and nothing but a level floor goes out.
+    {
+        int inner10=0;var field10=Square(-30,-20,10,30);
+        foreach(bool aslant in new[]{false,true})foreach(float level in new[]{-1.9f,.5f,1,1.5f,2.2f,2.7f,3.3f,3.9f,4.6f,5.5f,7.9f})foreach(float gapTo in new[]{0,.05f,.5f})foreach(float wideness in new[]{1f,2.6f,4f})foreach(bool walk in new[]{false,true}){
+            float slip=aslant?2:0;string name=$"inside {aslant} {level} {gapTo} {wideness} {walk} ";
+            // The nearest corner of a slanted sidewalk just reaches the edge.
+            var strip10=new Lane{from=new Vector3(12.0f+gapTo+(aslant?1:0)-slip,level,-5),to=new Vector3(12.0f+gapTo+(aslant?1:0)+slip,level,15),width=4,sidewalk=true};
+            var pier10=Of10(Deck10(walk?Square(-30,3,10,7):field10,0,(1,.5f)));var part10=pier10.parts[0];
+            part10.style.entryWidth=wideness;part10.style.Ensure(4);
+            if(walk){part10.axis=new List<Vector2>{new(-30,5),new(10,5)};part10.pathWidth=4;}
+            var site=Land(level-.1f);site.lanes=new List<Lane>{strip10};
+            var made=Stairs.Of(pier10,site,out var aims);
+            Is(made.Count==1&&aims[0].kind==AimKind.Sidewalk&&aims[0].reason==null,name+"refused "+aims[0].reason);
+            var f=made[0].flight;var lane10=strip10.Outline();
+            // One small step may fit before the sidewalk.
+            if(!f.within){Is((aslant||gapTo>.4f)&&f.Steps<=aims[0].free+.001f&&!Join.InteriorsOverlap(aims[0].Box(0,f.Steps),lane10),name+"steps on the sidewalk");continue;}
+            Is(f.within&&f.outside==(level>3)&&Near(f.low,Math.Min(3,level))&&Near(f.high,Math.Max(3,level))&&f.Beyond<=aims[0].free+.001f,name+"shape");
+            Is(f.kind==(Math.Abs(level-3)>1.8f?FlightKind.Ramp:Math.Abs(level-3)>.6f?FlightKind.Stairs:FlightKind.SmallSteps),name+f.kind);
+            inner10++;
+            var holes10=Passage.Holes(made,0);Is(holes10.Count==(level<3?1:0),name+"hole in the deck");
+            var blocks=new List<Block>();var look=new Style{rail=true,railBar=true,rim=0};look.Ensure(4);
+            FlightShape.Build(f,look,blocks.Add,area=>Join.Covers(part10.points,area));
+            var posts10=new List<Vector2>();
+            FlightShape.Support(f,look,part10.points,holes10,new List<Vector2>(),(at,_)=>posts10.Add(at),blocks.Add);
+            foreach(var item in blocks)foreach(var tip in item.top){
+                Is(!float.IsNaN(tip.y)&&(tip.x<10+f.Beyond+.04f||f.wedge!=null&&f.wedge.Exists(q=>q.x>tip.x-.01f)),name+"out over the sidewalk "+tip+" "+item.kind);
+                Is(!Picking.Contains(lane10,new Vector2(tip.x-.05f,tip.z)),name+"on the sidewalk "+tip);
+            }
+            foreach(var at in posts10)Is(!Picking.Contains(lane10,at),name+"post on the sidewalk "+at);
+            // From the deck to the sidewalk there is always a board, and never a jump.
+            float last=3,ahead=aims[0].target.x;
+            for(float x=10-f.Steps-1;x<10+f.Beyond;x+=.04f){
+                var feet=new Vector2(x,5);float top=float.MinValue;bool stepped10=false;
+                bool open=holes10.Exists(h=>Picking.Contains(h,feet));if(!open&&x<10)top=3;
+                foreach(var item in blocks){
+                    if(item.kind!=Timber.Board)continue;
+                    var ring10=new List<Vector2>();foreach(var q10 in item.top)ring10.Add(new Vector2(q10.x,q10.z));
+                    if(!Picking.Contains(ring10,feet))continue;
+                    // The height right underfoot, a board of a ramp is sloped.
+                    var one=item.top[0];var two=item.top[0];foreach(var q10 in item.top){if(q10.x<one.x)one=q10;if(q10.x>two.x)two=q10;}
+                    top=Math.Max(top,Mathf.Lerp(one.y,two.y,(x-one.x)/Math.Max(.001f,two.x-one.x)));stepped10=true;
+                }
+                // Between two boards of a climb that stands on the deck the deck shows through, nobody steps there.
+                if(!stepped10&&f.outside&&x>10-f.Steps&&x<10)continue;
+                if(top==float.MinValue)continue;
+                Is(Math.Abs(top-last)<.24f,name+"jump at "+x+" "+last+" "+top);last=top;
+            }
+            Is(Math.Abs(last-level)<.2f,name+"ends at "+last);
+            // The rail opens at the exit only, and the walk is one area from the deck to the sidewalk.
+            var gaps10=Passage.Cuts(pier10.Rings(0),0,part10.style.Border(part10.points),made);
+            Is(gaps10[1].Count==1&&gaps10[1][0].y-gaps10[1][0].x>=f.width-.01f&&gaps10[1][0].y-gaps10[1][0].x<f.width+.2f,name+"rail gap");
+            foreach(bool park in new[]{false,true}){
+                var zones=ZoneLayout.Create(pier10,park,made);Is(zones!=null&&zones.walks.Count==1,name+"areas "+zones?.walks.Count);
+                var ring10=zones.walks[0];var spots=new List<Vector3>();float far10=float.MinValue,high10=0;
+                for(int k=0;k<ring10.Count;k++){spots.Add(new Vector3(ring10[k].x,zones.walkLevels[0][k],ring10[k].y));if(ring10[k].x>far10){far10=ring10[k].x;high10=zones.walkLevels[0][k];}}
+                Is(far10>10.15f&&Near(high10,level),name+"walk ends at "+far10+" "+high10);
+                var cut10=GameArea.Triangles(spots);Is(cut10.Count==ring10.Count-2,name+"triangles");
+                GameArea.Lanes(spots,cut10,out int groups);Is(groups==1,name+"falls into "+groups);
+            }
+            if(!walk)continue;
+            var net=WalkNet.Create(pier10,made,aims,site.ground);
+            Is(net.Groups()==1&&net.gaps.Count==0&&net.spots.Exists(s=>Near(s.at.y,level)&&s.at.x>9.9f)&&net.spots.Exists(s=>Near(s.at.y,3)&&s.at.x<-25),name+"line "+net.Groups()+" "+string.Join(",",net.gaps));
+        }
+        // No room inside: nothing is built and the reason is told, not even stairs to the land under the sidewalk.
+        var shallow10=Land();shallow10.lanes=new List<Lane>{Way10(12,-5,12,15,1,true,4)};
+        var told10=Only(Of10(Deck10(Square(8,0,10,10),0,(1,.5f))),shallow10,out var none12);
+        Is(none12.Count==0&&told10.reason.Contains("внутри пирса"),"a narrow pier "+told10.reason);
+        Console.WriteLine("PASS stairs at a sidewalk: "+inner10+" climbs inside the pier, none on the sidewalk");
+    }
+    // The player chooses steps or a ramp: to a path, to a sidewalk at the edge, to the land and between contours.
+    foreach(int wish12 in new[]{0,1,2}){
+        string name=$"climb {wish12} ";
+        void Kind12(Plan pier,Site site,bool ramp,string where){
+            foreach(var item in pier.parts)item.style.climb=wish12;
+            var made=Stairs.Of(pier,site,out var aims);
+            Is(made.Count==1&&aims[0].reason==null&&(made[0].flight.kind==FlightKind.Ramp)==ramp,name+where+" "+(made.Count>0?made[0].flight.kind.ToString():aims[0].reason));
+        }
+        var wide12=Square(-30,-20,10,30);
+        foreach(float level in new[]{.8f,2f,4f,5.2f}){
+            float rise12=Math.Abs(level-3);bool ramp12=wish12==2||wish12==0&&rise12>1.8f;
+            Kind12(Of10(Deck10(wide12,0,(1,.5f))),new Site{lanes=new List<Lane>{Way10(12,-5,12,15,level,true,4)}},ramp12,"sidewalk "+level);
+            Kind12(Of10(Deck10(wide12,0,(1,.5f)),Deck10(Square(10,-20,50,30),level-3)),new Site(),ramp12,"deck "+level);
+        }
+        // Eight metres to the path are enough for a ramp of a metre.
+        Kind12(Of10(Deck10(wide12,0,(1,.5f))),new Site{lanes=new List<Lane>{Way10(19,-5,19,15,2)}},wish12==2,"path");
+        Kind12(Of10(Deck10(wide12,0,(1,.5f))),Land(1),wish12!=1,"land");
+        Kind12(Of10(Deck10(wide12,0,(1,.5f))),Land(2),wish12==2,"low land");
+        // No room for a ramp anywhere: steps, not a refusal.
+        Kind12(Of10(Deck10(Square(5,0,10,10),0,(1,.5f))),new Site{lanes=new List<Lane>{Way10(12,-5,12,15,1.5f,true,4)}},false,"narrow");
+        var look12=new Style{climb=wish12,entries=new List<Opening>{new Opening{edge=1,t=.5f}}};
+        Is(look12.Copy().climb==wish12,name+"copy");
+    }
     // Land: a ramp where the beach is long, steps where it is short.
     foreach(bool shore in new[]{true,false}){
         Only(Of10(Deck10(home,0,(1,.5f))),Land(1,q=>shore||q.x<15),out var made);
@@ -678,7 +834,9 @@ Console.WriteLine("PASS deck ray hits the pier plane");
         var made=Stairs.Of(pier10,new Site{lanes=new List<Lane>{strip10}},out var aims);
         if(made.Count==0){Is(aims[0].reason!=null||aims[0].free<.01f,"refusal without a reason");continue;}
         built10++;string name=$"built {aslant} {level} {gapTo} {wideness} ";
-        var f=made[0].flight;var lane10=strip10.Outline();if(f.bare)continue;
+        var f=made[0].flight;var lane10=strip10.Outline();
+        // Climbs inside the pier have checks of their own above.
+        if(f.bare||f.within)continue;
         var blocks=new List<Block>();var look=new Style{rail=true,railBar=true,rim=0};look.Ensure(4);
         FlightShape.Build(f,look,blocks.Add);
         var posts10=new List<(Vector2 at,float top)>();
@@ -2304,8 +2462,8 @@ Console.WriteLine("PASS path width, rim fit and contour join");
         }
     }
     // Beyond the flight the side rail goes on, and the furniture of that side stays.
-    var lane=new List<Vector2>{new(10,4),new(40,4),new(40,8),new(10,8)};
-    var laneFlight=Flight.Create(home,1,1,lane,3,1.6f,Way.Auto,4,out _);
+    var lane=new List<Vector2>{new(10,4),new(40,4),new(40,8.4f),new(10,8.4f)};
+    var laneFlight=Flight.Create(home,1,1,lane,3,1.6f,Way.Auto,4.4f,out _);
     var laneRings=new List<List<Vector2>>{home,lane};var laneLink=new List<Link>{new Link{partA=0,partB=1,flight=laneFlight}};
     var laneCuts=Passage.Cuts(laneRings,1,lane,laneLink);
     Is(laneCuts[0].Count==1&&laneCuts[0][0].x<.001f&&Math.Abs(laneCuts[0][0].y-laneFlight.run-FlightShape.Post*.5f)<.01f&&laneCuts[2].Count==1&&laneCuts[1].Count==0,"side rail beyond the flight");

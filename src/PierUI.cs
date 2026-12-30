@@ -462,6 +462,7 @@ namespace PierBuilder
                 case "railStep":style.Ensure();style.railStep=style.railBaluster?Mathf.Clamp(Mathf.Round(v/.05f)*.05f,.20f,.50f):Mathf.Clamp(v,.8f,3f);break;
                 case "railPostStep":style.railPostStep=Mathf.Clamp(v,.8f,3f);break;
                 case "seatSpacing":style.seatSpacing=Mathf.Clamp(v,2.5f,15);break;
+                case "climb":style.climb=Mathf.Clamp(Mathf.RoundToInt(v),0,2);break;
                 case "skipChance":style.Ensure();style.skipChance=Style.FitSkipChance(Mathf.RoundToInt(v));style.skipChanceSet=true;break;
                 case "width":style.width=Style.Centimeters(v,20,150);break;
                 case "gap":style.gap=Style.Centimeters(v,1,10);break;

@@ -67,7 +67,7 @@ namespace PierBuilder
             int seats=0;
             int furniture=s.seating==0?0:(int)Math.Floor(perimeter/s.seatSpacing)*(s.seating==1?120:50);
             if(s.seating!=0)seats=(int)Math.Floor(perimeter/Math.Max(2.5f,s.seatSpacing));
-            if(s.seating>=3||(s.seating!=0&&s.randomSeats)){
+            if(s.seating>=3||s.seating!=0&&(s.randomSeats||Seating.Stretches(border,s)!=null)){
                 furniture=0;seats=0;
                 Furnish.Layout(border,s,(a,b,c,d,e,f)=>{},bench=>{furniture+=bench?120:50;seats++;});
             }

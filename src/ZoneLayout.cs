@@ -187,10 +187,13 @@ namespace PierBuilder
             var home=new Floor[plan.parts.Count];
             for(int first=0;first<home.Length;first++){
                 if(home[first]!=null)continue;
-                var together=new List<Part>();
+                var together=new List<Part>();var shared=new List<List<Vector2>[]>();
                 var floor=new Floor{level=plan.Level(first),net=floors.Count};
-                for(int i=first;i<home.Length;i++)if(home[i]==null&&plan.Flush(first,i)){home[i]=floor;together.Add(plan.parts[i]);}
-                if(!layout.Lay(floor,together,plan.parts[0].style,park))return null;
+                for(int i=first;i<home.Length;i++)if(home[i]==null&&plan.Flush(first,i)){
+                    home[i]=floor;together.Add(plan.parts[i]);
+                    shared.Add(Passage.Openings(plan.Rings(i),i,plan.parts[i].style.Border(plan.parts[i].points),links));
+                }
+                if(!layout.Lay(floor,together,shared,plan.parts[0].style,park))return null;
                 floors.Add(floor);
             }
             // Stairs join the floors they lead to into one net.
@@ -301,14 +304,24 @@ namespace PierBuilder
             return floors[0].level;
         }
         // The walk around a floor and the cells inside it, before any stairs.
-        bool Lay(Floor floor,List<Part> parts,Style settings,bool park){
+        bool Lay(Floor floor,List<Part> parts,List<List<Vector2>[]> shared,Style settings,bool park){
             var deck=new Paths64();
             var furniture=new Paths64();
-            foreach(var part in parts){
+            for(int i=0;i<parts.Count;i++){
+                var part=parts[i];
                 if(part.points.Count<3)return false;
-                var path=Local(part.style.Border(part.points));
+                var border=part.style.Border(part.points);var path=Local(border);
                 deck.Add(path);
-                if(part.style.seating!=0)furniture.Add(path);
+                if(part.style.seating==0)continue;
+                var stretches=Seating.Stretches(border,part.style,shared[i]);
+                if(stretches==null){furniture.Add(path);continue;}
+                // On a narrow deck the walk gives way only to the sides that have furniture.
+                var lines=new Paths64();
+                foreach(var line in Seating.Lines(border,part.style,stretches,shared[i])){
+                    var one=new Path64();foreach(var q in line)one.Add(new Point64((long)Math.Round(Vector2.Dot(q-origin,u)*Scale),(long)Math.Round(Vector2.Dot(q-origin,v)*Scale)));
+                    lines.Add(one);
+                }
+                if(lines.Count>0)furniture.AddRange(Clipper.Intersect(Clipper.InflatePaths(lines,1380,JoinType.Miter,EndType.Butt),new Paths64{path},FillRule.NonZero));
             }
             deck=Clipper.Union(deck,FillRule.NonZero);
             // Sides this close are one side for the exits and the rails, so they are for the walk.

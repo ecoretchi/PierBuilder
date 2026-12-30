@@ -169,8 +169,9 @@ namespace PierBuilder
                     FlightShape.Build(flight,style,Put,area=>Join.Covers(part.points,area)&&!Passage.Meets(area.ToArray(),Passage.Others(links,flight)));
                     FlightShape.Support(flight,style,part.points,open,standing,(q,top)=>{
                         // Stairs on another deck stand on its boards and do not go through them.
-                        float depth=flight.outside&&link.partB>=0?top-flight.low:top-ground(q)+.6f;
-                        if(depth<=(flight.outside&&link.partB>=0?.05f:style.thickness))return;
+                        bool onDeck=flight.outside&&(link.partB>=0||flight.within&&Picking.Contains(part.points,q));
+                        float depth=onDeck?top-flight.low:top-ground(q)+.6f;
+                        if(depth<=(onDeck?.05f:style.thickness))return;
                         Piles++;
                         Cylinder(q,top,style.diameter*.5f,depth,10,brace);
                     },Put);

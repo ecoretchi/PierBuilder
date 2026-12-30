@@ -176,7 +176,7 @@ namespace PierBuilder
                 var open=plan.parts[plan.parts.Count-1];
                 if(open.axis!=null&&open.axis.Count>=2)plan.parts.RemoveAt(plan.parts.Count-1);
             }
-            var links=previewLinks=Links(plan);
+            var links=previewLinks=Links(plan,false,out previewAims);
             bool native=ShowPreviewRails(plan,links);
             Draw(preview,plan,null,!native,links);
             ShowPathTrail();

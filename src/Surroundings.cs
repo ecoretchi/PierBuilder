@@ -129,7 +129,7 @@ namespace PierBuilder
         // The stairs every built pier was drawn with. Rail colours are painted all the time and must not count them anew.
         readonly Dictionary<int,List<Link>> builtLinks=new Dictionary<int,List<Link>>();
         readonly Dictionary<int,string> builtPaths=new Dictionary<int,string>();
-        List<Link> previewLinks;
+        List<Link> previewLinks;List<Aim> previewAims;
         List<Link> Built(Pier item){
             if(!builtLinks.TryGetValue(item.Id,out var links)){
                 links=Links(item.Plan,false,out var aims);Remember(item.Id,links,aims);

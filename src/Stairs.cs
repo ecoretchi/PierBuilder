@@ -180,12 +180,15 @@ namespace PierBuilder
                     // Into the upper deck, and where that is too narrow, out onto the lower one.
                     // A walkway that meets the contour at a slant has no room for its whole width, so narrower ones
                     // are tried too, anywhere within the exit.
-                    foreach(float share in Shares){
+                    // The choice of the player comes first, and steps where a ramp has no room.
+                    var wish=own.style.Climb;if(wish==Way.Auto&&next.style.entries.Count>0)wish=next.style.Climb;
+                    if(wish==Way.Ramp&&Math.Abs(contact.delta)<=Flight.FlatRise+.0001f)wish=Way.Auto;
+                    foreach(var way in wish==Way.Ramp?new[]{Way.Ramp,Way.Steps}:new[]{wish})foreach(float share in Shares){
                         float slim=Math.Max(Flight.MinWidth,width*share),spare=(width-slim)*.5f/whole.magnitude;
                         foreach(float shift in Shifts){
                             if(shift!=0&&spare<.0001f)break;
                             foreach(bool outside in new[]{false,true}){
-                                aim.flight=Flight.Create(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),Way.Auto,slim,out var why,others,seat+spare*shift,outside,Slope);
+                                aim.flight=Flight.Create(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),way,slim,out var why,others,seat+spare*shift,outside,Slope);
                                 if(aim.flight!=null){aim.reason=null;return true;}
                                 aim.reason=aim.reason??why;
                             }
@@ -226,8 +229,8 @@ namespace PierBuilder
             float deck=plan.Level(aim.part),rise=Math.Abs(level-deck);
             if(rise>Most+.001f)return High;
             if(!Room(plan,aim))return NoFloor;
-            string Close(Flight way){
-                way.wedge=Corner(aim,lane,free);
+            string Close(Flight way,float gap){
+                way.wedge=Corner(aim,lane,gap);
                 return Overlap(plan,aim,site,lane,way,level);
             }
             if(rise<=Flight.FlatRise+.0001f){
@@ -240,21 +243,56 @@ namespace PierBuilder
                 var floor=Flight.Level(edge,aim.center,aim.Along,aim.outward,aim.width,deck,level,free);
                 shut=Meets(floor,others);
                 floor.bare=bare;
-                shut=shut??Close(floor);
+                shut=shut??Close(floor,free);
                 if(shut==null)flight=floor;
                 return shut;
             }
+            var wish=plan.parts[aim.part].style.Climb;
+            // A ramp that was asked for goes into the pier sooner than it gives way to steps.
             string why=null;
-            foreach(int steepness in Shapes(rise)){
+            foreach(var shapes in wish==Way.Ramp?new[]{new[]{Slope},new[]{0}}:new[]{Shapes(rise,wish)}){
+                string no=Climb(plan,aim,edge,site,others,lane,free,far,level,shapes,Close,out flight);
+                if(no==null)return null;
+                why=no;
+            }
+            return why;
+        }
+        // Before the path when there is room, else inside the pier.
+        static string Climb(Plan plan,Aim aim,int edge,Site site,List<Flight> others,Lane lane,float free,float far,float level,int[] shapes,Func<Flight,float,string> close,out Flight flight){
+            flight=null;string why=null;float deck=plan.Level(aim.part);
+            foreach(int steepness in shapes){
                 var trial=Flight.Out(edge,aim.center,aim.Along,aim.outward,aim.width,deck,level,steepness,free);
                 // The steps end before the path begins, the floor after them may lie on the path.
                 float need=trial.Steps+Flight.Clear;
                 if(trial.Steps>free+.001f||need>far+.001f){why="До тропы "+Flight.Metres(free)+", для перехода нужно "+Flight.Metres(trial.Steps);continue;}
-                why=Clear(plan,aim.Box(0,Math.Max(free,need)),site)??Meets(trial,others)??Close(trial);
+                why=Clear(plan,aim.Box(0,Math.Max(free,need)),site)??Lies(site,aim.Box(0,trial.Steps),trial,lane)??Meets(trial,others)??close(trial,free);
                 if(why!=null)continue;
                 flight=trial;return null;
             }
+            // Never over the path: where there is no room before it, the climb goes back into the pier and ends at its edge.
+            float whole=aim.width;var ring=plan.parts[aim.part];var border=ring.style.Border(ring.points);
+            foreach(int steepness in shapes)foreach(float share in new[]{1,.85f,.7f,.55f}){
+                aim.width=Math.Max(Math.Min(whole,Flight.MinWidth),whole*share);
+                if(!Ahead(aim,lane,out float gap,out _,out _,out _))continue;
+                var trial=Flight.Into(edge,aim.center,aim.Along,aim.outward,aim.width,deck,level,steepness,gap);
+                float need=trial.Steps+Flight.Clear;
+                if(!Join.Covers(border,aim.Box(-need,-Join.Touch))){why="Для перехода внутри пирса нужно "+Flight.Metres(need);continue;}
+                why=Clear(plan,aim.Box(0,Math.Max(gap,Sliver)),site)??Meets(trial,others)??close(trial,gap);
+                if(why!=null)continue;
+                flight=trial;return null;
+            }
+            aim.width=whole;
             return why;
+        }
+        // Steps on a path that is not the one they lead to. A bridge high above or a path deep below is not in the way.
+        static string Lies(Site site,List<Vector2> area,Flight flight,Lane? to){
+            if(site?.lanes==null)return null;
+            foreach(var lane in site.lanes){
+                if(to is Lane own&&(own.id!=0?own.id==lane.id:own.from==lane.from&&own.to==lane.to))continue;
+                if(Math.Min(lane.from.y,lane.to.y)>flight.high+2.5f||Math.Max(lane.from.y,lane.to.y)<flight.low-1.5f)continue;
+                if(Join.InteriorsOverlap(area,lane.Outline()))return "Ступени легли бы на тропу";
+            }
+            return null;
         }
         // An area that only touches a path is joined to it by nobody, so the walk goes on past the outer end of an exit:
         // this far from the edge or from the end of the floor, and at least Onto inside a path that lies further.
@@ -288,7 +326,7 @@ namespace PierBuilder
             }
             string why=null;float half=flight.width*.5f-Walkway.Side;
             foreach(bool whole in new[]{true,false})foreach(float share in new[]{1,.75f,.5f,.25f,.1f,.05f}){
-                var tip=Tip(aim,strips,flight.bare?0:flight.run,half,share,whole,Land);
+                var tip=Tip(aim,strips,flight.bare?0:flight.Beyond,half,share,whole,Land);
                 var area=new List<Vector2>(tip);
                 area.Add(aim.At(half,0));area.Add(aim.At(-half,0));
                 string shut=Clear(plan,area,site);
@@ -368,10 +406,7 @@ namespace PierBuilder
             return Nearest(moved,strip,0,out depth,out _);
         }
         // Above the limit for steps a ramp is tried first. The last shape is the shortest one, so its refusal tells the least that would do.
-        static IEnumerable<int> Shapes(float rise){
-            if(rise>Flight.StairRise+.0001f)yield return Slope;
-            yield return 0;
-        }
+        static int[] Shapes(float rise,Way wish)=>wish==Way.Auto&&rise>Flight.StairRise+.0001f?new[]{Slope,0}:new[]{0};
         static string Meets(Flight flight,List<Flight> others)=>
             others.Exists(o=>Join.InteriorsOverlap(o.Body(),flight.zone)||Join.InteriorsOverlap(flight.Body(),o.zone)||Join.InteriorsOverlap(flight.Body(),o.Body()))?"Проход пересекается с соседним":null;
         // Free floor on the deck right inside the exit.
@@ -439,24 +474,26 @@ namespace PierBuilder
                 why=Stand(plan,aim,site,others,floor,near);
             }
             else{
-                why=Land(aim,edge,site,deck,0,out var steps);
+                var wish=plan.parts[aim.part].style.Climb;
+                why=Land(aim,edge,site,deck,0,Flight.FlatRise,out var steps);
                 if(why!=null)return why;
                 // A long ramp needs a long beach, steps take over where there is none.
-                if(deck-steps.low>Flight.StairRise+.0001f&&Land(aim,edge,site,deck,Slope,out var ramp)==null&&Stand(plan,aim,site,others,ramp,ramp.low)==null)return null;
+                float least=wish==Way.Ramp?Flight.FlatRise:Flight.StairRise;
+                if(wish!=Way.Steps&&deck-steps.low>least+.0001f&&Land(aim,edge,site,deck,Slope,least,out var ramp)==null&&Stand(plan,aim,site,others,ramp,ramp.low)==null)return null;
                 why=Stand(plan,aim,site,others,steps,steps.low);
             }
             return why;
         }
         // The further a flight goes, the lower it gets. The first length that reaches the land will do.
-        static string Land(Aim aim,int edge,Site site,float deck,int steepness,out Flight flight){
+        static string Land(Aim aim,int edge,Site site,float deck,int steepness,float least,out Flight flight){
             flight=null;
-            for(float rise=(steepness>0?Flight.StairRise:Flight.FlatRise)+.01f;;rise=Math.Min(rise+.02f,Most)){
+            for(float rise=least+.01f;;rise=Math.Min(rise+.02f,Most)){
                 var trial=Flight.Out(edge,aim.center,aim.Along,aim.outward,aim.width,deck,deck-rise,steepness);
                 if(steepness>0&&trial.run>Reach)return "Пандус длиннее "+Flight.Metres(Reach);
                 float land=site.ground(trial.foot),low=land;
                 foreach(float side in new[]{-.5f,.5f})low=Math.Min(low,site.ground(trial.At(aim.width*side,0)));
                 if(float.IsNaN(land)||float.IsNaN(low))return Unknown;
-                if(land>deck-(steepness>0?Flight.StairRise:Flight.FlatRise))return "Берег поднимается выше ступеней";
+                if(land>deck-least)return "Берег поднимается выше ступеней";
                 low=Math.Max(low,land-Sink);
                 if(low>=deck-rise-.001f){flight=trial;return null;}
                 if(rise>=Most)return High;
@@ -471,6 +508,7 @@ namespace PierBuilder
                 if(dry==false)return "Под выходом вода";
             }
             string why=Clear(plan,aim.Box(0,run+Flight.Clear),site)??(flight==null?null:Meets(flight,others));
+            if(why==null&&flight!=null&&!flight.bare)why=Lies(site,aim.Box(0,run),flight,null);
             if(why==null&&flight!=null)why=Overlap(plan,aim,site,null,flight,low);
             if(why!=null)return why;
             aim.kind=AimKind.Ground;aim.flight=flight;aim.free=run;aim.delta=low-plan.Level(aim.part);aim.target=aim.At(0,run);

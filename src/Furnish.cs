@@ -22,6 +22,7 @@ namespace PierBuilder
             var models=new List<int>(4);
             foreach(int bit in new[]{1,4,8,2})if((s.seating&bit)!=0)models.Add(bit);
             var seats=new List<Vector2>();
+            var stretches=models.Count==0?null:Seating.Stretches(border,s,shared);
             var random=s.randomSeats?new System.Random(s.furnitureSeed):null;
             for(int i=0;i<border.Count;i++){
                 var a=border[i];var b=border[(i+1)%border.Count];
@@ -81,7 +82,7 @@ namespace PierBuilder
                         bench=false;width=.46f;
                     }
                     var center=a+u*((k+.5f)*length/count)+v*.87f;
-                    bool fits=true;
+                    bool fits=Seating.Fits(stretches,i,(k+.5f)*length/count-width*.5f,(k+.5f)*length/count+width*.5f);
                     foreach(int side in new[]{-1,0,1})
                         foreach(float d in new[]{-.35f,.35f,1.35f})
                             if(!Picking.Contains(border,center+u*(side*width*.5f)+v*d))fits=false;

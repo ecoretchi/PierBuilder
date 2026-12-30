@@ -16,7 +16,18 @@ namespace PierBuilder
             if(value&&shapes.Count==0&&Count<3){Status="Сначала поставьте три точки";return;}
             placing=value;candidate=-1;hoverEntry=-1;shown=false;dirty=true;drag=-1;InsertionMark=null;last=null;
             if(value){DrawingEnabled=false;EditNodes=false;pathMode=false;}
-            Status=value?"ЛКМ на краю — добавить вход. Повторный клик по входу — убрать его.":"";
+            Status=value?PlaceHint:"";exitNote=null;
+        }
+        const string PlaceHint="ЛКМ на краю — добавить вход. Повторный клик по входу — убрать его.";
+        string exitNote;
+        // What the exit under the pointer gets, when it is not what the player expects.
+        void NoteExit(Style look){
+            string note=null;int part=shapes.Count>0?Mathf.Clamp(activeContour,0,shapes.Count-1):0;
+            var aim=hoverEntry<0?null:previewAims?.Find(a=>a.part==part&&a.entry==hoverEntry);
+            if(aim?.reason!=null)note="Перехода не будет: "+char.ToLower(aim.reason[0])+aim.reason.Substring(1);
+            else if(look.Climb==Way.Ramp&&(aim?.flight?.kind==FlightKind.Stairs||aim?.flight?.kind==FlightKind.SmallSteps))note="Пандус здесь не помещается, будут ступени";
+            if(note==exitNote)return;
+            exitNote=note;Status=note??PlaceHint;
         }
         void EntranceInput(Mouse mouse,Vector2 pos,bool blocked){
             candidate=-1;hoverEntry=-1;
@@ -54,7 +65,7 @@ namespace PierBuilder
                     dirty=true;nextGateCheck=0;Status="Вход добавлен. ЛКМ на краю — ещё вход, повторный клик — убрать.";
                 }
             }
-            if(!dirty)return;
+            if(!dirty){NoteExit(look);return;}
             if(preview==null)preview=new Structure(mats);
             DrawPreview(null,draft.height);
             if(Editing)store.Visible(editing,false);

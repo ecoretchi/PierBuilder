@@ -24,6 +24,9 @@ namespace PierBuilder
         public float level;
         internal const float MostLevel=5f;
         internal static float FitLevel(float v)=>float.IsNaN(v)||float.IsInfinity(v)?0:Math.Max(-MostLevel,Math.Min(MostLevel,(float)Math.Round(v*10)/10f));
+        // What the exits of this contour lead down or up by: 0 the mod decides, 1 steps, 2 a ramp. The same numbers as Way.
+        public int climb;
+        internal Way Climb=>climb==1?Way.Steps:climb==2?Way.Ramp:Way.Auto;
         // The template card it was made from, see CardPick. Empty in older saves.
         public string card="";
         public int entryEdge;

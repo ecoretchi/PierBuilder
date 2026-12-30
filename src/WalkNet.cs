@@ -68,7 +68,9 @@ namespace PierBuilder
                     else Join(line,aim.At(0,Past(aim,1)));
                 }else{
                     // Down to the land, or up to the place where the join to the path starts.
-                    float far=aim.flight==null?0:Math.Max(aim.flight.run,Vector2.Dot(aim.target-aim.center,aim.outward));
+                    float far=aim.flight==null?0:Math.Max(aim.flight.Beyond,Vector2.Dot(aim.target-aim.center,aim.outward));
+                    // The line over steps that end right at the edge comes down half a step past it, on the path itself.
+                    if(aim.flight!=null&&aim.flight.within&&aim.flight.approach==0)far=Math.Max(far,.2f);
                     Join(line,aim.At(0,far));
                 }
                 ways.Add((aim,line));
@@ -200,9 +202,9 @@ namespace PierBuilder
         }
         int At(Vector2 q){
             float height=Height(q,out int part);
-            (int,int,int) Key(int dx,int dz)=>(Mathf.RoundToInt(q.x*50)+dx,Mathf.RoundToInt(q.y*50)+dz,Mathf.RoundToInt(height*50));
-            for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)if(known.TryGetValue(Key(dx,dz),out int found)&&Math.Abs(spots[found].at.y-height)<.05f)return found;
-            known[Key(0,0)]=spots.Count;
+            (int,int,int) Key(int dx,int dz,int dy)=>(Mathf.RoundToInt(q.x*50)+dx,Mathf.RoundToInt(q.y*50)+dz,Mathf.RoundToInt(height*50)+dy);
+            for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++)for(int dy=-1;dy<=1;dy++)if(known.TryGetValue(Key(dx,dz,dy),out int found)&&Math.Abs(spots[found].at.y-height)<.05f)return found;
+            known[Key(0,0,0)]=spots.Count;
             spots.Add(new Spot{at=new Vector3(q.x,height,q.y),part=part});
             return spots.Count-1;
         }

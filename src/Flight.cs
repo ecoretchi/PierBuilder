@@ -101,6 +101,20 @@ namespace PierBuilder
             next.Stand(up?center+outward*reach:center);
             return next;
         }
+        // The climb lies inside its own deck: down it is cut into it, up it stands on it. Only the level floor to a path goes past the edge.
+        internal bool within;
+        // Metres the flight goes past the edge of the deck.
+        internal float Beyond=>within?approach:run;
+        // Where the deck begins, as a depth of a flight that is cut into it.
+        internal float Start=>within&&!outside?approach:0;
+        // The same climb as Out makes, moved back into the deck by its own length.
+        internal static Flight Into(int edge,Vector2 center,Vector2 along,Vector2 outward,float width,float deck,float end,int steepness=0,float free=0){
+            float steps=Out(edge,center,along,outward,width,deck,end,steepness).run;
+            var next=Out(edge,center-outward*steps,along,outward,width,deck,end,steepness,free<Join.Touch?0:steps+free);
+            next.contact.from+=outward*steps;next.contact.to+=outward*steps;
+            next.within=true;next.outside=end>deck;
+            return next;
+        }
         // A floor from the edge to a path at almost the same height.
         internal static Flight Level(int edge,Vector2 center,Vector2 along,Vector2 outward,float width,float deck,float end,float reach){
             bool up=end>deck;

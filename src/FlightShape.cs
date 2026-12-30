@@ -49,9 +49,9 @@ namespace PierBuilder
                 shape.Fence(sign*(shape.half-RailInset),0,flight.run,knots,d=>Walkway.Level(knots,d,flight),shape.Rise()*.5f);
                 // The rail along the upper edge already ends in a post here. Closer than two rails to the side of the deck
                 // the deck's own rail is the guard.
-                float from=RailInset*2,near=sign*shape.half,far=sign*(shape.half+RailInset*4);
+                float from=flight.Start+RailInset*2,near=sign*shape.half,far=sign*(shape.half+RailInset*4);
                 if(flight.outside||flight.run-from<.4f)continue;
-                if(guard==null||guard(shape.Area(Math.Min(near,far),Math.Max(near,far),0,flight.run)))
+                if(guard==null||guard(shape.Area(Math.Min(near,far),Math.Max(near,far),flight.Start,flight.run)))
                     shape.Fence(sign*(shape.half+RailInset),from,flight.run,null,_=>flight.high,0);
             }
         }
@@ -189,6 +189,7 @@ namespace PierBuilder
             int bays=Math.Max(1,(int)Math.Ceiling((flight.run-first)/Math.Max(1f,style.spacing)-.001f));
             // Outside, a post keeps off the deck at one end and off the path at the other.
             float last=flight.outside?Math.Max(first,flight.run-radius):flight.run;
+            float begin=flight.Start;
             for(int i=0;i<=bays;i++)stations.Add(first+(last-first)*i/bays);
             void Stand(int row,Vector2 at,float height){
                 if(piles.Exists(q=>(q-at).sqrMagnitude<Apart*Apart))return;
@@ -198,14 +199,14 @@ namespace PierBuilder
             bool both=true;
             foreach(int sign in new[]{-1,1}){
                 float near=sign*half,far=sign*(half+Math.Max(wide,radius*2));
-                bool beside=Free(shape.Area(Math.Min(near,far),Math.Max(near,far),0,end+wide));
+                bool beside=Free(shape.Area(Math.Min(near,far),Math.Max(near,far),begin,end+wide));
                 both&=beside;
                 if(beside){
                     float a=near,b=sign*(half+wide);
-                    shape.Box(Math.Min(a,b),Math.Max(a,b),0,end+wide,top,top,deep,Timber.Beam,false);
+                    shape.Box(Math.Min(a,b),Math.Max(a,b),begin,end+wide,top,top,deep,Timber.Beam,false);
                 }
                 foreach(float depth in stations){
-                    if(beside)Stand(sign,flight.At(sign*(half+radius),depth),flight.high-style.thickness*.5f);
+                    if(beside&&depth>=begin)Stand(sign,flight.At(sign*(half+radius),depth),flight.high-style.thickness*.5f);
                     else Stand(sign,flight.At(sign*(half-radius),depth),shape.Under(depth));
                 }
             }
