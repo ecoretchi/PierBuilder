@@ -1,5 +1,6 @@
 const listeners=new Set();
 const state={
+  pontoons:true,
   ready:true,active:true,editing:true,editNodes:false,drawing:false,placing:false,count:8,area:463.3,height:4,piles:18,benches:4,seats:6,
   grid:true,lengthStep:1,pathMode:false,pathWidth:2.4,liftCm:0,liftStep:50,
   status:"Контур закреплён. Можно менять параметры пирса",
@@ -21,7 +22,7 @@ const state={
     {name:"Новый стиль 5",color:6,color2:1,color3:2,twoBoards:true,threeBoards:true}
   ],
   style:{
-    posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
+    overWater:.35,moorPosts:true,moorStep:5,moorHeight:.6,loungers:1,loungerLayout:0,loungerStep:2.5,parasols:true,posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
     color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureColor:true,rail:true,railCross:false,railParts:true,railBar:true,railBaluster:false,railV:false,railFence:"custom",
     railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,openEntry:true,entryWidth:4,climb:0,seating:1,randomSeats:true,seatSpacing:5,
     skipChance:25,park:false,walkWidth:5,tileSize:50,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0,
@@ -100,7 +101,13 @@ window["cs2/api"]={
     else if(parts[0]==="doorRail")for(const door of state.doors.filter(item=>item.on&&item.railable))door.railed=Number(parts[2])>0;
     else if(parts[0]==="doorWidth")for(const door of state.doors.filter(item=>item.on))door.width=Number(parts[2]);
     else if(parts[0]==="addDoor")state.placing=!state.placing;
-    else if(parts[0]==="addContour"){const kind=parts[1]||"piles";state.adding=!(state.adding&&state.addingKind===kind);state.addingKind=kind;}
+    else if(parts[0]==="addContour"){const kind=parts[1]||"piles";if(!state.contours.length){state.addingKind=kind;}else state.adding=!(state.adding&&state.addingKind===kind);state.addingKind=kind;}
+    else if(command==="parasols")style.parasols=!style.parasols;
+    else if(parts[0]==="loungers"&&Number.isFinite(num))style.loungers^=num;
+    else if((parts[0]==="loungerLayout"||parts[0]==="loungerStep")&&Number.isFinite(num))style[parts[0]]=num;
+    else if(command==="moorPosts")style.moorPosts=!style.moorPosts;
+    else if((parts[0]==="moorStep"||parts[0]==="moorHeight")&&Number.isFinite(num))style[parts[0]]=num;
+    else if(parts[0]==="overWater"&&Number.isFinite(num))style.overWater=num;
     else if(command==="addBoard"){if(!style.twoBoards){style.twoBoards=true;style.color2=style.color;style.color3=style.color;}else if(!style.threeBoards){style.threeBoards=true;style.color3=style.color2;}}
     else if(command==="dropBoard"){if(style.threeBoards){style.threeBoards=false;style.color3=style.color2;}else if(style.twoBoards){style.twoBoards=false;style.color2=style.color;style.color3=style.color;}}
     else if(command==="twoBoards"){style.twoBoards=!style.twoBoards;if(!style.twoBoards){style.threeBoards=false;style.color2=style.color;style.color3=style.color;}}
@@ -231,7 +238,7 @@ window["cs2/api"]={
   }
 };
 window["cs2/ui"]={FloatingButton:"button"};
-const mod=await import("/UI/PierBuilder.mjs?v=card41");
+const mod=await import("/UI/PierBuilder.mjs?v=card44");
 const slots={};
 mod.default({append:(name,component)=>{slots[name]=component;}});
 const root=ReactDOM.createRoot(document.getElementById("root"));

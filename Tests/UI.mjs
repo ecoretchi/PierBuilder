@@ -1251,6 +1251,62 @@ console.log("PASS rail preview draws without createImageData");
  assert.ok(flat(afloat).includes("Марина")&&!flat(afloat).includes("Места у пирса")&&flat(afloat).includes("вода")&&!buttons(afloat).some(b=>b.props.title==="Поднять контур"));
  assert.equal(seek(afloat,n=>String(n.props?.src||"").endsWith("/contourPontoon.svg")).length,1,"a pontoon has its own picture");
  assert.ok(!flat(afloat).includes("На сваях")&&!flat(ashore).includes("contourKind"),"no buttons change the kind of a ready contour");
+ const deckOf=()=>{show(samples["marina"],false);openFold("Настил и контур");return slots.Game();};
+ // Nothing under a pontoon to set, and its height counts from the water once the game sends it.
+ for(const compact of [false,true]){
+  const words=flat(show(samples["marina"],compact));
+  assert.ok(!words.includes("Подкосы")&&!words.includes("Опоры и подкосы")&&!words.includes("Шаг свай"),"no piles under a pontoon");
+ }
+ pier.style.overWater=.35;
+ const height=deckOf();
+ assert.ok(flat(height).includes("Над водой")&&!flat(height).includes("по уровню воды"));
+ assert.deepEqual(press(show(samples["marina"],true),"Поднять понтон"),["overWater:0.4"]);
+ assert.deepEqual(press(show(samples["marina"],true),"Опустить понтон"),["overWater:0.3"]);
+ pier.style.overWater=1;assert.deepEqual(press(show(samples["marina"],true),"Поднять понтон"),[],"the highest");
+ pier.style.overWater=.35;
+ pier.contours[1].note="Понтон лежит на суше";
+ const stranded=show(samples["marina"],false);
+ assert.ok(flat(stranded).includes("Понтон лежит на суше")&&buttons(stranded).find(b=>b.props.title==="Понтон 2").props.className.includes("pb-contourbad"),"why it cannot stand there");
+ pier.contours[0].on=true;pier.contours[1].on=false;
+ assert.ok(!flat(show(samples["marina"],false)).includes("Понтон лежит на суше")&&!flat(deckOf()).includes("Над водой"),"a contour on piles keeps its own settings");
+ pier.adding=true;pier.addingKind="pontoon";
+ assert.ok(flat(deckOf()).includes("Над водой"),"the settings are of the pontoon being drawn");
+ delete pier.adding;delete pier.addingKind;delete pier.style.overWater;
+ // Mooring posts take the place of the rails, and only at a pontoon.
+ {
+  const old=pier.style,look=compact=>{const tree=show(samples["marina"],compact);if(compact)return tree;openFold("Швартовка и мебель");return slots.Game();};
+  pier.style={...old,railFence:"custom",railParts:true,railBar:true};
+  for(const c of pier.contours){c.on=c.kind==="pontoon";delete c.note;}
+  assert.ok(buttons(show(samples["marina"],true)).some(b=>flat(b).trim()==="Перила"),"rails until the game sends the posts");
+  Object.assign(pier.style,{moorPosts:true,moorStep:5,moorHeight:.6});
+  for(const compact of [false,true]){
+   const tree=look(compact),row=buttons(tree).find(b=>flat(b).includes("Швартовые стойки"));
+   assert.ok(row&&!buttons(tree).some(b=>flat(b).trim()==="Перила"&&b.props.className.includes("pb-switchrow"))&&!flat(tree).includes("Preview"),"posts and no rails");
+   const n=events.length;row.props.onClick();assert.deepEqual(events.slice(n),["moorPosts"]);
+  }
+  assert.ok(flat(look(false)).includes("Шаг стоек")&&flat(look(false)).includes("Высота стоек"));
+  // Loungers instead of the benches, again only once the game knows them.
+  assert.ok(buttons(look(false)).some(b=>b.props.title==="Табуреты"),"benches until the game sends the loungers");
+  Object.assign(pier.style,{loungers:1,loungerLayout:2,loungerStep:2.5,parasols:false});
+  for(const compact of [false,true]){
+   const tree=look(compact),named=t=>buttons(tree).find(b=>String(b.props.title).startsWith(t)),on=t=>named(t).props.className.includes("pb5-active");
+   assert.ok(!named("Табуреты")&&!buttons(tree).some(b=>String(b.props.title).includes("GardenBench")),"no benches on a pontoon");
+   assert.ok(on("С подлокотниками")&&!on("Складной")&&on("В шахматном порядке")&&!on("Один ряд"));
+   assert.deepEqual([press(tree,"С подушкой"),press(tree,"Два ряда")],[["loungers:4"],["loungerLayout:1"]]);
+   const n=events.length;buttons(tree).find(b=>flat(b).includes("Зонты")).props.onClick();assert.deepEqual(events.slice(n),["parasols"]);
+  }
+  for(const c of pier.contours)c.on=c.kind==="piles";
+  assert.ok(buttons(show(samples["marina"],true)).some(b=>b.props.title==="Табуреты"),"a contour on piles keeps its benches");
+  assert.ok(!flat(show(samples["marina"],true)).includes("Швартовые стойки"),"a contour on piles keeps its rails");
+  pier.style=old;
+ }
+ // The very first contour.
+ pier.contours=[];assert.equal(pluses(show(samples["marina"],true)).length,0);
+ pier.pontoons=true;
+ assert.deepEqual(pluses(show(samples["marina"],true)).map(b=>b.props.className.includes("pb-contouradding")),[true,false],"piles unless told otherwise");
+ pier.addingKind="pontoon";
+ assert.deepEqual(pluses(show(samples["marina"],true)).map(b=>b.props.className.includes("pb-contouradding")),[false,true]);
+ delete pier.addingKind;delete pier.pontoons;
  pier.contours=before;
  const sheet=readFileSync(new URL("../UI/PierBuilder.css",import.meta.url),"utf8");
  assert.ok(sheet.includes(".pb-more { width:369rem; }")&&sheet.indexOf(".pb-more {")>sheet.lastIndexOf(".pb-deck { width"),"the panel is as wide in the compact view");

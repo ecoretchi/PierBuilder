@@ -97,6 +97,8 @@
 .pb-contour:hover .pb-styleshade { background-color:rgba(48,151,196,.6); }
 .pb-contouron .pb-styleshade,.pb-contouron:hover .pb-styleshade { top:2rem; right:2rem; bottom:2rem; left:2rem; height:auto; background-image:linear-gradient(180deg,rgba(80,196,239,.62),rgba(26,128,169,.82)); }
 .pb-contouron .pb-stylename { color:white; font-weight:bold; }
+/* It cannot stand where it is: the reason is in the hint and, for the chosen one, under the pictures. */
+.pb-contourbad img { border:2rem solid #ffb74d; box-sizing:border-box; }
 .pb-contouron img { border:2rem solid #53dbff; box-sizing:border-box; }
 .pb-contouradd { display:flex; align-items:center; justify-content:center; color:#c4cdd6; font-size:26rem; }
 /* The plus of one kind: its sign over the picture of the kind, so the picture gives up its usual full size. */
