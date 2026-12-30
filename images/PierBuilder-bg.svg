@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+<title>PierBuilder</title>
+<defs>
+  <radialGradient id="sea" cx="100%" cy="100%" r="32%">
+    <stop offset="0%" stop-color="#00edbc"/>
+    <stop offset="5%" stop-color="#00deb2"/>
+    <stop offset="10%" stop-color="#00d0a8"/>
+    <stop offset="15%" stop-color="#00c19e"/>
+    <stop offset="20%" stop-color="#00b395"/>
+    <stop offset="25%" stop-color="#00a48b"/>
+    <stop offset="30%" stop-color="#009681"/>
+    <stop offset="35%" stop-color="#008878"/>
+    <stop offset="40%" stop-color="#007b6f"/>
+    <stop offset="45%" stop-color="#006e66"/>
+    <stop offset="50%" stop-color="#00625e"/>
+    <stop offset="55%" stop-color="#005656"/>
+    <stop offset="60%" stop-color="#004c4f"/>
+    <stop offset="65%" stop-color="#004249"/>
+    <stop offset="70%" stop-color="#003943"/>
+    <stop offset="75%" stop-color="#00323e"/>
+    <stop offset="80%" stop-color="#002b39"/>
+    <stop offset="85%" stop-color="#002636"/>
+    <stop offset="90%" stop-color="#002233"/>
+    <stop offset="95%" stop-color="#002032"/>
+    <stop offset="100%" stop-color="#001f31"/>
+  </radialGradient>
+</defs>
+<rect width="1000" height="1000" fill="url(#sea)"/>
+</svg>
