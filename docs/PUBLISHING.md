@@ -1,0 +1,41 @@
+# Publishing PierBuilder to Paradox Mods
+
+The publishing script uses the official CSII ModPublisher directly, without changing the existing .NET project or the local installation script. No credentials are stored in the repository.
+
+## Prepare and check the package
+
+From the repository root in PowerShell:
+
+```powershell
+.\tools\Publish.ps1
+```
+
+This runs the Release build, C# tests and UI tests, then creates a fresh directory under `bin/paradox/` with the game files in `content/` and the listing metadata and images in `Properties/`. It does not upload anything or modify the installed mod.
+
+The listing template is `Properties/PublishConfiguration.xml`. The script copies the existing README images to the staged listing directory and takes the mod version from `PierBuilder.csproj`. Set the recommended game version in the template or override it with `-GameVersion`.
+
+## First upload
+
+1. Open the game and install the Modding Toolchain through Options → Modding if it is missing. The script also looks for the publisher bundled in the game installation and accepts `-PublisherPath` if necessary.
+2. Check the prepared package and listing. Back up the city and close the game before uploading.
+3. Run:
+
+   ```powershell
+   .\tools\Publish.ps1 -Publish
+   ```
+
+4. Sign in using the publisher's interactive Paradox login if requested. Do not put account credentials in the script, project, or command line.
+5. Copy the assigned numeric mod ID into `<ModId Value="" />` in the repository's `Properties/PublishConfiguration.xml`. Keep that ID for all future releases.
+6. Open [Paradox Mods](https://mods.paradoxplaza.com/), review the listing and change visibility from Hidden to Public when ready. Skyve will discover the public listing through its Paradox Mods integration; there is no separate Skyve upload.
+
+## Subsequent releases
+
+Bump the project version, verify the ModId, then run:
+
+```powershell
+.\tools\Publish.ps1 -Publish -Changelog 'Describe the changes in this release.'
+```
+
+The script selects `NewVersion` when the stored ModId is nonempty, and `Publish` otherwise. If an upload fails, check whether Paradox has already created the listing before attempting a second first upload.
+
+When testing a subscribed release, disable or move aside the local development copy of PierBuilder first to avoid loading it instead of the downloaded version. Normal local builds and installs do not upload to Paradox Mods.

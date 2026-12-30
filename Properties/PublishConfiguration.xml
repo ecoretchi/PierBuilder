@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Publish>
+  <ModId Value="175525" />
+  <DisplayName Value="PierBuilder" />
+  <ShortDescription Value="Build custom wooden piers, boardwalks and waterfront platforms with configurable decking, supports, railings and pedestrian areas." />
+  <LongDescription>
+PierBuilder is a free-form waterfront construction tool for Cities: Skylines II.
+
+**Features**
+- Draw custom pier contours and connecting boardwalks.
+- Customize decking, wooden textures, supports, railings and furniture.
+- Configure entrances, stairs, ramps and decorative vertical ladders.
+- Create walking areas and optionally integrate a park.
+- Edit existing piers and save your own style presets.
+
+Open the tool using the decking icon or Ctrl + Alt + P.
+
+This is a pre-release version. Some pedestrian connections and park behavior still need in-game verification. Back up your city before use. Marinas with moored boats are new in this version. Floating pontoons are under development.
+
+The small and medium boats in the screenshots come from a separate boat asset pack. Without one, only the two large boats of the base game are available.
+  </LongDescription>
+  <Thumbnail Value="Properties/Thumbnail.png" />
+  <Screenshot Value="Properties/Pier.jpg" />
+  <Screenshot Value="Properties/Marina.jpg" />
+  <Screenshot Value="Properties/MarinaTown.jpg" />
+  <Screenshot Value="Properties/PanelDetailed.png" />
+  <Screenshot Value="Properties/PanelCompact.png" />
+  <Screenshot Value="Properties/Texture.png" />
+  <Screenshot Value="Properties/Entrances.png" />
+  <Tag Value="Code Mod" />
+  <ModVersion Value="0.9.6" />
+  <GameVersion Value="1.7.0f1" />
+  <ChangeLog Value="Initial Paradox Mods release." />
+  <ExternalLink Type="github" Url="https://github.com/ecoretchi/PierBuilder" />
+  <ExternalLink Type="kofi" Url="https://ko-fi.com/mcgeenerman" />
+</Publish>
