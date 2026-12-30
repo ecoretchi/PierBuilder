@@ -34,6 +34,11 @@ namespace PierBuilder
         public float level;
         // Of a pontoon alone, from the water up to its deck. Its level means nothing.
         public float overWater=Afloat.Over;
+        // The rest a pontoon has in place of rails, benches and piles: mooring posts, sun loungers and the piles that guide it.
+        public bool moorPosts=true,parasols,guidePiles=true;
+        public float moorStep=Afloat.PostStep,moorHeight=Afloat.PostHeight,loungerStep=Lounge.Rest;
+        // 1, 2 and 4 for the three models. The layout: 0 one row, 1 two rows, 2 like a chessboard.
+        public int loungers,loungerLayout;
         internal const float MostLevel=5f;
         internal static float FitLevel(float v)=>float.IsNaN(v)||float.IsInfinity(v)?0:Math.Max(-MostLevel,Math.Min(MostLevel,(float)Math.Round(v*10)/10f));
         // What the next entrance leads down or up by: 0 the mod decides, 1 steps, 2 a ramp, 3 a ladder. The same numbers as Way.
@@ -68,6 +73,8 @@ namespace PierBuilder
             openEntry=entries.Count>0;
             if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
             level=FitLevel(level);overWater=Afloat.Fit(overWater);
+            moorStep=Afloat.FitStep(moorStep);moorHeight=Afloat.FitHeight(moorHeight);
+            loungers&=7;loungerLayout=Math.Max(0,Math.Min(2,loungerLayout));loungerStep=Lounge.Fit(loungerStep);
             if(string.IsNullOrEmpty(railFence))railFence=RailPath.DefaultFence;
             if(RailPath.BalusterFence(railFence)||RailPath.DiagonalFence(railFence)||(!railParts&&railFence==RailPath.CustomFence)){
                 bool wasBaluster=RailPath.BalusterFence(railFence),wasDiagonal=RailPath.DiagonalFence(railFence);

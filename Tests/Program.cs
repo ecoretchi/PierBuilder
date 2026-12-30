@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using PierBuilder;
+// `dotnet run --project Tests -- pontoon` runs only the newest part, all of them run without it.
+if(args.Length>0&&args[0]=="pontoon"){PontoonRest.Run();return;}
 static void Test(List<Vector2> p,float expected,Func<Vector2,bool> inside){
     if(Deck.Check(p)!=null)throw new Exception(Deck.Check(p));
     float area=0;int posts=0;
@@ -4019,7 +4021,7 @@ MarinaScene Cove(Func<Vector2,float?> bed){
     foreach(var shape in new[]{raft.points,WalkPath.Outline(bent,2.4f),WalkPath.Outline(bent,1.2f),WalkPath.Outline(bent,6),new List<Vector2>{new(0,0),new(30,0),new(30,10),new(10,10),new(10,30),new(0,30)}})
     foreach(bool back in new[]{false,true}){
         var ringQ=new List<Vector2>(shape);if(back)ringQ.Reverse();
-        var style=new Style{rim=0};var clock=System.Diagnostics.Stopwatch.StartNew();
+        var style=new Style{rim=0,moorPosts=false};var clock=System.Diagnostics.Stopwatch.StartNew();
         var made=Afloat.Floats(ringQ,style,null);slowest=Math.Max(slowest,clock.Elapsed.TotalMilliseconds);
         Is(made.Count>5,"floats under every shape "+made.Count);floats+=made.Count;
         for(int i=0;i<made.Count;i++){
@@ -4034,7 +4036,7 @@ MarinaScene Cove(Func<Vector2,float?> bed){
     var hole=new List<Vector2>{new(20,5),new(26,5),new(26,15),new(20,15)};
     Is(Afloat.Floats(raft.points,raft.style,new List<List<Vector2>>{hole}).TrueForAll(b=>!Join.InteriorsOverlap(b.Area(),hole)),"a float in a cut");
     // No rubber where the pier stands beside it, and no cleat in the way of an entrance.
-    raft.style.entries.Add(new Opening{edge=1,t=.5f,width=12});raft.style.openEntry=true;
+    raft.style.entries.Add(new Opening{edge=1,t=.5f,width=12});raft.style.openEntry=true;raft.style.moorPosts=false;
     Afloat.Edges(raft.points,raft.style,new List<List<Vector2>>{pier.points},null,box=>Is(box.a.x>20.01f,"rubber against the pier"),box=>Is(box.a.x<39||Math.Abs(box.a.y-10)>5.5f,"a cleat in an entrance"));
     raft.style.entries.Clear();raft.style.openEntry=false;
     // The entrance of the pier leads down to the pontoon, and follows the water. At the height of the pier it is one floor.
@@ -4056,3 +4058,4 @@ MarinaScene Cove(Func<Vector2,float?> bed){
     var watch=System.Diagnostics.Stopwatch.StartNew();int many=Afloat.Floats(wideQ,new Style{rim=0},null).Count;double big=watch.Elapsed.TotalMilliseconds;
     Console.WriteLine($"PASS pontoons: height, water, shore, {floats} floats, {rubber} fenders, {metal} pieces of cleats, stairs, price, boats, {many} floats under a big one in {big:0.0} ms");
 }
+PontoonRest.Run();

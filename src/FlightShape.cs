@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace PierBuilder
 {
-    internal enum Timber { Board, Beam, Rail }
+    internal enum Timber { Board, Beam, Rail, Steel }
 
     // A timber with a flat or sloped top and vertical sides. The top is wound for Structure.Solid: width first, then length.
     internal struct Block
@@ -44,6 +44,7 @@ namespace PierBuilder
             if(flight.cut==null)return;
             shape.Floor();
             shape.Corner();
+            if(flight.truss){shape.Girders();return;}
             shape.Sides();
             // A sliver between a deck and the corner of a path has no room for a rail or a post.
             if(!style.rail||flight.outside&&flight.run<Sliver)return;
@@ -138,6 +139,37 @@ namespace PierBuilder
                 }
             }
         }
+        // Two steel girders carry a gangway. With rails they are as high as a rail, without them only their lower half is left.
+        void Girders(){
+            const float bar=.07f,high=1.05f,low=.06f;
+            float slope=(f.high-f.low)/f.run;
+            float Floor(float d)=>f.low+slope*d;
+            foreach(int sign in new[]{-1,1}){
+                float side=sign*(half-bar*.5f);
+                void Bar(float size,float d0,float d1,float y0,float y1,float depth)=>
+                    Box(side-size*.5f,side+size*.5f,d0,d1,Floor(d0)+y0,Floor(d1)+y1,depth,Timber.Steel,false);
+                Bar(bar,0,f.run,low,low,.2f);
+                if(!s.rail)continue;
+                Bar(bar,0,f.run,high,high,bar);
+                int bays=Math.Max(1,(int)Math.Round(f.run/1.1f));float bay=f.run/bays;
+                for(int i=0;i<=bays;i++){
+                    float at=Mathf.Clamp(i*bay,bar*.5f,f.run-bar*.5f);
+                    Box(side-.025f,side+.025f,at-.025f,at+.025f,Floor(at)+high-bar,Floor(at)+high-bar,high-bar-low,Timber.Steel,false);
+                    if(i<bays)Bar(.04f,i*bay,(i+1)*bay,i%2==0?low+.02f:high-.02f,i%2==0?high-.02f:low+.02f,.05f);
+                }
+            }
+            // Under the floor between them, the hinge at the top and the wheels at the foot.
+            int across=Math.Max(1,(int)Math.Round(f.run/1.5f));
+            for(int i=0;i<=across;i++){
+                float at=Mathf.Clamp(f.run*i/across,.04f,f.run-.04f);
+                Box(-half+bar,half-bar,at-.03f,at+.03f,Floor(at)-board-.005f,Floor(at)-board-.005f,.08f,Timber.Steel,true);
+            }
+            Box(-half,half,f.run-.06f,f.run+.06f,f.high-.01f,f.high-.01f,.12f,Timber.Steel,true);
+            foreach(int sign in new[]{-1,1}){
+                float side=sign*(half-.18f);
+                Box(side-.04f,side+.04f,.02f,.16f,f.low+.1f,f.low+.1f,.1f,Timber.Steel,false);
+            }
+        }
         // Top of a post under the flight, sunk a little into the beams above it.
         float Under(float depth){
             foreach(var (d0,d1,y0,y1,drop) in Runs())
@@ -186,7 +218,7 @@ namespace PierBuilder
         // where the deck is too narrow for that, posts stand under the flight. piles are the ones the deck still has, new ones are added to them.
         internal static void Support(Flight flight,Style style,List<Vector2> ring,List<List<Vector2>> holes,List<Vector2> piles,
             Action<Vector2,float> pile,Action<Block> beam){
-            if(flight.cut==null||!style.posts||flight.bare||flight.outside&&flight.run<Sliver)return;
+            if(flight.cut==null||!style.posts||flight.bare||flight.truss||flight.outside&&flight.run<Sliver)return;
             var shape=new FlightShape(flight,style,beam);
             var own=new List<(Vector2 at,int row)>();
             float radius=style.diameter*.5f,wide=TimberFrame.Width(style),deep=TimberFrame.Depth(style);

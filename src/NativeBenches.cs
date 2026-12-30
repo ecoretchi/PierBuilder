@@ -48,6 +48,13 @@ namespace PierBuilder
             }
             ShowRails(id,visible);ShowBoats(area,visible);
         }
+        static string Model(int model){
+            for(int i=0;i<3;i++){
+                if(model==Structure.Chair<<i)return "DeckChair0"+(i+1);
+                if(model==Structure.Shade<<i)return "Parasol0"+(i+1);
+            }
+            return model==1?"GardenBench03":model==4?"GardenBench04":"GardenBench01";
+        }
         // Snapshot before structural changes. A saved link is keyed by the
         // deterministic bench index, independent of stool and railing geometry.
         Func<int,Vector2,Vector2,bool> BenchFactory(Entity area,Structure view){
@@ -59,7 +66,7 @@ namespace PierBuilder
                 int slot=next++;
                 foreach(var link in saved)
                     if(link.slot==slot&&EntityManager.Exists(link.bench)&&!EntityManager.HasComponent<Deleted>(link.bench))return true;
-                var name=model==1?"GardenBench03":model==4?"GardenBench04":"GardenBench01";
+                var name=Model(model);
                 Entity item=Entity.Null;
                 try{
                     if(!cache.TryGetValue(model,out var prefab)){

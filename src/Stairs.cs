@@ -126,6 +126,7 @@ namespace PierBuilder
                 foreach(float value in new[]{f.foot.x,f.foot.y,f.inward.x,f.inward.y,f.width,f.run,f.approach,f.low,f.high})
                     text.Append(' ').Append(Mathf.RoundToInt(value*100));
                 if(f.rail>0)text.Append(" r").Append(f.rail);
+                if(f.truss)text.Append(" g");
                 if(f.shore!=null)foreach(var q in f.shore)text.Append(' ').Append(Mathf.RoundToInt(q.x*100)).Append(' ').Append(Mathf.RoundToInt(q.y*100));
                 text.Append(';');
             }
@@ -172,6 +173,9 @@ namespace PierBuilder
                 bool back=aim.flight.back;
                 links.Add(new Link{partA=back?aim.neighbour:aim.part,partB=back?aim.part:aim.neighbour,flight=aim.flight});flights.Add(aim.flight);
             }
+            // The way onto a pontoon has its rails unless the player takes them off, although the pontoon itself has none.
+            foreach(var link in links)
+                if(link.flight.rail==0&&(plan.parts[link.partA].floats||link.partB>=0&&plan.parts[link.partB].floats))link.flight.rail=1;
             foreach(var aim in aims){
                 aim.railable=aim.flight!=null&&!aim.flight.bare&&aim.flight.kind!=FlightKind.Flat;
                 aim.movable=aim.railable&&aim.neighbour>=0&&aim.flight.shore==null;
@@ -195,7 +199,7 @@ namespace PierBuilder
             }
             return links;
         }
-        static bool Spot(Part part,Opening entry,Aim aim){
+        internal static bool Spot(Part part,Opening entry,Aim aim){
             var ring=part.style.Border(part.points);
             if(entry.edge<0||entry.edge>=ring.Count)return false;
             var a=ring[entry.edge];var span=ring[(entry.edge+1)%ring.Count]-a;float length=span.magnitude;
@@ -248,6 +252,7 @@ namespace PierBuilder
             aim?.ladder!=null?"ladder":aim==null||aim.reason!=null||aim.kind==AimKind.None?"none":
             aim.flight==null||aim.flight.bare||aim.flight.kind==FlightKind.Flat||Math.Abs(aim.delta)<=Flight.FlatRise+.0001f?"flat":
             aim.flight.kind==FlightKind.Ramp?"ramp":"stairs";
+        static readonly float[] Whole={1};
         static readonly float[] Shares={1,.9f,.8f,.7f,.6f,.5f,.4f,.3f},Shifts={0,.5f,-.5f,1,-1};
         // The contour on the other side of an exit. True when there is one.
         static bool Beside(Plan plan,Aim aim,int edge,List<Link> links,List<Flight> others){
@@ -282,12 +287,17 @@ namespace PierBuilder
                     var wish=Wish(plan,aim);if(wish==Way.Auto)wish=Facing(next,k,aim.center);
                     if(wish==Way.Ramp&&Math.Abs(contact.delta)<=Flight.FlatRise+.0001f)wish=Way.Auto;
                     var places=Places(own,next,k,aim,width);
-                    foreach(var way in wish==Way.Ramp?new[]{Way.Ramp,Way.Steps}:new[]{wish})foreach(float share in Shares){
+                    // Down to a pontoon a gangway takes the place of a ramp, all of it on the lower deck. A place chosen by the player is for a ramp or steps.
+                    bool hung=(own.floats||next.floats)&&places.Length==2&&Math.Abs(contact.delta)>Flight.FlatRise+.0001f&&(wish==Way.Ramp||wish==Way.Auto&&Math.Abs(contact.delta)>Flight.StairRise+.0001f);
+                    var ways=new List<(Way way,bool truss)>();
+                    if(hung)ways.Add((Way.Ramp,true));
+                    ways.Add((wish,false));if(wish==Way.Ramp)ways.Add((Way.Steps,false));
+                    foreach(var (way,truss) in ways)foreach(float share in Shares){
                         float slim=Math.Max(Flight.MinWidth,width*share),spare=(width-slim)*.5f/whole.magnitude;
                         foreach(float shift in Shifts){
                             if(shift!=0&&spare<.0001f)break;
-                            foreach(float place in places){
-                                aim.flight=Flight.Create(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),way,slim,out var why,others,seat+spare*shift,false,Slope,place);
+                            foreach(float place in truss?Whole:places){
+                                aim.flight=Flight.Create(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),way,slim,out var why,others,seat+spare*shift,false,Slope,place,truss);
                                 if(aim.flight!=null){aim.reason=null;return true;}
                                 aim.reason=aim.reason??why;
                             }
@@ -347,6 +357,7 @@ namespace PierBuilder
                 return shut;
             }
             var wish=Wish(plan,aim);
+            if(plan.parts[aim.part].floats&&wish!=Way.Steps&&Span(plan,aim,edge,site,others,lane,free,far,level,Close,out flight)==null)return null;
             // A ramp that was asked for goes into the pier sooner than it gives way to steps.
             string why=null;
             foreach(var shapes in wish==Way.Ramp?new[]{new[]{Slope},new[]{0}}:new[]{Shapes(rise,wish)}){
@@ -355,6 +366,59 @@ namespace PierBuilder
                 why=no;
             }
             return why;
+        }
+        // Metres a gangway has to stand on the lower deck when the way past the edge is too short for it. Null when that deck is the upper one.
+        static float? Lap(float deck,float end,float free){
+            float more=Math.Abs(end-deck)*Flight.Steep-free;
+            return more<=.001f?0:end>deck?Math.Max(more,.3f):(float?)null;
+        }
+        static bool Stood(Plan plan,Aim aim,float onto){
+            var part=plan.parts[aim.part];
+            return onto<=0||Join.Covers(part.style.Border(part.points),aim.Box(-onto-Flight.Clear,-Join.Touch));
+        }
+        static readonly float[] Narrower={1,.8f,.6f,.4f};
+        // A gangway from a pontoon to a path.
+        static string Span(Plan plan,Aim aim,int edge,Site site,List<Flight> others,Lane lane,float free,float far,float level,Func<Flight,float,string> close,out Flight flight){
+            flight=null;float deck=plan.Level(aim.part),whole=aim.width;string why=null;
+            foreach(float share in Narrower){
+                aim.width=Math.Max(Math.Min(whole,Flight.MinWidth),whole*share);
+                if(share<1&&!Ahead(aim,lane,out free,out _,out far,out _))continue;
+                if(free+Flight.Clear>far+.001f){why=why??"На тропе нет места для трапа";continue;}
+                if(!(Lap(deck,level,free) is float onto)||!Stood(plan,aim,onto)){why=why??"Трап не помещается";continue;}
+                var trial=Flight.Gangway(edge,aim.center,aim.Along,aim.outward,aim.width,deck,level,onto,free);
+                string no=Clear(plan,aim.Box(0,free+Flight.Clear),site)??(free<Join.Touch?null:Lies(site,aim.Box(0,free),trial.low,trial.high,lane))??Meets(trial,others)??close(trial,free);
+                if(no!=null){why=why??no;continue;}
+                flight=trial;return null;
+            }
+            aim.width=whole;
+            return why;
+        }
+        // A gangway from a pontoon to the nearest dry and even land straight ahead, which may be higher than the pontoon.
+        static string Ashore(Plan plan,Aim aim,int edge,Site site,List<Flight> others){
+            float deck=plan.Level(aim.part),whole=aim.width;string why=null;
+            foreach(float share in Narrower){
+                aim.width=Math.Max(Math.Min(whole,Flight.MinWidth),whole*share);
+                for(float free=.25f;free<=Reach;free+=.25f){
+                    bool good=true;float land=site.ground(aim.At(0,free));
+                    foreach(float depth in new[]{free,free+Flight.Clear})foreach(float side in new[]{-.5f,0,.5f}){
+                        if(!good)break;
+                        var q=aim.At(aim.width*side,depth);var dry=site.dry(q);float ground=site.ground(q);
+                        if(dry==null){aim.waiting=true;aim.width=whole;return "Уровень воды ещё неизвестен";}
+                        if(dry==false){good=false;continue;}
+                        if(!(Math.Abs(ground-land)<=Sink)){good=false;why=why??"Берег перед выходом слишком крутой";}
+                    }
+                    if(!good)continue;
+                    if(Math.Abs(land-deck)>Most+.001f){why=why??High;continue;}
+                    float? onto=Math.Abs(land-deck)<=Flight.FlatRise+.0001f?0:Lap(deck,land,free);
+                    if(!(onto is float on)||!Stood(plan,aim,on)){why=why??"Трап до берега не помещается на понтоне";continue;}
+                    var trial=Flight.Gangway(edge,aim.center,aim.Along,aim.outward,aim.width,deck,land,on,free);
+                    string no=Stand(plan,aim,site,others,trial,land);
+                    if(no==null)return null;
+                    why=why??no;
+                }
+            }
+            aim.width=whole;
+            return why??"Под выходом вода";
         }
         // Before the path when there is room, else inside the pier.
         static string Climb(Plan plan,Aim aim,int edge,Site site,List<Flight> others,Lane lane,float free,float far,float level,int[] shapes,Func<Flight,float,string> close,out Flight flight){
@@ -557,7 +621,10 @@ namespace PierBuilder
         }
         // Down to the land, when all of the floor in front of the stairs is dry.
         static void Down(Plan plan,Aim aim,int edge,Site site,List<Flight> others){
+            bool floats=plan.parts[aim.part].floats&&site?.ground!=null&&site.dry!=null&&Room(plan,aim),steps=floats&&Wish(plan,aim)==Way.Steps;
+            if(floats&&!steps&&Ashore(plan,aim,edge,site,others)==null)return;
             string why=Descend(plan,aim,edge,site,others);
+            if(why!=null&&steps&&Ashore(plan,aim,edge,site,others)==null)return;
             if(why!=null)aim.reason=aim.reason??why;
         }
         static string Descend(Plan plan,Aim aim,int edge,Site site,List<Flight> others){
@@ -600,7 +667,7 @@ namespace PierBuilder
         }
         // Dry and free floor for a flight, or for a level way out when there is none.
         static string Stand(Plan plan,Aim aim,Site site,List<Flight> others,Flight flight,float low){
-            float run=flight?.run??0;
+            float run=flight?.Beyond??0;
             foreach(float depth in new[]{run,run+Flight.Clear*.5f,run+Flight.Clear})foreach(float side in new[]{-.5f,0,.5f}){
                 var dry=site.dry(aim.At(aim.width*side,depth));
                 if(dry==null){aim.waiting=true;return "Уровень воды ещё неизвестен";}

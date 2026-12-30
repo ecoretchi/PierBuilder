@@ -84,7 +84,92 @@ namespace PierBuilder
             for(float y=y0+pitch;y<y1;y+=pitch)for(float x=x0+pitch;x<x1;x+=pitch)Put(ring[0]+along*x+across*y,along);
             return made;
         }
-        // Rubber along the outer edges and cleats beside them. others: the decks next to this one, zones: floor kept free for passages.
+        internal const float PostStep=5,PostHeight=.6f,PostRadius=.09f;
+        static float Fit(float v,float rest,float least,float most,float grid)=>
+            float.IsNaN(v)||float.IsInfinity(v)||v<=0?rest:Math.Max(least,Math.Min(most,(float)Math.Round(v/grid)*grid));
+        internal static float FitStep(float v)=>Fit(v,PostStep,2,10,.5f);
+        internal static float FitHeight(float v)=>Fit(v,PostHeight,.3f,1.2f,.05f);
+        static List<Vector2> Around(Vector2 q,float half)=>new List<Vector2>{
+            q+new Vector2(-half,-half),q+new Vector2(half,-half),q+new Vector2(half,half),q+new Vector2(-half,half)};
+        // A place on the edge with nothing of another deck, an entrance or a passage near it. out is half a step outside.
+        static bool Open(List<Vector2> border,Style style,List<List<Vector2>> others,List<List<Vector2>> zones,int side,float at,float beside,out Vector2 q,out Vector2 outward){
+            var a=border[side];var span=border[(side+1)%border.Count]-a;float length=span.magnitude;var u=span/length;
+            outward=new Vector2(u.y,-u.x)*Turn(border);q=a+u*at;
+            foreach(float s in new[]{-beside,0,beside})if(style.Hit(side,(at+s)/length,length)>=0)return false;
+            foreach(float s in new[]{-beside,0,beside}){
+                var past=q+u*s+outward*.3f;
+                if(others!=null&&others.Exists(ring=>Picking.Contains(ring,past)))return false;
+            }
+            return zones==null||!Passage.Meets(Around(q-outward*Set,beside).ToArray(),zones);
+        }
+        // Posts and piles stand this far in from the edge.
+        const float Set=.16f,Deep=.5f;
+        // Mooring posts along the outer edges, in place of rails. piles: the ones that guide the pontoon, they are posts enough.
+        internal static List<Vector2> Posts(List<Vector2> border,Style style,List<List<Vector2>> others,List<List<Vector2>> zones,List<Vector2> piles=null){
+            var made=new List<Vector2>();
+            if(!style.moorPosts)return made;
+            for(int i=0;i<border.Count;i++){
+                float length=(border[(i+1)%border.Count]-border[i]).magnitude;
+                if(length<.8f)continue;
+                int count=Math.Max(1,(int)Math.Floor(length/FitStep(style.moorStep)+.001f));
+                for(int k=0;k<count;k++){
+                    if(!Open(border,style,others,zones,i,length*(k+.5f)/count,PostRadius,out var q,out var outward))continue;
+                    q-=outward*Set;
+                    if(!Join.Covers(border,Around(q,PostRadius))||made.Exists(p=>(p-q).magnitude<1)||piles!=null&&piles.Exists(p=>(p-q).magnitude<.7f))continue;
+                    made.Add(q);
+                }
+            }
+            return made;
+        }
+        internal const float PileRadius=.2f,Collar=.34f,PileApart=20;
+        // The top of a guide pile over the deck lies on a grid of whole metres, so small changes of the water leave it alone.
+        internal static float PileTop(float deck)=>(float)Math.Ceiling(deck+1.8f);
+        // Tall piles through the deck beside its outer corners, and between them where the corners are far apart.
+        internal static List<Vector2> Guides(List<Vector2> border,Style style,List<List<Vector2>> others,List<List<Vector2>> zones){
+            var made=new List<Vector2>();
+            if(!style.guidePiles||border.Count<3)return made;
+            int n=border.Count;float turn=Turn(border),along=0;var marks=new List<float>();var whole=0f;
+            for(int i=0;i<n;i++)whole+=(border[(i+1)%n]-border[i]).magnitude;
+            bool Put(Vector2 q){
+                if(!Join.Covers(border,Around(q,Collar))||zones!=null&&Passage.Meets(Around(q,Collar).ToArray(),zones)||made.Exists(p=>(p-q).magnitude<1.5f))return false;
+                made.Add(q);return true;
+            }
+            for(int i=0;i<n;i++){
+                var last=border[(i+n-1)%n];var p=border[i];var next=border[(i+1)%n];
+                float before=(p-last).magnitude,after=(next-p).magnitude;
+                if(before>1&&after>1){
+                    var a=(p-last)/before;var b=(next-p)/after;
+                    float bend=(a.x*b.y-a.y*b.x)*turn;
+                    // Outer corners between a gentle bend and a sharp tip.
+                    if(bend>.7f||bend>.3f&&Vector2.Dot(a,b)<0){
+                        var inward=(b-a).normalized;float deep=Deep/Math.Max(.35f,Math.Abs(Vector2.Dot(inward,new Vector2(-b.y,b.x))));
+                        if(Open(border,style,others,zones,i,Math.Min(after*.5f,Deep),Collar,out _,out _)&&
+                            Open(border,style,others,zones,(i+n-1)%n,Math.Max(before*.5f,before-Deep),Collar,out _,out _)&&Put(p+inward*deep))marks.Add(along);
+                    }
+                }
+                along+=after;
+            }
+            along=0;
+            for(int i=0;i<n;i++){
+                float length=(border[(i+1)%n]-border[i]).magnitude;
+                // A corner that got no pile, at a joint for example, gets none right beside it.
+                float off=Math.Min(2,length*.5f);
+                for(float s=off;s<=length-off+.01f;s+=1){
+                    float here=along+s;
+                    // On a long side the piles between two corners share it evenly.
+                    float prior=float.MaxValue,coming=float.MaxValue;
+                    foreach(float m in marks){float back=(here-m+whole)%whole;prior=Math.Min(prior,back);coming=Math.Min(coming,whole-back);}
+                    if(marks.Count>0){
+                        float gap=prior+coming;int parts=(int)Math.Ceiling(gap/PileApart-.001f);
+                        if(parts<2||prior<gap/parts-.5f)continue;
+                    }
+                    if(Open(border,style,others,zones,i,s,Collar,out var q,out var outward)&&Put(q-outward*Deep))marks.Add(here);
+                }
+                along+=length;
+            }
+            return made;
+        }
+        // Rubber along the outer edges and cleats beside them, unless there are posts to tie the boats to. others: the decks next to this one, zones: floor kept free for passages.
         internal static void Edges(List<Vector2> border,Style style,List<List<Vector2>> others,List<List<Vector2>> zones,Action<Box> fender,Action<Box> cleat){
             float turn=Turn(border);
             bool Outer(Vector2 q)=>others==null||!others.Exists(ring=>Picking.Contains(ring,q));
@@ -101,7 +186,7 @@ namespace PierBuilder
                 }
             }
             Along(2.5f,.3f,(i,q,u,outward,s,length)=>fender(new Box{a=q+outward*.06f-u*.3f,b=q+outward*.06f+u*.3f,width=.12f,top=-.04f,depth=Math.Max(.16f,style.thickness+.08f)}));
-            Along(5,.2f,(i,q,u,outward,s,length)=>{
+            if(!style.moorPosts)Along(5,.2f,(i,q,u,outward,s,length)=>{
                 if(style.Hit(i,s/length,length)>=0)return;
                 var c=q-outward*.26f;
                 var horn=new Box{a=c-u*.18f,b=c+u*.18f,width=.05f,top=.15f,depth=.045f};

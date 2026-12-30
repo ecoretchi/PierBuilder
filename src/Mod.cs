@@ -54,6 +54,7 @@ namespace PierBuilder
             tool.KeepExits();
             tool.KeepBoats();
             tool.KeepAfloat();
+            tool.RockPontoons();
             tool.RefreshRailColors();
             tool.RestoreParks();
             tool.ConnectParks();

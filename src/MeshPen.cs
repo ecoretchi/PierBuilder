@@ -77,6 +77,16 @@ namespace PierBuilder
                 Triangle(color,a,a+2,a+3);Triangle(color,a,a+3,a+1);
             }
         }
+        // The pointed end of a pile.
+        internal void Cone(Vector3 rim,float radius,float height,int sides,int color){
+            for(int i=0;i<sides;i++){
+                double a=i*Math.PI*2/sides,b=(i+1)*Math.PI*2/sides;int start=vertices.Count;
+                Add(rim+Vector3.up*height,new Vector2(.5f,1));
+                Add(rim+new Vector3((float)Math.Cos(b),0,(float)Math.Sin(b))*radius,new Vector2((i+1f)/sides,0));
+                Add(rim+new Vector3((float)Math.Cos(a),0,(float)Math.Sin(a))*radius,new Vector2(i/(float)sides,0));
+                Flat(start,color);
+            }
+        }
         // The direction of the texture over a face, w tells whether it lies there mirrored.
         internal static Vector4 Tangent(Vector3 a,Vector3 b,Vector3 c,Vector2 ua,Vector2 ub,Vector2 uc,Vector3 normal){
             var e1=b-a;var e2=c-a;var d1=ub-ua;var d2=uc-ua;

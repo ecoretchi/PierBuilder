@@ -47,7 +47,7 @@ namespace PierBuilder
             public int efficiency,maintenance,visitors,visitorPlaces;
             public string name;
             public bool nameable,routes;
-            public int benches,seats,piles,deckCost,railCost,furnitureCost;
+            public int benches,seats,piles,loungers,deckCost,railCost,furnitureCost;
             public bool unlimited;
             public float area,height,heightTop;
             public string status,surface;
@@ -151,7 +151,7 @@ namespace PierBuilder
             try{
                 var view=store.View(item);
                 var heights=terrain.GetHeightData(true);
-                bool network=item.Style!=null&&item.Style.rail&&!RailPath.CustomFenceType(item.Style.railFence);
+                bool network=item.Plan.parts.Exists(part=>part.Railed&&!RailPath.CustomFenceType(part.style.railFence));
                 System.Func<int,UnityEngine.Vector2,UnityEngine.Vector2,bool> benches=null;
                 if(surfaces!=null&&surfaces.TryGetValue(item.Id,out var area))benches=BenchFactory(area,view);
                 view.Draw(item.Plan,q=>Game.Simulation.TerrainUtils.SampleHeight(ref heights,new Unity.Mathematics.float3(q.x,item.Plan.height,q.y)),benches,!network,Built(item));
@@ -239,7 +239,7 @@ namespace PierBuilder
             ReadClearance(plan);
             return Newtonsoft.Json.JsonConvert.SerializeObject(new UiState{
                 efficiency=life.efficiency,maintenance=life.maintenance,visitors=life.visitors,visitorPlaces=life.places,name=NameOf(selected),nameable=Nameable(selected),routes=Ways.routesVisible,
-                warning=GateWarning(),benches=look==null?0:look.Benches,seats=look==null?0:look.Seats,piles=look==null?0:look.Piles,
+                warning=GateWarning(),benches=look==null?0:look.Benches,seats=look==null?0:look.Seats,piles=look==null?0:look.Piles,loungers=look==null?0:look.Loungers,
                 deckCost=quote.deckCost,railCost=quote.railCost,furnitureCost=quote.furnitureCost,
                 service=ServiceStatus(),price=quote.price,due=UnityEngine.Mathf.Max(0,quote.price-Paid()),upkeep=quote.upkeep,leisure=quote.leisure,attraction=quote.attraction,appealMax=quote.attractionMax,wellbeing=quote.wellbeing,coverage=quote.coverage,capacity=quote.capacity,unlimited=FreePlay(),
                 attractionSuggested=quote.attractionSuggested,leisureSuggested=quote.leisureSuggested,wellbeingSuggested=quote.wellbeingSuggested,coverageSuggested=quote.coverageSuggested,capacitySuggested=quote.capacitySuggested,
@@ -250,7 +250,7 @@ namespace PierBuilder
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
                 area=selected?.Area??quote.area,height=clearLow,heightTop=clearHigh,
                 status=Status,surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
-                deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,
+                deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding||pathMode&&drawFloat,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,
                 textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide,
                 marina=selected==null?MarinaNow()?.State():null
             });
@@ -502,6 +502,14 @@ namespace PierBuilder
                 case "shade3":style.shade3=Mathf.RoundToInt(Mathf.Clamp(v,0,200));style.shadePercent=true;break;
                 case "level":if(Floating)return;style.level=Style.FitLevel(v);nextGateCheck=0;break;
                 case "overWater":if(!Floating)return;style.overWater=Afloat.Fit(v);nextGateCheck=0;break;
+                case "moorPosts":style.moorPosts=!style.moorPosts;break;
+                case "guidePiles":style.guidePiles=!style.guidePiles;break;
+                case "parasols":style.parasols=!style.parasols;break;
+                case "moorStep":style.moorStep=Afloat.FitStep(v);break;
+                case "moorHeight":style.moorHeight=Afloat.FitHeight(v);break;
+                case "loungers":if(v==1||v==2||v==4)style.loungers^=(int)v;break;
+                case "loungerLayout":style.loungerLayout=Mathf.Clamp(Mathf.RoundToInt(v),0,2);break;
+                case "loungerStep":style.loungerStep=Lounge.Fit(v);break;
                 case "rim":style.rim=Mathf.Clamp(v,0,1.5f);break;
                 case "thickness":style.thickness=Mathf.Clamp(v,.04f,.4f);break;
                 case "braceHeight":style.braceHeight=Mathf.Clamp(v,.5f,4.5f);break;

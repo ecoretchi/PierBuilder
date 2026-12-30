@@ -96,5 +96,15 @@ namespace PierBuilder
             var links=Links(item.Plan,true,out var aims);
             Renew(item,links,aims,true);
         }
+
+        Game.Simulation.SimulationSystem clock;
+        float rocked;
+        // Every frame. The time stands still together with the game.
+        internal void RockPontoons(){
+            if(clock==null)clock=World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
+            if(clock.selectedSpeed<=0)return;
+            rocked=(rocked+UnityEngine.Time.deltaTime)%100000;
+            foreach(var item in store.Items)if(item!=editing)store.View(item).Rock(rocked);
+        }
     }
 }

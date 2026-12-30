@@ -14,6 +14,8 @@ namespace PierBuilder
         internal MarinaSettings boats=new MarinaSettings();
         // A pontoon: its deck stands over the water it was last seen on, by style.overWater, and not over the pier.
         internal bool floats;
+        // A pontoon has no rails along its edge, whatever its template says.
+        internal bool Railed=>style.rail&&!floats;
         internal float water;
         // Why it cannot lie where it is, for the panel. Found again on every drawing.
         internal string note;

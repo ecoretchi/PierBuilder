@@ -50,6 +50,7 @@ namespace PierBuilder
             // First every place an axis has to have a node at, the exits of the neighbours included.
             var stops=new List<Vector2>[plan.parts.Count];
             for(int i=0;i<axes.Length;i++){axes[i]=Clean(plan.parts[i].axis);stops[i]=new List<Vector2>();}
+            for(int i=0;i<axes.Length;i++)if(axes[i]!=null&&Lounge.Of(plan,i,net.links) is Lounge rest)axes[i]=Clean(rest.Detour(plan.parts[i].pathWidth));
             var ways=new List<(Aim aim,List<Vector2> line)>();
             var ends=new HashSet<(int,bool)>();
             var done=new HashSet<Flight>();

@@ -27,10 +27,10 @@ namespace PierBuilder
         public static int MaxAppeal(float area){Band("attraction",area,out _,out double max);return Math.Max(1,(int)Math.Round(max));}
         public static ParkQuote Calculate(Plan plan,Style s){
             plan.Ensure();
-            if(plan.parts.Count==1)return Calculate(plan.parts[0].points,plan.parts[0].style??s,plan.parts[0].floats);
+            if(plan.parts.Count==1)return Calculate(plan.parts[0].points,plan.parts[0].style??s,plan.parts[0].floats,Rest(plan,0));
             float area=0;int price=0,rail=0,furniture=0,seats=0;
-            foreach(var part in plan.parts){
-                var quote=Calculate(part.points,part.style,part.floats);
+            for(int i=0;i<plan.parts.Count;i++){
+                var part=plan.parts[i];var quote=Calculate(part.points,part.style,part.floats,Rest(plan,i));
                 area+=quote.area;price+=quote.price;rail+=quote.railCost;furniture+=quote.furnitureCost;
             }
             if(area<=0)return default;
@@ -54,8 +54,10 @@ namespace PierBuilder
                 Math.Max(1,(int)Math.Round(l0)),Math.Max(1,(int)Math.Round(l1)),
                 (float)w0,(float)w1,(int)Math.Round(r0),(int)Math.Round(r1),(int)Math.Round(c0),(int)Math.Round(c1));
         }
+        // Loungers and umbrellas of a pontoon.
+        static int Rest(Plan plan,int part){var rest=Lounge.Of(plan,part,null);return rest==null?0:rest.seats.Count*80+rest.shades.Count*60;}
         // Floats cost as much as piles, whatever the style says about posts.
-        public static ParkQuote Calculate(List<Vector2> points,Style s,bool floats=false){
+        public static ParkQuote Calculate(List<Vector2> points,Style s,bool floats=false,int rest=0){
             if(points.Count<3||s.Error(points)!=null)return default;
             s.Ensure(points.Count);
             var border=s.Border(points);
@@ -72,9 +74,12 @@ namespace PierBuilder
                 furniture=0;seats=0;
                 Furnish.Layout(border,s,(a,b,c,d,e,f)=>{},bench=>{furniture+=bench?120:50;seats++;});
             }
-            int cost=(int)Math.Ceiling((1000+area*(s.posts||floats?30:22)+perimeter*(s.rail?12:0)
+            if(floats){furniture=rest;seats=0;}
+            // The posts along a pontoon cost far less than rails.
+            float edge=floats?s.moorPosts?perimeter/Math.Max(2,s.moorStep)*30:0:s.rail?perimeter*12:0;
+            int cost=(int)Math.Ceiling((1000+area*(s.posts||floats?30:22)+edge
                 +furniture)/10)*10;
-            int rail=s.rail?(int)Math.Round(perimeter*12):0;
+            int rail=(int)Math.Round(edge);
             Suggest(area,seats,out int sugA,out int sugL,out float sugW,out int sugR,out int sugC);
             Band("attraction",area,out double a0,out double a1);
             Band("leisure",area,out double l0,out double l1);

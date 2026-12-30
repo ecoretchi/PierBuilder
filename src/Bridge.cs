@@ -88,6 +88,18 @@ namespace PierBuilder
                 string shut=most<.01f?null:Clear(plan,area,site)??(Lies(site,area,Math.Min(deck,level),Math.Max(deck,level),null)==null?null:"Мостик лёг бы на тропу");
                 if(shut!=null){why=why??shut;continue;}
                 var far=new Aim{center=aim.At(0,free),outward=-aim.outward,width=aim.width};
+                // A gangway to a pontoon spans the gap in one slope. Where the gap is too short for it, its foot goes onto the lower contour.
+                if((own.floats||next.floats)&&rise>Flight.FlatRise+.0001f&&wish!=Way.Steps){
+                    float? onto=Lap(deck,level,free);bool back=onto==null;
+                    if(back)onto=Lap(level,deck,free);
+                    var stand=back?far:aim;
+                    if(onto is float on&&(!back||most-free<=.03f)&&(on<=0||Join.Covers(back?ring:home,stand.Box(-on-Flight.Clear,-Join.Touch)))){
+                        var trial=Flight.Gangway(back?bank.edge:edge,stand.center,stand.Along,stand.outward,aim.width,back?level:deck,back?deck:level,on,free);
+                        trial.Land(back?edge:bank.edge,back?new List<Vector2>{aim.At(-half,0),aim.At(half,0)}:shore,back?0:most-free,back);
+                        if(!back&&most-free>=.03f)trial.wedge=new List<Vector2>{aim.At(-half,free),aim.At(half,free),left>right?shore[0]:shore[1]};
+                        if(Meets(trial,others)==null){flight=trial;return null;}
+                    }
+                }
                 // Over the gap, else inside the own contour, else inside the other one when the two sides are parallel.
                 foreach(var shapes in groups)for(int place=0;place<3;place++)foreach(int steepness in shapes){
                     Flight trial;bool back=place==2;

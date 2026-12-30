@@ -4,7 +4,7 @@ using System;
 
 namespace PierBuilder
 {
-    internal sealed class Structure : IDisposable
+    internal sealed partial class Structure : IDisposable
     {
         // Six colors of the boards, the wood of the supports, and the rails and furniture of a preview.
         // After them come what a pontoon has besides wood: its floats, the rubber and the metal.
@@ -12,19 +12,21 @@ namespace PierBuilder
         // Each contour is a mesh of its own, so changing one leaves the others alone.
         sealed class Contour
         {
-            internal GameObject root;
+            internal GameObject root,still;
             internal readonly Mesh mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
             internal readonly Material[] palette=new Material[Paints];
             // What it was drawn from.
             internal string key;
-            internal int benches,seats,piles;
+            internal int benches,seats,piles,loungers;
+            // Of a pontoon: what stands still while it rocks, and how it does that.
+            internal Mesh fixedMesh;internal bool floats;internal Vector3 middle;internal float reach;
         }
         readonly GameObject root;
         readonly List<Contour> contours=new List<Contour>();
         readonly Material[] seeds;
         // A preview is drawn again and again, and a contour that is the same as before stays as it is.
         readonly bool preview;
-        internal int Benches,Seats,Piles;
+        internal int Benches,Seats,Piles,Loungers;
         // Of the part being drawn, for the benches of the game.
         internal float Level;
         // Shared by all piers: only one is drawn at a time.
@@ -76,7 +78,12 @@ namespace PierBuilder
             text.Append(Newtonsoft.Json.JsonConvert.SerializeObject(part.style));
             Bounds(part.points,out var low,out var high);
             // Its rubber gives way to a deck beside it at any height.
-            if(part.floats){text.Append('~');foreach(var ring in Beside(plan,index))Ring(ring);}
+            if(part.floats){
+                text.Append('~');foreach(var ring in Beside(plan,index))Ring(ring);
+                // The entrances of the others keep loungers away.
+                if(part.style.loungers!=0)for(int i=0;i<plan.parts.Count;i++)if(i!=index)foreach(var entry in plan.parts[i].style.entries??new List<Opening>())
+                    text.Append(i).Append('@').Append(entry.edge).Append(' ').Append(entry.t.ToString("R")).Append(' ').Append(entry.width.ToString("R")).Append(';');
+            }
             for(int i=0;i<rings.Count;i++)if(i!=index&&rings[i].Count>0){
                 Bounds(rings[i],out var from,out var to);
                 if(from.x>high.x+.5f||from.y>high.y+.5f||to.x<low.x-.5f||to.y<low.y-.5f)continue;
@@ -104,7 +111,7 @@ namespace PierBuilder
         // links are the flights between the parts of the plan.
         public void Draw(Plan plan,Func<Vector2,float> ground,Func<int,Vector2,Vector2,bool> native=null,bool proceduralRails=true,List<Link> links=null){
             plan.Ensure();
-            Benches=Seats=Piles=0;
+            Benches=Seats=Piles=Loungers=0;
             for(int partIndex=0;partIndex<plan.parts.Count;partIndex++){
                 var part=plan.parts[partIndex];
                 var style=part.style;style.Ensure(part.points.Count);
@@ -113,15 +120,15 @@ namespace PierBuilder
                 var view=Take(partIndex);
                 string key=preview&&native==null?Key(plan,partIndex,rings,proceduralRails,links):null;
                 if(key==null||key!=view.key){
-                    int benches=Benches,seats=Seats,piles=Piles;
+                    int benches=Benches,seats=Seats,piles=Piles,loungers=Loungers;
                     view.key=null;
                     Draw(view,plan,partIndex,rings,ground,native,proceduralRails,links);
-                    view.benches=Benches-benches;view.seats=Seats-seats;view.piles=Piles-piles;
+                    view.benches=Benches-benches;view.seats=Seats-seats;view.piles=Piles-piles;view.loungers=Loungers-loungers;
                     view.key=key;
-                }else{Benches+=view.benches;Seats+=view.seats;Piles+=view.piles;}
-                view.root.SetActive(true);
+                }else{Benches+=view.benches;Seats+=view.seats;Piles+=view.piles;Loungers+=view.loungers;}
+                view.root.SetActive(true);if(view.still!=null)view.still.SetActive(true);
             }
-            for(int i=plan.parts.Count;i<contours.Count;i++)contours[i].root.SetActive(false);
+            for(int i=plan.parts.Count;i<contours.Count;i++){contours[i].root.SetActive(false);if(contours[i].still!=null)contours[i].still.SetActive(false);}
         }
         void Draw(Contour view,Plan plan,int partIndex,List<List<Vector2>> rings,Func<Vector2,float> ground,Func<int,Vector2,Vector2,bool> native,bool proceduralRails,List<Link> links){
                 pen.Clear();
@@ -149,7 +156,7 @@ namespace PierBuilder
                     if(i==Span-1)postGrain.tiles=WoodTexture.Apply(palette[tint+i],!preview,style.postTextureGrain,style.postTextureKnots,style.postTextureNoise,style.postTextureWave,style.postTexturePhoto,style.postTextureSharp,style.postTextureKnotSize,!style.postTextureColor,style.postTextureTurn);
                     else deckGrain.tiles=WoodTexture.Apply(palette[tint+i],!preview,style.textureGrain,style.textureKnots,style.textureNoise,style.textureWave,style.texturePhoto,style.textureSharp,style.textureKnotSize,!style.textureColor,style.textureTurn);
                 }
-                grain=deckGrain;
+                grain=deckGrain;var guides=new List<Vector2>();
                 // A contour that has only been started has no points yet.
                 var corner=part.points.Count>0?At(part.points[0],h):default;
                 var open=Passage.Holes(links,partIndex);
@@ -183,6 +190,7 @@ namespace PierBuilder
                     var flight=link.flight;
                     if(flight==null||link.Owner!=partIndex)continue;
                     void Put(Block item){
+                        if(item.kind==Timber.Steel){pen.Solid(item.top,item.top[0],BoardGrain.Length(item.top),0,deckGrain,item.depth,Metal,Metal);return;}
                         bool beam=item.kind==Timber.Beam;
                         grain=beam?postGrain:deckGrain;
                         Solid(item.top,item.depth,beam?brace:item.kind==Timber.Rail?tint+1:tint+style.BoardSlot(item.row));
@@ -211,11 +219,21 @@ namespace PierBuilder
                     var border=style.Border(part.points);
                     var cuts=Passage.Openings(rings,partIndex,border,links);
                     if(part.floats){
+                        var others=Beside(plan,partIndex);var zones=Passage.Zones(links,partIndex);
                         foreach(var box in Afloat.Floats(part.points,style,open))Fitting(box,h,Hull);
-                        Afloat.Edges(border,style,Beside(plan,partIndex),Passage.Zones(links,partIndex),box=>Fitting(box,h,Rubber),box=>Fitting(box,h,Metal));
+                        Afloat.Edges(border,style,others,zones,box=>Fitting(box,h,Rubber),box=>Fitting(box,h,Metal));
+                        guides=Afloat.Guides(border,style,others,zones);
+                        foreach(var q in guides)Fitting(Collar(q,Afloat.Collar,.05f),h,Metal);
+                        foreach(var q in Afloat.Posts(border,style,others,zones,guides)){
+                            Cylinder(q,h+style.moorHeight,Afloat.PostRadius,style.moorHeight+style.thickness*.5f,10,brace);
+                            Fitting(Collar(q,Afloat.PostRadius+.02f,style.moorHeight+.04f),h,Metal);
+                        }
+                        Relax(Lounge.Of(plan,partIndex,links),native,Piece);
                     }
                     var furnish=style;
-                    bool network=proceduralRails==false&&style.rail&&!RailPath.CustomFenceType(style.railFence);
+                    // The edge of a pontoon belongs to the posts and its middle to the loungers.
+                    if(part.floats){furnish=style.Copy();furnish.rail=false;furnish.seating=0;}
+                    bool network=proceduralRails==false&&part.Railed&&!RailPath.CustomFenceType(style.railFence);
                     if(network){furnish=style.Copy();furnish.rail=false;}
                     int wood=native==null?Ghost:tint+1;
                     Furnish.Layout(border,furnish,
@@ -224,7 +242,61 @@ namespace PierBuilder
                         (c,u,w,d,b,y)=>Piece(c,u,w,d,b,y,tint+1),cuts,
                         (from,to,y0,y1)=>RailBeam(from,to,h+y0,h+y1,.055f,.055f,tint+1),Passage.Zones(links,partIndex),Passage.Cuts(rings,partIndex,border,links));
                 }
-                var mesh=view.mesh;
+                Pour(view.mesh);
+                view.floats=part.floats;
+                if(part.floats&&part.points.Count>0){
+                    Bounds(part.points,out var low,out var high);
+                    view.middle=At((low+high)*.5f,h);view.reach=(high-low).magnitude*.5f;
+                }
+                view.root.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);
+                Guide(view,guides,h,ground);
+        }
+        static Afloat.Box Collar(Vector2 q,float half,float top)=>new Afloat.Box{a=q-Vector2.right*half,b=q+Vector2.right*half,width=half*2,top=top,depth=.05f};
+        // The piles stand on the bed and do not rock, so they are a mesh of their own.
+        void Guide(Contour view,List<Vector2> guides,float deck,Func<Vector2,float> ground){
+            if(guides.Count==0){if(view.fixedMesh!=null)view.fixedMesh.Clear();return;}
+            if(view.fixedMesh==null){
+                view.fixedMesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
+                view.still=new GameObject("PierBuilderGuides");view.still.transform.SetParent(root.transform,false);
+                view.still.AddComponent<MeshFilter>().sharedMesh=view.fixedMesh;
+                view.still.AddComponent<MeshRenderer>().sharedMaterials=view.palette;
+            }
+            pen.Clear();float top=Afloat.PileTop(deck);
+            foreach(var q in guides){
+                Piles++;
+                pen.Cylinder(At(q,top),Afloat.PileRadius,Math.Max(1,top-ground(q)+.6f),14,Metal,0,postGrain);
+                pen.Cone(At(q,top),Afloat.PileRadius+.03f,.35f,14,Metal);
+            }
+            Pour(view.fixedMesh);
+        }
+        // Models of the game when it is built, plain shapes in a preview.
+        void Relax(Lounge lounge,Func<int,Vector2,Vector2,bool> native,Action<Vector2,Vector2,float,float,float,float,int> piece){
+            if(lounge==null)return;
+            foreach(var seat in lounge.seats){
+                Loungers++;
+                if(native!=null){native(Chair<<seat.model,seat.at,seat.facing);continue;}
+                var u=new Vector2(-seat.facing.y,seat.facing.x);
+                piece(seat.at+seat.facing*.25f,u,.65f,1.4f,.28f,.08f,Ghost);
+                piece(seat.at-seat.facing*.7f,u,.65f,.5f,.36f,.35f,Ghost);
+            }
+            foreach(var q in lounge.shades){
+                if(native!=null){native(Shade<<lounge.shade,q,Vector2.up);continue;}
+                piece(q,Vector2.right,.06f,.06f,0,2.2f,Ghost);piece(q,Vector2.right,2,2,2.2f,.06f,Ghost);
+            }
+        }
+        // Numbers of the models after those of the benches.
+        internal const int Chair=16,Shade=128;
+        // Only finished piers rock, never a preview.
+        internal void Rock(float time){
+            if(preview)return;
+            foreach(var view in contours){
+                if(!view.floats)continue;
+                Rocking.At(new Vector2(view.middle.x,view.middle.z),view.reach,time,out float up,out float x,out float z);
+                var turn=Quaternion.Euler(x*Mathf.Rad2Deg,0,z*Mathf.Rad2Deg);
+                view.root.transform.SetPositionAndRotation(view.middle+Vector3.up*up-turn*view.middle,turn);
+            }
+        }
+        static void Pour(Mesh mesh){
                 mesh.Clear();mesh.SetVertices(pen.vertices);mesh.SetNormals(pen.normals);mesh.SetTangents(pen.tangents);mesh.SetUVs(0,pen.uv);
                 mesh.subMeshCount=pen.faces.Length;
                 for(int i=0;i<pen.faces.Length;i++)mesh.SetTriangles(pen.faces[i],i,false);
@@ -235,6 +307,7 @@ namespace PierBuilder
             foreach(var view in contours){
                 foreach(var m in view.palette)if(m)UnityEngine.Object.Destroy(m);
                 UnityEngine.Object.Destroy(view.mesh);
+                if(view.fixedMesh!=null)UnityEngine.Object.Destroy(view.fixedMesh);
             }
             contours.Clear();
             UnityEngine.Object.Destroy(root);

@@ -89,6 +89,10 @@ namespace PierBuilder
         internal List<Vector2> tip;
         // The path already touches the deck: people walk here, nothing is built.
         internal bool bare;
+        // A gangway to a pontoon: one straight span between two girders, with nothing standing under it.
+        internal bool truss;
+        // Metres of run per metre of rise a gangway has at least.
+        internal const int Steep=3;
         // The corner between the end of the floor and such a path, at the height of the outer end.
         internal List<Vector2> wedge;
         // Ends of the opening in the far contour of a bridge over a gap, null for every other flight. slack: how much further
@@ -157,6 +161,14 @@ namespace PierBuilder
             next.Stand(up?center+outward*reach:center);
             return next;
         }
+        // One straight slope from inside its own deck to a place past its edge. onto: metres on the deck, only when that is the lower one.
+        internal static Flight Gangway(int edge,Vector2 center,Vector2 along,Vector2 outward,float width,float deck,float end,float onto,float reach){
+            var next=Level(edge,center-outward*onto,along,outward,width,deck,end,onto+reach);
+            next.contact.from+=outward*onto;next.contact.to+=outward*onto;
+            next.truss=true;next.slope=Steep;
+            if(onto>0){next.within=true;next.approach=reach;}
+            return next;
+        }
         // top is where the flight reaches its upper height.
         void Stand(Vector2 top){
             foot=top-inward*run;cut=Box(0,run);
@@ -165,7 +177,7 @@ namespace PierBuilder
 
         // seat keeps the place chosen by the player; without it the middle of the contact is tried first.
         internal static Flight Create(List<Vector2> a,int edgeA,float heightA,List<Vector2> b,int edgeB,float heightB,
-            Way way,float width,out string reason,List<Flight> others=null,float? seat=null,bool outside=false,int steepness=0,float split=0){
+            Way way,float width,out string reason,List<Flight> others=null,float? seat=null,bool outside=false,int steepness=0,float split=0,bool truss=false){
             reason=null;
             if(!Contact.Find(a,edgeA,heightA,b,edgeB,heightB,out var contact)){reason="Настилы не соприкасаются сторонами";return null;}
             float rise=Math.Abs(contact.delta);
@@ -186,10 +198,10 @@ namespace PierBuilder
             float first=(from*length+width*.5f)/length,last=(to*length-width*.5f)/length;
             if(last<first)first=last=(from+to)*.5f;
             int worst=0;
-            foreach(var option in Options(flat,way,rise)){
-                if(steepness>0&&option.slope>0&&option.slope!=steepness)continue;
+            foreach(var option in truss&&!flat?new[]{(kind:FlightKind.Ramp,slope:Steep)}:Options(flat,way,rise)){
+                if(!truss&&steepness>0&&option.slope>0&&option.slope!=steepness)continue;
                 worst=0;
-                var next=new Flight{outside=outside&&!flat,contact=contact,kind=option.kind,slope=option.slope,width=width,along=along,inward=inward,
+                var next=new Flight{truss=truss&&!flat,outside=outside&&!flat,contact=contact,kind=option.kind,slope=option.slope,width=width,along=along,inward=inward,
                     low=Math.Min(heightA,heightB),high=Math.Max(heightA,heightB)};
                 next.Lay();
                 if(!flat&&split>0){
@@ -240,7 +252,7 @@ namespace PierBuilder
             float rise=high-low,at=0;
             if(kind==FlightKind.Ramp){
                 float total=rise*slope;
-                int parts=Math.Max(1,(int)Math.Ceiling(total/RampRun-.001f));
+                int parts=truss?1:Math.Max(1,(int)Math.Ceiling(total/RampRun-.001f));
                 for(int i=0;i<parts;i++){
                     float bottom=low+rise*i/parts,top=low+rise*(i+1)/parts;
                     if(i>0){pieces.Add(new Piece{near=at,far=at+Pad,low=bottom,high=bottom,pad=true});at+=Pad;}

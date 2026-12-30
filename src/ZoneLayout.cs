@@ -185,15 +185,17 @@ namespace PierBuilder
             // Decks at different heights are different surfaces, even side by side.
             var floors=new List<Floor>();
             var home=new Floor[plan.parts.Count];
+            var rests=new List<Lounge>();for(int i=0;i<plan.parts.Count;i++)rests.Add(Lounge.Of(plan,i,links));
             for(int first=0;first<home.Length;first++){
                 if(home[first]!=null)continue;
+                var taken=new List<List<Vector2>>();
                 var together=new List<Part>();var shared=new List<List<Vector2>[]>();
                 var floor=new Floor{level=plan.Level(first),net=floors.Count};
                 for(int i=first;i<home.Length;i++)if(home[i]==null&&plan.Flush(first,i)){
-                    home[i]=floor;together.Add(plan.parts[i]);
+                    home[i]=floor;together.Add(plan.parts[i]);if(rests[i]!=null)taken.AddRange(rests[i].blocks);
                     shared.Add(Passage.Openings(plan.Rings(i),i,plan.parts[i].style.Border(plan.parts[i].points),links));
                 }
-                if(!layout.Lay(floor,together,shared,plan.parts[0].style,park))return null;
+                if(!layout.Lay(floor,together,shared,plan.parts[0].style,park,taken))return null;
                 floors.Add(floor);
             }
             // Stairs join the floors they lead to into one net.
@@ -307,7 +309,7 @@ namespace PierBuilder
             return floors[0].level;
         }
         // The walk around a floor and the cells inside it, before any stairs.
-        bool Lay(Floor floor,List<Part> parts,List<List<Vector2>[]> shared,Style settings,bool park){
+        bool Lay(Floor floor,List<Part> parts,List<List<Vector2>[]> shared,Style settings,bool park,List<List<Vector2>> taken){
             var deck=new Paths64();
             var furniture=new Paths64();
             for(int i=0;i<parts.Count;i++){
@@ -315,7 +317,7 @@ namespace PierBuilder
                 if(part.points.Count<3)return false;
                 var border=part.style.Border(part.points);var path=Local(border);
                 deck.Add(path);
-                if(part.style.seating==0)continue;
+                if(part.style.seating==0||part.floats)continue;
                 var stretches=Seating.Stretches(border,part.style,shared[i]);
                 if(stretches==null){furniture.Add(path);continue;}
                 // On a narrow deck the walk gives way only to the sides that have furniture.
@@ -339,6 +341,8 @@ namespace PierBuilder
                 var deeper=Clipper.InflatePaths(deck,-1380,JoinType.Miter,EndType.Polygon);
                 safe=Clipper.Union(Clipper.Difference(safe,furniture,FillRule.NonZero),deeper,FillRule.NonZero);
             }
+            // People walk around the loungers.
+            if(taken.Count>0)safe=Clipper.Difference(safe,Clipper.Union(new Paths64(taken.ConvertAll(Local)),FillRule.NonZero),FillRule.NonZero);
             foreach(var part in parts)
                 if(Clipper.Intersect(safe,new Paths64{Local(part.points)},FillRule.NonZero).Count==0)return false;
             long gap=(long)Math.Round(Math.Max(1,Math.Min(10,settings.walkWidth))*Scale);
