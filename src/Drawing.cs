@@ -32,24 +32,24 @@ namespace PierBuilder
             nextGateCheck=0;last=null;dirty=true;
         }
         internal void Finish(){
-            if(pathAxis.Count>=2&&!CommitOpen())return;
+            if(pathAxis.Count>=2&&!CommitPath())return;
             if(Count>=3&&!CommitOpen())return;
             if(shapes.Count==0){Status=pathMode||pathAxis.Count>0?"Для дорожки нужны две точки":"Нужно минимум три точки";return;}
             var plan=LivePlan(false);
-            if(!Build(plan)){dirty=true;last=null;return;}ResetDraft();Status="Пирс построен";
+            if(!Build(plan)){
+                Refusal.Show(editing==null?"Пирс не построен":"Изменения не применены",Status);
+                dirty=true;last=null;return;
+            }
+            ResetDraft();Status="Пирс построен";
         }
         internal void Undo(){
-            if(pathMode){
-                // The path never reopens a finished contour: with no points left it only gives the drawing back.
-                if(pathAxis.Count>0)pathAxis.RemoveAt(pathAxis.Count-1);else pathMode=false;
-                last=null;dirty=true;Status="";return;
-            }
+            if(pathMode){UndoPath();return;}
             if(Count==0){
                 if(Editing||shapes.Count==0)return;
                 var lastPart=shapes[shapes.Count-1];
                 shapes.RemoveAt(shapes.Count-1);
                 style=lastPart.style.Copy();MatchCard();
-                if(lastPart.axis!=null&&lastPart.axis.Count>0){pathMode=true;pathAxis.Clear();pathAxis.AddRange(lastPart.axis);pathWidth=lastPart.pathWidth>0?lastPart.pathWidth:pathWidth;}
+                if(lastPart.axis!=null&&lastPart.axis.Count>0)ReopenPath(lastPart);
                 else{pathMode=false;draft.points.Clear();draft.points.AddRange(lastPart.points);}
                 activeContour=shapes.Count;startedFrom=-1;DrawingEnabled=true;last=null;dirty=true;Status="";return;
             }
@@ -81,7 +81,7 @@ namespace PierBuilder
                 }
                 return deps;
             }
-            if(!Editing && !HasDraft && !blocked && mouse.leftButton.wasPressedThisFrame && Cam && !k.shiftKey.isPressed){
+            if(!pathMode && !Editing && !HasDraft && !blocked && mouse.leftButton.wasPressedThisFrame && Cam && !k.shiftKey.isPressed){
                 selected=store.Pick(Cam.ScreenPointToRay(pos));
                 
             if(selected!=null){shown=false;return deps;}
@@ -90,15 +90,13 @@ namespace PierBuilder
             if(k.pageUpKey.wasPressedThisFrame)Raise(1);
             if(k.pageDownKey.wasPressedThisFrame)Raise(-1);
             if(placing){EntranceInput(mouse,pos,blocked);return deps;}
-            if(!blocked&&mouse.leftButton.wasPressedThisFrame&&!pathMode&&
+            // From here on the two modes part: the walkway has its own clicks, snaps and finish in PathDrawing.cs.
+            if(pathMode){PathUpdate(mouse,pos,blocked,k.shiftKey.isPressed);return deps;}
+            if(pathTrail!=null)pathTrail.Hide();
+            if(!blocked&&mouse.leftButton.wasPressedThisFrame&&
                (Editing?!EditNodes:!DrawingEnabled)&&PickContour(pos))return deps;
             if(Editing){
-                if(pathMode){
-                    PathInput(mouse,pos,blocked);
-                    if(editing!=null)store.Visible(editing,false);
-                    return deps;
-                }
-                if(EditNodes&&!pathMode&&shapes.Count>0&&Count>0){
+                if(EditNodes&&shapes.Count>0&&Count>0){
                     shapeTaken=!blocked&&ShapeHold(mouse,pos,blocked);
                     if(!blocked)PointInput(mouse,pos);
                     shapeTaken=false;
@@ -109,8 +107,6 @@ namespace PierBuilder
                 }
                 EditInput(mouse,pos,blocked);return deps;
             }
-            if(!pathMode&&pathTrail!=null)pathTrail.Hide();
-            if(pathMode){PathInput(mouse,pos,blocked);return deps;}
             if(blocked||!DrawingEnabled){
                 shown=false;
                 if(preview!=null && (dirty||last.HasValue)){
@@ -193,50 +189,6 @@ namespace PierBuilder
             DrawPreview(outline,draft.height);
             if(outline.Count>=3){var check=new List<Vector2>(outline);SeatOnContours(check);Status=ContourError(check,style)??"";}
             else Status="";
-        }
-        void PathInput(Mouse mouse,Vector2 pos,bool blocked){
-            if(blocked||!DrawingEnabled){
-                shown=false;
-                if(preview!=null&&dirty){DrawPreview(null,draft.height);last=null;dirty=true;}
-                dirty=false;return;
-            }
-            if(dirty){last=null;dirty=false;}
-            if(mouse.rightButton.wasPressedThisFrame&&pathAxis.Count>0)Undo();
-            Vector2 q;
-            shown=false;closing=false;
-            if(pathAxis.Count==0&&shapes.Count==0){
-                if(!GetRaycastResult(out ControlPoint cp))return;
-                var hit=cp.m_Position;
-                q=Match(new Vector2(hit.x,hit.z));draft.height=hit.y+offset;
-            }else{
-                var cam=Cam;if(!cam)return;
-                var ray=cam.ScreenPointToRay(pos);
-                if(!new Plane(Vector3.up,-draftHeight).Raycast(ray,out float t))return;
-                q=SnapContour(Match(ray.GetPoint(t).xz()));
-            }
-            if(pathAxis.Count>0)segment=(q-pathAxis[pathAxis.Count-1]).magnitude;
-            if(pathAxis.Count>=2&&segment<.3f){
-                q=pathAxis[pathAxis.Count-1];
-                segment=0;closing=true;
-            }
-            top=new Vector3(q.x,draftHeight,q.y);
-            var data=terrain.GetHeightData(true);
-            foot=new Vector3(q.x,TerrainUtils.SampleHeight(ref data,new float3(q.x,draft.height,q.y)),q.y);
-            shown=true;
-            if(mouse.leftButton.wasPressedThisFrame){
-                // A built pier is changed only by its own apply button, the path just joins its contours.
-                if(closing){if(Editing)CommitOpen();else Finish();return;}
-                if(pathAxis.Count>=PointLimit){Status="Максимум "+PointLimit+" точек";return;}
-                if(pathAxis.Count>0&&segment<.3f){Status=pathAxis.Count<2?"Для дорожки нужны две точки":"Слишком близко к последней точке";return;}
-                if(pathAxis.Count==0&&shapes.Count==0)liftBase=draft.height-liftCm*.01f;
-                if(pathAxis.Count==0)BeginNextContour();
-                pathAxis.Add(q);last=null;dirty=true;Status="";
-            }
-            if(preview==null)preview=new Structure(mats);
-            DrawPreview(null,draft.height);
-            var outline=PathOutline();
-            if(outline==null)Status="";
-            else{var look=style.Copy();look.FitRim(outline);Status=ContourError(outline,look)??"";}
         }
     }
 }

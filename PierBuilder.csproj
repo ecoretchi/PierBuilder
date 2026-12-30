@@ -8,7 +8,7 @@
     <Compile Remove="tools/**/*.cs" />
     <None Include="UI\**\*" />
     <None Include="images\**\*" />
-    <Reference Include="Colossal.Collections;Colossal.UI.Binding;Colossal.UI;Newtonsoft.Json;Unity.InputSystem;UnityEngine.IMGUIModule;UnityEngine.ImageConversionModule;UnityEngine.TextRenderingModule;Colossal.Mathematics;mscorlib;System;System.Core;netstandard;Game;Unity.Entities;Unity.Mathematics;Unity.Collections;Unity.RenderPipelines.HighDefinition.Runtime;UnityEngine.CoreModule;Colossal.Core;Colossal.Logging;Colossal.IO.AssetDatabase">
+    <Reference Include="Colossal.Collections;Colossal.UI.Binding;Colossal.UI;Newtonsoft.Json;Unity.InputSystem;UnityEngine.IMGUIModule;UnityEngine.ImageConversionModule;UnityEngine.TextRenderingModule;Colossal.Mathematics;mscorlib;System;System.Core;netstandard;Game;Unity.Entities;Unity.Mathematics;Unity.Collections;Unity.RenderPipelines.HighDefinition.Runtime;UnityEngine.CoreModule;Colossal.Core;Colossal.Logging;Colossal.IO.AssetDatabase;Colossal.Localization">
       <HintPath>$(Managed)\%(Identity).dll</HintPath>
       <Private>false</Private>
     </Reference>

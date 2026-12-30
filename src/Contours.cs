@@ -9,22 +9,6 @@ namespace PierBuilder
         readonly List<Part> shapes=new List<Part>();
         internal int activeContour;
         internal int dragRing=-1;
-        internal bool pathMode;
-        internal float pathWidth=2.4f;
-        internal List<Vector2> PathPoints=>pathAxis;
-        internal List<Vector2> PathAxisNow(){
-            var axis=new List<Vector2>(pathAxis);
-            if(shown&&axis.Count>0&&segment>=.3f){
-                var q=new Vector2(top.x,top.z);
-                if((q-axis[axis.Count-1]).sqrMagnitude>.01f)axis.Add(q);
-            }
-            return axis;
-        }
-        internal List<Vector2> PathOutline(){
-            var axis=PathAxisNow();
-            return axis.Count>=2?WalkPath.Outline(axis,pathWidth):null;
-        }
-        readonly List<Vector2> pathAxis=new List<Vector2>();
         internal int ShapeCount=>shapes.Count;
         // Where the next point goes: the level of the contour being drawn, or of the chosen one.
         internal float draftHeight=>draft.height+style.level;
@@ -126,7 +110,7 @@ namespace PierBuilder
             foreach(var part in shapes)plan.parts.Add(part.Copy());
             if(includeOpen){
                 if(pathMode&&pathAxis.Count>=2){
-                    var outline=WalkPath.Outline(pathAxis,pathWidth);
+                    var outline=PathBand();
                     if(outline!=null)plan.parts.Add(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth});
                 }else if(draft.points.Count>=3)plan.parts.Add(new Part{points=new List<Vector2>(draft.points),style=style.Copy()});
             }
@@ -163,25 +147,17 @@ namespace PierBuilder
         bool CommitOpen(){
             style.card=CardNow();
             RememberActive();
-            if(pathAxis.Count>=2&&draft.points.Count<3){
-                var outline=WalkPath.Outline(pathAxis,pathWidth);
-                if(outline==null){Status="Для дорожки нужны две точки";return false;}
-                SeatOnContours(outline);
-                style.FitRim(outline);
-                var error=ContourError(outline,style);
-                if(error!=null){Status=error;return false;}
-                shapes.Add(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth});
-                pathAxis.Clear();
-                pathMode=false;
-                if(pathTrail!=null)pathTrail.Hide();
-            }else{
-                var outline=new List<Vector2>(draft.points);
-                SeatOnContours(outline);
-                var error=ContourError(outline,style);
-                if(error!=null){Status=error;return false;}
-                shapes.Add(new Part{points=outline,style=style.Copy()});
-                draft.points.Clear();
-            }
+            var outline=new List<Vector2>(draft.points);
+            SeatOnContours(outline);
+            var error=ContourError(outline,style);
+            if(error!=null){Status=error;return false;}
+            shapes.Add(new Part{points=outline,style=style.Copy()});
+            draft.points.Clear();
+            Committed();
+            return true;
+        }
+        // Common to both modes: the new contour is chosen and the next one can be started.
+        void Committed(){
             ClearStartAxis();
             DrawingEnabled=true;
             if(Editing)EditNodes=true;
@@ -189,7 +165,6 @@ namespace PierBuilder
             last=null;dirty=true;closing=false;shown=false;
             SelectContour(shapes.Count-1);
             Status="Контур выбран. Клик по точке начинает следующий контур";
-            return true;
         }
         void ClearShapes(){
             shapes.Clear();activeContour=0;startedFrom=-1;dragRing=-1;pathAxis.Clear();ClearHold();ClearBranch();

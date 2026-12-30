@@ -46,7 +46,8 @@ namespace PierBuilder
         }
         void ClearTies(Entity root){
             if(!EntityManager.Exists(root))return;
-            foreach(var e in TiesOf(Walks(root)))EntityManager.AddComponent<Deleted>(e);
+            var zones=Walks(root);zones.AddRange(ParksOf(root));
+            foreach(var e in TiesOf(zones))EntityManager.AddComponent<Deleted>(e);
         }
         // A join whose path or area is gone goes at once, its pier is looked at next.
         void DropTies(){
@@ -56,7 +57,7 @@ namespace PierBuilder
                 var owner=EntityManager.GetComponentData<Owner>(e).m_Owner;
                 if(site.Alive(EntityManager.GetComponentData<PierTie>(e).lane)&&site.Alive(owner))continue;
                 foreach(var pair in surfaces)
-                    if(EntityManager.Exists(pair.Value)&&Walks(pair.Value).Contains(owner)&&!fresh.Contains(pair.Key))fresh.Add(pair.Key);
+                    if(EntityManager.Exists(pair.Value)&&(Walks(pair.Value).Contains(owner)||ParksOf(pair.Value).Contains(owner))&&!fresh.Contains(pair.Key))fresh.Add(pair.Key);
                 EntityManager.AddComponent<Deleted>(e);
             }
             all.Dispose();

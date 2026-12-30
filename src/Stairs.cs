@@ -150,6 +150,7 @@ namespace PierBuilder
             aim.width=Math.Min(length,Math.Max(Flight.MinWidth,part.style.entryWidth));
             return true;
         }
+        static readonly float[] Shares={1,.9f,.8f,.7f,.6f,.5f,.4f,.3f},Shifts={0,.5f,-.5f,1,-1};
         // The contour on the other side of an exit. True when there is one.
         static bool Beside(Plan plan,Aim aim,int edge,List<Link> links,List<Flight> others){
             int part=aim.part;var own=plan.parts[part];
@@ -177,10 +178,19 @@ namespace PierBuilder
                     var from=ring[side];var whole=ring[(side+1)%ring.Count]-from;
                     float seat=Vector2.Dot(aim.center-from,whole)/whole.sqrMagnitude;
                     // Into the upper deck, and where that is too narrow, out onto the lower one.
-                    foreach(bool outside in new[]{false,true}){
-                        aim.flight=Flight.Create(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),Way.Auto,width,out var why,others,seat,outside,Slope);
-                        if(aim.flight!=null){aim.reason=null;return true;}
-                        aim.reason=aim.reason??why;
+                    // A walkway that meets the contour at a slant has no room for its whole width, so narrower ones
+                    // are tried too, anywhere within the exit.
+                    foreach(float share in Shares){
+                        float slim=Math.Max(Flight.MinWidth,width*share),spare=(width-slim)*.5f/whole.magnitude;
+                        foreach(float shift in Shifts){
+                            if(shift!=0&&spare<.0001f)break;
+                            foreach(bool outside in new[]{false,true}){
+                                aim.flight=Flight.Create(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),Way.Auto,slim,out var why,others,seat+spare*shift,outside,Slope);
+                                if(aim.flight!=null){aim.reason=null;return true;}
+                                aim.reason=aim.reason??why;
+                            }
+                        }
+                        if(slim<=Flight.MinWidth)break;
                     }
                     return true;
                 }

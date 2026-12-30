@@ -17,8 +17,11 @@ namespace PierBuilder
     public sealed class Mod : IMod
     {
         GameObject host;
+        PierSettings settings;
         public void OnLoad(UpdateSystem updateSystem){
             PierLog.Info("loaded");
+            settings=new PierSettings(this);
+            settings.Install();
             PropSeat.Install();
             updateSystem.UpdateBefore<ParkCatalog,Game.Prefabs.PrefabInitializeSystem>(SystemUpdatePhase.PrefabUpdate);
             updateSystem.UpdateBefore<PierFenceCatalog,Game.Prefabs.PrefabInitializeSystem>(SystemUpdatePhase.PrefabUpdate);
@@ -26,6 +29,7 @@ namespace PierBuilder
             updateSystem.UpdateBefore<PierBulldoze,ToolSystem>(SystemUpdatePhase.MainLoop);
             updateSystem.UpdateAt<PierTool>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAfter<PierPropLift,Game.Common.ModificationBarrier1>(SystemUpdatePhase.Modification1);
+            updateSystem.UpdateAt<PierSpotSweep>(SystemUpdatePhase.ModificationEnd);
             updateSystem.UpdateAt<PierOverlay>(SystemUpdatePhase.Rendering);
             updateSystem.UpdateAt<PierMeasurement>(SystemUpdatePhase.UITooltip);
             updateSystem.UpdateAt<PierUI>(SystemUpdatePhase.UIUpdate);
@@ -33,7 +37,7 @@ namespace PierBuilder
             UnityEngine.Object.DontDestroyOnLoad(host);
             host.AddComponent<Controller>();
         }
-        public void OnDispose(){PropSeat.Remove();if(host) UnityEngine.Object.Destroy(host);}
+        public void OnDispose(){settings?.UnregisterInOptionsUI();PropSeat.Remove();if(host) UnityEngine.Object.Destroy(host);}
     }
 
     public sealed partial class Controller : MonoBehaviour
@@ -178,13 +182,6 @@ namespace PierBuilder
             ShowPathTrail();
             PreviewZones();
         }
-        void ShowPathTrail(){
-            if(!pathMode){if(pathTrail!=null)pathTrail.Hide();return;}
-            var axis=PathAxisNow();
-            if(axis.Count<2){if(pathTrail!=null)pathTrail.Hide();return;}
-            if(pathTrail==null)pathTrail=new PathTrail(mats[5]);
-            pathTrail.Show(axis,pathWidth,draftHeight);
-        }
         bool Build(Plan plan){
             ClearPreviewRails();
             var structure=new Structure(mats);
@@ -200,7 +197,7 @@ namespace PierBuilder
                     if(EntityManager.Exists(area))EntityManager.DestroyEntity(area);
                     structure.Dispose();return false;
                 }
-            }catch(Exception ex){ClearExtras(area,true);ClearBenches(area,true);ClearRails(area,true);if(EntityManager.Exists(area))EntityManager.DestroyEntity(area);structure.Dispose();UnityEngine.Debug.LogException(ex);Status="Не удалось создать зону";return false;}
+            }catch(Exception ex){ClearExtras(area,true);ClearBenches(area,true);ClearRails(area,true);if(EntityManager.Exists(area))EntityManager.DestroyEntity(area);structure.Dispose();PierLog.Error(ex);Status="Ошибка мода. Подробности в журнале: Настройки, PierBuilder, «Открыть журнал».";return false;}
             if(editing!=null)Retire(editing.Id);
             selected=store.Commit(editing,plan,plan.parts[0].style,structure);
             Remember(selected.Id,links,aims);

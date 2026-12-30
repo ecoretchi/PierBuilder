@@ -5,7 +5,7 @@ namespace PierBuilder
 {
     internal static class WalkPath
     {
-        internal static bool Sides(List<Vector2> axis,float width,out List<Vector2> left,out List<Vector2> right){
+        internal static bool Sides(List<Vector2> axis,float width,out List<Vector2> left,out List<Vector2> right,List<List<Vector2>> rings=null){
             left=null;right=null;
             if(axis==null||axis.Count<2||width<.5f)return false;
             var clean=new List<Vector2>();
@@ -33,10 +33,31 @@ namespace PierBuilder
                 left.Add(clean[i]+n*scale);
                 right.Add(clean[i]-n*scale);
             }
+            if(rings!=null){
+                int last=clean.Count-1;
+                Seat(clean[0],clean[1]-clean[0],rings,left,right,0);
+                Seat(clean[last],clean[last-1]-clean[last],rings,left,right,last);
+            }
             return true;
         }
-        internal static List<Vector2> Outline(List<Vector2> axis,float width){
-            if(!Sides(axis,width,out var left,out var right))return null;
+        // An end that stands on a contour is cut along its edge, so the whole end touches and not just one corner.
+        static void Seat(Vector2 end,Vector2 into,List<List<Vector2>> rings,List<Vector2> left,List<Vector2> right,int i){
+            float room=into.magnitude,best=.34f;var dir=into/room;Vector2 edge=default;
+            foreach(var ring in rings)for(int k=0;k<ring.Count;k++){
+                var a=ring[k];var span=ring[(k+1)%ring.Count]-a;float length=span.magnitude;
+                if(length<.05f)continue;
+                if((a+span*Mathf.Clamp01(Vector2.Dot(end-a,span)/(length*length))-end).magnitude>Join.Touch)continue;
+                var u=span/length;float turn=Mathf.Abs(dir.x*u.y-dir.y*u.x);
+                if(turn>best){best=turn;edge=u;}
+            }
+            if(edge==default)return;
+            float Slide(Vector2 p)=>((end.x-p.x)*edge.y-(end.y-p.y)*edge.x)/(dir.x*edge.y-dir.y*edge.x);
+            float l=Slide(left[i]),r=Slide(right[i]);
+            if(Mathf.Max(l,r)>room-.3f)return;
+            left[i]+=dir*l;right[i]+=dir*r;
+        }
+        internal static List<Vector2> Outline(List<Vector2> axis,float width,List<List<Vector2>> rings=null){
+            if(!Sides(axis,width,out var left,out var right,rings))return null;
             var ring=new List<Vector2>(left);
             for(int i=right.Count-1;i>=0;i--)ring.Add(right[i]);
             return ring;

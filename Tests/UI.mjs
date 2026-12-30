@@ -447,7 +447,12 @@ state={ready:true,active:true,count:4,price:7120,upkeep:450,attraction:2,attract
 const content=n=>typeof n==="number"?String(n):typeof n==="string"?n:n?.children?.map(content).join(" ")||"";
 const find=(n,pred)=>!n?null:pred(n)?n:(n.children||[]).map(c=>find(c,pred)).find(Boolean);
 assert.match(content(slots.Game()),/1 320/);
-assert.match(content(slots.Game()),/Показатели пирса/);
+assert.match(content(slots.Game()),/Парк /);
+assert.ok(!content(slots.Game()).includes("Показатели пирса"));
+{
+ const parkRow=()=>buttons(slots.Game()).find(b=>content(b).trim().startsWith("Парк")&&String(b.props.className).includes("pb-switchrow"));
+ assert.ok(parkRow().props.onMouseEnter&&parkRow().props.onMouseLeave);
+}
 assert.match(content(slots.Game()),/Туризм/);
 assert.match(content(slots.Game()),/Отдых/);
 assert.match(content(slots.Game()),/Благополучие/);
@@ -484,7 +489,7 @@ assert.match(content(render()),/идти на пирс/);
 find(render(),n=>n.props?.className==="pb-stat"&&content(n).includes("Вместимость")).props.onMouseEnter();
 assert.match(content(render()),/не станет тесно/);
 window.React.useState=x=>[x,()=>{}];
-buttons(slots.Game()).find(b=>content(b).includes("Показатели пирса")).props.onClick();
+buttons(slots.Game()).find(b=>content(b).trim().startsWith("Парк")&&String(b.props.className).includes("pb-switchrow")).props.onClick();
 assert.equal(events.at(-1),"park");
 state.style.park=false;
 assert.ok(content(slots.Game()).includes("Тропинка"));

@@ -16,8 +16,8 @@ namespace PierBuilder
             root.AddComponent<MeshRenderer>().sharedMaterial=material;
             root.SetActive(false);
         }
-        public void Show(List<Vector2> axis,float width,float height){
-            if(!WalkPath.Sides(axis,width,out var left,out var right)||left.Count<2){Hide();return;}
+        public void Show(List<Vector2> axis,float width,float height,List<List<Vector2>> rings){
+            if(!WalkPath.Sides(axis,width,out var left,out var right,rings)||left.Count<2){Hide();return;}
             var vertices=new List<Vector3>();
             var triangles=new List<int>();
             float y=height+.05f;

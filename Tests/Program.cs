@@ -1219,6 +1219,39 @@ Console.WriteLine("PASS deck ray hits the pier plane");
         foreach(var site in new[]{Land(1,_=>false),Land(1,_=>null),Land(8),new Site()})Is(Out10(Of10(Deck10(home,0,(1,.5f))),site,out var aim)<.01f&&aim.kind==AimKind.None,"walk out to nothing");
         Console.WriteLine($"PASS overlap: {laps} walks lie on their paths by {least*100:F0} to {widest*100:F0} cm");
     }
+    // Every park cell is an island to the game: each needs a way of its own from the walk, one that stays on the deck.
+    {
+        int cells10=0,laid10=0;float longest10=0;
+        foreach(float tile10 in new[]{4f,8,17,50})foreach(float turn10 in new[]{0,.4f,1.1f})foreach(var size10 in new[]{new Vector2(22,18),new Vector2(60,40),new Vector2(90,24)})foreach(bool notch10 in new[]{false,true}){
+            Vector2 Turn10(Vector2 p)=>new Vector2(300+p.x*MathF.Cos(turn10)-p.y*MathF.Sin(turn10),-500+p.x*MathF.Sin(turn10)+p.y*MathF.Cos(turn10));
+            var ring10=notch10?new List<Vector2>{new(0,0),new(size10.x,0),new(size10.x,size10.y),new(size10.x*.45f,size10.y),new(size10.x*.45f,size10.y*.6f),new(0,size10.y*.6f)}:Square(0,0,size10.x,size10.y);
+            var part10=Deck10(ring10.ConvertAll(Turn10),0,(1,.5f));part10.style.park=true;part10.style.tileSize=tile10;
+            var zones=ZoneLayout.Create(Of10(part10),true);string what=$"park {size10} tile {tile10} turned {turn10} notch {notch10}";
+            Is(zones!=null,what);
+            (List<Func<float,Vector3>> lanes,List<Vector3> spots) Graph10(List<Vector2> ring,Func<int,float> level){
+                var spots=new List<Vector3>();for(int k=0;k<ring.Count;k++)spots.Add(new Vector3(ring[k].x,level(k),ring[k].y));
+                return (GameArea.Lanes(spots,GameArea.Triangles(spots),out _),spots);
+            }
+            var walks10=new List<List<Func<float,Vector3>>>();for(int z=0;z<zones.walks.Count;z++){int own10=z;walks10.Add(Graph10(zones.walks[z],k=>zones.walkLevels[own10][k]).lanes);}
+            for(int n=0;n<zones.parks.Count;n++){
+                float high10=zones.parkLevels[n];var inner=Graph10(zones.parks[n],_=>high10).lanes;bool joined10=false;cells10++;
+                for(int z=0;z<zones.walks.Count&&!joined10;z++){
+                    if(!ParkJoin.Find(zones.walks[z],zones.parks[n],walks10[z],inner,out var way))continue;
+                    joined10=true;laid10++;longest10=Math.Max(longest10,(way.d-way.a).magnitude);
+                    Is((way.a-walks10[z][way.walk](way.from)).magnitude<.001f&&(way.d-inner[way.park](way.to)).magnitude<.001f,what+" ends off its lanes");
+                    for(int s=0;s<=40;s++){
+                        var on10=Vector3.Lerp(way.a,way.d,s/40f);var flat10=new Vector2(on10.x,on10.z);
+                        Is(Picking.Contains(part10.points,flat10)&&!zones.parks.Exists(o=>o!=zones.parks[n]&&Picking.Contains(o,flat10)),what+" cell "+n+" is entered from outside or through another "+flat10);
+                    }
+                    Is(!ParkJoin.Find(zones.walks[z],zones.parks[n],walks10[z].ConvertAll<Func<float,Vector3>>(l=>t=>l(t)+Vector3.up),inner,out _),what+" joined to a floor a metre higher");
+                }
+                Is(joined10,what+" cell "+n+" has no way in");
+            }
+            Is(zones.parks.Count<2||!ParkJoin.Find(zones.parks[0],zones.parks[1],Graph10(zones.parks[0],_=>zones.parkLevels[0]).lanes,Graph10(zones.parks[1],_=>zones.parkLevels[1]).lanes,out _),what+": a way over the gap between two cells");
+        }
+        Is(cells10>200&&laid10==cells10,"few cells "+cells10);
+        Console.WriteLine($"PASS parks of a pier: {cells10} cells, each joined to the walk, ways up to {longest10:0.0} m");
+    }
     // One area for all that hangs together, with stairs or without, around holes and parks. The number of areas and what hangs together are two things.
     {
         int most10=0,seen10=0;
@@ -1448,6 +1481,60 @@ if(shortLook.Error(shortPath)==null)throw new Exception("Short path rim");
 shortLook.FitRim(shortPath);
 if(shortLook.Error(shortPath)!=null||ZoneLayout.Create(new Plan{parts=new List<Part>{new Part{points=shortPath,style=shortLook}}},false)==null)throw new Exception("Short path fit");
 Console.WriteLine("PASS path width, rim fit and contour join");
+{
+    int tried12=0;
+    foreach(float spin12 in new[]{0f,17f,45f,133f})foreach(float lean12 in new[]{-45f,-20f,0f,30f,45f})foreach(bool back12 in new[]{false,true}){
+        float a12=spin12*Mathf.PI/180;
+        Vector2 T12(float x,float y)=>new Vector2(x*Mathf.Cos(a12)-y*Mathf.Sin(a12)+500,x*Mathf.Sin(a12)+y*Mathf.Cos(a12)-300);
+        var ring12=new List<Vector2>{T12(0,0),T12(20,0),T12(20,12),T12(0,12)};
+        var rings12=new List<List<Vector2>>{ring12};
+        float w12=lean12*Mathf.PI/180;
+        var axis12=new List<Vector2>{T12(10,0),T12(10+12*Mathf.Sin(w12),-12*Mathf.Cos(w12))};
+        if(back12)axis12.Reverse();
+        var band12=WalkPath.Outline(axis12,2.4f,rings12);
+        string at12=" spin "+spin12+" lean "+lean12+" back "+back12;
+        if(Join.InteriorsOverlap(ring12,band12))throw new Exception("Path end lies in the contour"+at12);
+        float touch12=0;for(int i=0;i<band12.Count;i++)foreach(var s in Join.Shared(band12,i,rings12))touch12+=s.y-s.x;
+        if(Math.Abs(touch12-2.4f/Mathf.Cos(w12))>.03f)throw new Exception("Path end touches by "+touch12+at12);
+        var look12=new Style();look12.FitRim(band12);
+        if(look12.Error(band12)!=null)throw new Exception("Path end "+look12.Error(band12)+at12);
+        var layout12=ZoneLayout.Create(new Plan{height=3,parts=new List<Part>{new Part{points=ring12,style=new Style()},new Part{points=band12,style=look12,axis=axis12,pathWidth=2.4f}}},false);
+        if(layout12==null||layout12.walks.Count!=1)throw new Exception("Path is not joined to the contour"+at12);
+        // The exit on the shared side leads to the contour by stairs, straight or slanted, up or down.
+        int side12=-1;float long12=0;
+        for(int i=0;i<band12.Count;i++)foreach(var s in Join.Shared(band12,i,rings12))if(s.y-s.x>long12){long12=s.y-s.x;side12=i;}
+        foreach(float up12 in new[]{.3f,1f,1.7f,-.3f,-1f,-1.7f})foreach(bool own12 in new[]{true,false}){
+            var deck12=new Style{openEntry=!own12,entries=new List<Opening>()};var walk12=look12.Copy();
+            walk12.level=up12;walk12.openEntry=own12;walk12.entries=new List<Opening>();
+            (own12?walk12:deck12).entries.Add(own12?new Opening{edge=side12,t=.5f}:new Opening{edge=0,t=.5f});
+            var both12=new Plan{height=3,parts=new List<Part>{new Part{points=ring12,style=deck12},new Part{points=band12,style=walk12,axis=axis12,pathWidth=2.4f}}};
+            var steps12=Stairs.Of(both12,null,out var aims12);
+            if(steps12.Count!=1||aims12[0].kind!=AimKind.Deck)throw new Exception("No stairs between path and contour"+at12+" up "+up12+" own "+own12+": "+aims12[0].reason);
+            var zone12=ZoneLayout.Create(both12,false,steps12);
+            if(zone12==null||zone12.walks.Count!=1)throw new Exception("Stairs do not join the path"+at12+" up "+up12+" own "+own12);
+        }
+        tried12++;
+    }
+    var quay12=new List<List<Vector2>>{quayRing};var edge12=new Vector2(16,0);var from12=new Vector2(8,0);
+    var q12=PathAim.Turn(from12,edge12,default,new Vector2(8.6f,-9),true,false,true,1,out bool caught12);
+    if(!caught12||Math.Abs(q12.x-8)>.001f||q12.y>-8.9f)throw new Exception("Path 90");
+    q12=PathAim.Turn(from12,edge12,default,new Vector2(14.3f,-6),true,false,true,1,out caught12);
+    if(!caught12||Math.Abs((q12.x-8)+q12.y)>.001f)throw new Exception("Path 45");
+    q12=PathAim.Turn(from12,edge12,default,new Vector2(12,-9),true,false,true,1,out caught12);
+    if(caught12||(q12-new Vector2(12,-9)).sqrMagnitude>.0001f)throw new Exception("Path free turn");
+    q12=PathAim.Turn(from12,edge12,default,new Vector2(8.3f,-8.7f),true,true,true,4,out caught12);
+    if(!caught12||(q12-new Vector2(8,-8)).sqrMagnitude>.0001f)throw new Exception("Path step");
+    q12=PathAim.Turn(from12,edge12,default,new Vector2(8.6f,-9),false,false,false,1,out caught12);
+    if(caught12||(q12-new Vector2(8.6f,-9)).sqrMagnitude>.0001f)throw new Exception("Path with snaps off");
+    if(!PathAim.Meet(quay12,new Vector2(8,-9),new Vector2(0,1),new Vector2(8.5f,-.7f),PathAim.Reach,out var meet12)||(meet12-from12).sqrMagnitude>.0001f)throw new Exception("Path meets the edge");
+    if(!PathAim.Edge(quay12,new Vector2(5,-1),PathAim.Reach,out var near12,out _)||(near12-new Vector2(5,0)).sqrMagnitude>.0001f)throw new Exception("Path start on the edge");
+    if(!PathAim.Edge(quay12,new Vector2(.3f,-.2f),PathAim.Reach,out near12,out _)||near12.sqrMagnitude>.0001f)throw new Exception("Path start on the corner");
+    if(PathAim.Edge(quay12,new Vector2(5,-1.3f),PathAim.Reach,out _,out _))throw new Exception("Path far from the edge");
+    var marks12=new List<Vector2>();
+    q12=PathAim.Guide(quay12,new Vector2(25,-.4f),new Vector2(25,-9),new Vector2(0,1),marks12);
+    if((q12-new Vector2(25,0)).sqrMagnitude>.0001f||marks12.Count==0)throw new Exception("Path in line with a corner");
+    Console.WriteLine("PASS path snaps: "+tried12+" ends cut along the contour, angles, step, edge, corner and guides");
+}
 {
     void Is(bool ok,string what){if(!ok)throw new Exception("Contact: "+what);}
     bool Near(float x,float y,float by=.001f)=>Math.Abs(x-y)<=by;

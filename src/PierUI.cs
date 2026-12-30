@@ -327,9 +327,7 @@ namespace PierBuilder
             if(parts[0]=="contour"&&parts.Length>1&&int.TryParse(parts[1],out int contour)){ChooseContour(contour);return;}
             if(command=="path"){
                 if(placing)SetPlacement(false);
-                pathMode=!pathMode;
-                if(pathMode){DrawingEnabled=true;draft.points.Clear();ClearHold();InsertionMark=null;drag=dragRing=-1;}
-                dirty=true;return;
+                TogglePath();return;
             }
             if(parts[0]=="pathWidth"&&parts.Length>1&&float.TryParse(parts[1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float wide)){
                 pathWidth=Mathf.Clamp(wide,1f,8f);dirty=true;return;
@@ -425,11 +423,14 @@ namespace PierBuilder
             if(parts.Length>1 && (!float.TryParse(parts[1],NumberStyles.Float,CultureInfo.InvariantCulture,out v)||float.IsNaN(v)||float.IsInfinity(v)))return;
             switch(parts[0]){
                 case "finish":requestFinish=true;break;
-                case "entrance":if(!placing)pathMode=false;SetPlacement(!placing);break;
+                case "entrance":if(!placing&&!LeavePath())return;SetPlacement(!placing);break;
                 case "nodes":
                     if(placing)SetPlacement(false);
-                    pathMode=false;
-                    if(Editing)ToggleNodes();
+                    if(pathMode){
+                        if(!LeavePath())return;
+                        if(Editing)EditNodes=true;else DrawingEnabled=true;
+                    }
+                    else if(Editing)ToggleNodes();
                     else DrawingEnabled=!DrawingEnabled;
                     break;
                 case "back":if(placing)SetPlacement(false);else if(Editing)CancelEdit();else Undo();break;

@@ -221,7 +221,9 @@ namespace PierBuilder
             }
             watch.Forget(item.Id);
             LayAxis(item,area,links,aims);
-            if(TieExits(item,area,aims)){tries.Remove(item.Id);return;}
+            bool tied=TieExits(item,area,aims);
+            KeepSpots(item,area,aims);
+            if(tied){tries.Remove(item.Id);return;}
             // The lanes of a new area appear a frame or two after it.
             tries.TryGetValue(item.Id,out int count);tries[item.Id]=++count;
             if(count<Tries)fresh.Add(item.Id);

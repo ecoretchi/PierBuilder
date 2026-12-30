@@ -173,10 +173,14 @@ namespace PierBuilder
                     GuideRing(t,t.dragRing,t.diagA,tip,guide);GuideRing(t,t.dragRing,t.diagB,tip,guide);
                 }
             }
-            if((!t.PointsOn&&t.Editing)||!t.shown||hovered!=null)return;
+            if((!t.PointsOn&&t.Editing&&!t.pathMode)||!t.shown||(hovered!=null&&!t.pathMode))return;
             float w=Width(t.top);
             Axis(t,t.along,w);Axis(t,t.across,w);
             if(t.diagA>=0)Axis(t,t.diagA,w);
+            if(t.pathMode)foreach(var node in t.pathGuides){
+                var p=At(node,t.draftHeight);
+                if((t.top-p).sqrMagnitude>.01f)buffer.DrawDashedLine(White,new Line3.Segment(p,t.top),w*.55f,3*w,3*w);
+            }
             if((t.top-t.foot).sqrMagnitude>.00001f)
                 buffer.DrawLine(Blue,new Line3.Segment(t.top,t.foot),w,true);
             Point(t.foot,White,3*w);Point(t.top,t.closing?Color.green:Color.cyan,5*w);

@@ -18,7 +18,7 @@ namespace PierBuilder
         internal bool guides=>EnabledSnap(Mask.GuideLines);
         internal bool angle45=true;
         internal int diagA=-1,diagB=-1;
-        internal string SnapLabel=>grid&&Count>0?"Шаг "+lengthStep+" м":site?.Label;
+        internal string SnapLabel=>grid&&(pathMode?pathAxis.Count:Count)>0?"Шаг "+lengthStep+" м":site?.Label;
         Vector2 startAxis,startAxis2;
         Vector2 Match(Vector2 q)=>site.Find(q,selectedSnap&Supported,store.Items,editing);
         void ClearStartAxis(){startAxis=startAxis2=default;}

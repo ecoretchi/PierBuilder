@@ -126,9 +126,11 @@ namespace PierBuilder
             return warning;
         }
         bool CreatePark(Plan plan,Entity area)=>SpawnPark(plan,area,style,true);
-        readonly List<(Entity area,Plan plan,Style style)> pendingParks=new List<(Entity,Plan,Style)>();
-        internal void QueuePark(Entity area,Plan plan,Style saved){
-            if(saved!=null&&saved.park)pendingParks.Add((area,plan,saved.Copy()));
+        sealed class PendingPark{public Entity area;public Plan plan;public Style style;public bool built,told;public float since;}
+        readonly List<PendingPark> pendingParks=new List<PendingPark>();
+        string parkIssue;
+        internal void QueuePark(Entity area,Plan plan,Style saved,bool built=false){
+            if(saved!=null&&saved.park)pendingParks.Add(new PendingPark{area=area,plan=plan,style=saved.Copy(),built=built,since=UnityEngine.Time.unscaledTime});
         }
         internal void RestoreParks(){
             if(pendingParks.Count==0)return;
@@ -136,7 +138,7 @@ namespace PierBuilder
                 var item=pendingParks[i];
                 if(!EntityManager.Exists(item.area)){pendingParks.RemoveAt(i);continue;}
                 var quote=ParkQuote.Calculate(item.plan,item.style);
-                if(parks.Ready(quote)==Entity.Null)continue;
+                if(parks.Ready(quote)==Entity.Null){Late(item,"игра не подготовила образец парка");continue;}
                 var gate=EntityManager.HasComponent<ParkLink>(item.area)?EntityManager.GetComponentData<ParkLink>(item.area).gate:Entity.Null;
                 if(gate!=Entity.Null&&EntityManager.Exists(gate)&&!EntityManager.HasComponent<Deleted>(gate)&&
                     EntityManager.HasComponent<PrefabRef>(gate)&&prefabName(EntityManager.GetComponentData<PrefabRef>(gate).m_Prefab)==quote.GateId){
@@ -145,13 +147,21 @@ namespace PierBuilder
                 if(gate!=Entity.Null&&EntityManager.Exists(gate))EntityManager.AddComponent<Deleted>(gate);
                 if(EntityManager.HasComponent<ParkLink>(item.area))EntityManager.RemoveComponent<ParkLink>(item.area);
                 if(SpawnPark(item.plan,item.area,item.style,false))pendingParks.RemoveAt(i);
+                else Late(item,parkIssue);
             }
+        }
+        // A park that has not come in five seconds is reported once; the pier keeps trying.
+        void Late(PendingPark item,string reason){
+            if(item.told||UnityEngine.Time.unscaledTime-item.since<5f)return;
+            item.told=true;
+            if(item.built)Refusal.Show("Парк не создан",reason+".");else PierLog.Warn("Парк не создан: "+reason);
         }
         string prefabName(Entity prefab)=>prefabsName(prefab);
         string prefabsName(Entity prefab){
             var system=World.GetOrCreateSystemManaged<PrefabSystem>();
             return system.TryGetPrefab<PrefabBase>(prefab,out var found)&&found?found.name:"";
         }
+        static string Money(int sum)=>sum.ToString("#,0",System.Globalization.CultureInfo.InvariantCulture).Replace(',',' ');
         bool SpawnPark(Plan plan,Entity area,Style chosen,bool charge){
             var previous=style;style=chosen;
             try{
@@ -159,17 +169,23 @@ namespace PierBuilder
                 style.Ensure();
                 var quote=ParkQuote.Calculate(plan,style);
                 Entity prefab=parks.Ready(quote);
-                if(prefab==Entity.Null||area==Entity.Null){if(charge)Status="Парк недоступен. Проверьте загрузку парков.";return false;}
+                if(area==Entity.Null||(prefab==Entity.Null&&!(charge&&parks.Coming))){if(charge)Status="Парк не создан: игра не дала образец парка PocketPark01.";return false;}
                 var city=citySystem.City;
                 PlayerMoney funds=default;int due=0;
                 if(charge){
-                    if(!EntityManager.HasComponent<PlayerMoney>(city)){Status="Бюджет недоступен";return false;}
+                    if(!EntityManager.HasComponent<PlayerMoney>(city)){Status="Парк не создан: у города нет бюджета.";return false;}
                     funds=EntityManager.GetComponentData<PlayerMoney>(city);
                     due=math.max(0,quote.price-Paid());
-                    if(funds.money<due&&!funds.m_Unlimited){Status="Недостаточно денег в бюджете";return false;}
+                    if(funds.money<due&&!funds.m_Unlimited){Status="Парк не создан: не хватает денег. Нужно "+Money(due)+", в бюджете "+Money(funds.money)+".";return false;}
                 }
                 var issue=FindGate(plan,out var location);
-                if(issue!=null){if(charge)Status=issue;return false;}
+                parkIssue=issue;
+                if(issue!=null){if(charge)Status="Парк не создан: "+char.ToLowerInvariant(issue[0])+issue.Substring(1)+".";return false;}
+                if(prefab==Entity.Null){
+                    if(!funds.m_Unlimited&&due>0){funds.Subtract(due);EntityManager.SetComponentData(city,funds);}
+                    QueuePark(area,plan,style,true);
+                    return true;
+                }
                 if(EntityManager.HasBuffer<AdditionalBuildingTerraformElement>(prefab))EntityManager.RemoveComponent<AdditionalBuildingTerraformElement>(prefab);
                 if(EntityManager.HasComponent<BuildingTerraformData>(prefab)){
                     var data=EntityManager.GetComponentData<BuildingTerraformData>(prefab);

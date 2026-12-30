@@ -161,8 +161,7 @@ namespace PierBuilder
                 }
                 foreach(var pier in piers){
                     if(pier==exclude)continue;
-                    var p=pier.Border;
-                    for(int i=0;i<p.Count;i++){
+                    foreach(var p in pier.Borders)for(int i=0;i<p.Count;i++){
                         var a=p[i];var b=p[(i+1)%p.Count];
                         Edge(new float3(a.x,0,a.y),new float3(b.x,0,b.y),"Край пирса");
                     }

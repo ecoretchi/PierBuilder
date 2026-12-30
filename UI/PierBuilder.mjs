@@ -763,8 +763,9 @@ function Panel(){
      h("strong",{className:s[field]>0?"pb-own":""},shown)])));
  const costs=div("pb-block pb-costs",
    h("div",{className:"pb-parkhead"},
-     h("button",{className:"pb-setting pb-switchrow",onClick:()=>send("park")},
-       text("Показатели пирса"),div("pb-switch"+(s.park?" pb-on":""),div("pb-ball"))),
+     tip==="park"&&h("div",{className:"pb-tip"},h("strong",null,"Парк"),h("div",null,"Создаёт парковый интерес к этому пирсу: жители и туристы приходят сюда отдыхать, как в парк.")),
+     h("button",{className:"pb-setting pb-switchrow",onClick:()=>send("park"),onMouseEnter:()=>setTip("park"),onMouseLeave:()=>setTip("")},
+       text("Парк"),div("pb-switch"+(s.park?" pb-on":""),div("pb-ball"))),
      s.park&&h("div",{className:"pb-rec",onMouseEnter:()=>setTip("hint"),onMouseLeave:()=>setTip("")},
        tip==="hint"&&h("div",{className:"pb-tip"},h("strong",null,"Рекомендуется"),h("div",null,"Рекомендуется по ванильным паркам. Потяните, чтобы изменить.")),
        h("div",{className:"pb-recmark"}),text("Рекомендуется"))),

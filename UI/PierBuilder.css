@@ -330,7 +330,7 @@
 .pb-deck .pb-gap { height:8rem; }
 .pb-texturepick .pb-boardadd { width:26rem; height:26rem; padding:0; }
 
-.pb-parkhead { display:flex; flex-direction:row; align-items:center; margin:0 0 6rem 0; }
+.pb-parkhead { position:relative; display:flex; flex-direction:row; align-items:center; margin:0 0 6rem 0; }
 .pb-parkhead .pb-switchrow { flex:1 1 auto; font-weight:bold; color:#ebeff4; }
 .pb-rec { position:relative; display:flex; flex-direction:row; align-items:center; margin-left:8rem; color:rgba(240,251,255,.62); font-size:11rem; white-space:nowrap; }
 .pb-recmark { width:2rem; height:11rem; margin-right:5rem; border-radius:1rem; background-color:rgba(255,255,255,.8); }
