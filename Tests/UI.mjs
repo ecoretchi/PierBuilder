@@ -89,10 +89,57 @@ state.contours=[{name:"1",on:false},{name:"2",on:true}];
 const partsButtons=buttons(slots.Game());
 const trashButtons=partsButtons.filter(b=>b.props.className==="pb-contourtrash");
 assert.equal(trashButtons.length,2);
-assert.ok(!JSON.stringify(slots.Game()).includes("contourKind")&&!JSON.stringify(slots.Game()).includes("На сваях"),"no kind to choose until a contour can float");
+assert.ok(!JSON.stringify(slots.Game()).includes("pb-contourkind"),"one plain plus until a contour can float");
 partsButtons.find(b=>b.props.className==="pb-contour pb-contouron").props.onClick();
 trashButtons[0].props.onClick();
 assert.deepEqual(events.slice(-2),["contour:1","removeContour:0"]);
+const addContour=()=>buttons(slots.Game()).find(b=>String(b.props.className).includes("pb-contouradd"));
+assert.equal(addContour().props.title,"Новый контур");
+addContour().props.onClick();
+assert.equal(events.at(-1),"addContour","only the plus starts one more contour");
+state.adding=true;
+assert.ok(addContour().props.className.includes("pb-contouradding")&&!buttons(slots.Game()).some(b=>String(b.props.className).includes("pb-contouron")),"while the new contour is drawn the plus is lit, not a ready one");
+state.adding=false;
+{
+ const before=state.doors;
+ const all=()=>buttons(slots.Game()),named=title=>all().find(b=>b.props.title===title),said=()=>JSON.stringify(slots.Game());
+ const tell=title=>named(title).props.onMouseEnter(),hush=title=>named(title).props.onMouseLeave();
+ assert.ok(!said().includes("pb-door"),"no entrances section until the game sends them");
+ state.doors=[{kind:"stairs",note:null,rise:1.2,width:4,way:0,on:false},{kind:"ramp",note:null,rise:2.44,width:3,way:2,on:false},{kind:"none",note:"Под выходом вода",rise:0,width:4,way:0,on:false},{kind:"stairs",note:"Пандус не помещается",rise:3,width:2,way:2,on:false}];
+ assert.ok(!said().includes("pb-doorset"),"settings stay closed until an entrance is picked");
+ const fold=all().find(b=>b.props.title==="Входы"&&String(b.props.className).includes("pb-fold"));
+ assert.ok(fold.props.className.includes("pb-foldopen")&&!said().includes("pb-stylewrap"),"the templates start folded once there are entrances");
+ fold.props.onMouseEnter();assert.ok(said().includes("Входы выбранного контура. Клик — настройки"),"the heading explains the section");fold.props.onMouseLeave();
+ named("Вход 2").props.onClick();assert.equal(events.at(-1),"door:1");
+ state.doors[1].on=true;
+ assert.ok(said().includes("Пандус · перепад 2,4 м")&&named("Вход 2: пандус").props.className.includes("pb5-active")&&!named("Вход 2: авто").props.className.includes("pb5-active"));
+ for(const [title,name] of [["Вход 2: авто","auto"],["Вход 2: ступени","stairs"],["Вход 2: пандус","ramp"],["Вход 2: лестница","ladder"]])
+  assert.ok(JSON.stringify(named(title)).includes("/"+name)&&existsSync(new URL("../images/pierbuilder/"+name+".svg",import.meta.url)),"an icon instead of the word: "+title);
+ named("Вход 2: ступени").props.onClick();assert.equal(events.at(-1),"doorWay:1:1","the choice names its entrance");
+ named("Вход 2: лестница").props.onClick();assert.equal(events.at(-1),"doorWay:1:3","a ladder can be asked for");
+ const tick=()=>named("Выбирать несколько входов");assert.ok(!tick().props.className.includes("pb-ticked"),"one entrance at a time by default");
+ let stopped=false;tick().props.onClick({stopPropagation(){stopped=true}});assert.equal(events.at(-1),"doorsMany");assert.ok(stopped,"the tick does not fold the section");
+ state.doorsMany=true;assert.ok(tick().props.className.includes("pb-ticked"));delete state.doorsMany;
+ state.doors[3].on=true;
+ assert.ok(said().includes("Входы 2, 4")&&named("Входы 2, 4: пандус").props.className.includes("pb5-active")&&said().includes("ширина разная"),"what the chosen entrances share is lit");
+ named("Входы 2, 4: авто").props.onClick();assert.equal(events.at(-1),"doorWay:1:0");
+ state.doors[3].way=0;assert.ok([0,1,2,3].every(k=>!named("Входы 2, 4: "+["авто","ступени","пандус","лестница"][k]).props.className.includes("pb5-active")),"different ways light nothing");
+ state.doors[3].way=2;state.doors[3].on=false;
+ named("Удалить вход 3").props.onClick();assert.equal(events.at(-1),"removeDoor:2");
+ state.doors[1].on=false;state.doors[2].on=true;assert.ok(said().includes("Перехода нет")&&!said().includes("под выходом вода"),"the settings give no reasons");tell("Вход 3");assert.ok(said().includes("Перехода нет · под выходом вода"),"the hint over the panel says why nothing is built");hush("Вход 3");
+ state.doors[2].on=false;state.doors[3].on=true;assert.ok(said().includes("Ступени · перепад 3 м")&&!said().includes("пандус не помещается"));tell("Вход 4");assert.ok(said().includes("Ступени · перепад 3 м · пандус не помещается"));hush("Вход 4");
+ state.doors[3].on=false;state.doors[2]={kind:"ladder",note:"Жители по ней не ходят",rise:1.9,width:4,way:0,on:true};
+ assert.ok(said().includes("Вертикальная лестница · перепад 1,9 м")&&!said().includes("жители по ней не ходят"));tell("Вход 3");assert.ok(said().includes("Вертикальная лестница · перепад 1,9 м · жители по ней не ходят"));hush("Вход 3");
+ for(const name of ["doorStairs","doorRamp","doorLadder"])assert.ok(said().includes("/"+name+".svg"),"the picture shows what is built: "+name);
+ for(const name of ["doorStairs","doorRamp","doorLadder","doorFlat","doorNone"])assert.match(readFileSync(new URL("../images/pierbuilder/"+name+".svg",import.meta.url),"utf8"),/viewBox="0 0 96 96"/,"square, the game stretches the rest");
+ named("Новый вход").props.onClick();assert.equal(events.at(-1),"addDoor");
+ assert.equal(all().filter(b=>b.props.className==="pb-contourtrash").length,2,"contours keep their own trash buttons");
+ state.doors=[];assert.ok(named("Новый вход")&&!said().includes("pb-doorset"),"a contour without entrances still offers the plus");
+ if(before===undefined)delete state.doors;else state.doors=before;
+}
+const readyContours=state.contours;state.contours=[];
+assert.ok(!addContour(),"the first contour needs no plus");
+state.contours=readyContours;
 state.confirming=true;state.deleteContour=1;
 assert.match(JSON.stringify(slots.Game()),/Удалить контур № 1/);
 click("Отмена");assert.equal(events.at(-1),"cancelRemove");
@@ -155,7 +202,7 @@ assert.ok(textureCard(slots.Game(),"Тик"));
 assert.ok((await import("node:fs")).readFileSync(new URL("../UI/PierBuilder.mjs",import.meta.url),"utf8").includes('{name:"Тик",preset:true,photo:0,grain:3,knots:1,knotSize:3,noise:5,wave:2,sharp:3,scale:1}'),"Teak default sharpness stays at 3 so the map is not white");
 assert.ok(textureCard(slots.Game(),"Ясень"));
 assert.deepEqual(buttons(slots.Game()).filter(b=>String(b.props.className||"").includes("pb-texturepic")&&b.props.title&&!b.props.title.startsWith("Добавить")&&b.props.title!=="Убрать текстуру"&&b.props.title!=="Развернуть текстуру на 90°").slice(0,3).map(b=>b.props.title),["Мелкое","Дуб","Сосна"],"file textures come before the generator cards");
-const texturePick=(function walk(n){return !n||typeof n!=="object"?null:String(n.props?.className||"").includes("pb-texturepick")?n:(n.children||[]).map(walk).find(Boolean)})(slots.Game());
+const texturePick=(function walk(n){return !n||typeof n!=="object"?null:String(n.props?.className||"").includes("pb-textureline")?n:(n.children||[]).map(walk).find(Boolean)})(slots.Game());
 assert.equal(texturePick.children.at(-1).props.title,"Развернуть текстуру на 90°","texture turn sits at the right of the texture row");
 assert.ok(!buttons(slots.Game()).some(b=>String(b.props.title||"").includes("Генератор")));
 assert.ok(!JSON.stringify(slots.Game()).includes("Волокно"),"generator settings stay out of the deck section");
@@ -240,6 +287,17 @@ assert.ok(textureSlider(slots.Game(),"textureGrain")&&JSON.stringify(slots.Game(
  assert.match(String(openColumns[2].props.className),/pb-texturewin/,"generator window sits in the third column");
  assert.ok(!JSON.stringify(openColumns[2]).includes("Высота настила"),"opening the texture hides the pier totals");
  assert.ok(JSON.stringify(openColumns[2]).includes("pb-texturemap"),"the texture window shows the resulting map below the settings");
+ // The row whose texture is being set is a tab of the window. The other row stays plain.
+ const edges=()=>JSON.stringify(slots.Game()).split("pb-textureedge").length-1,side=state.textureSide,edited=state.textureEdit;
+ state.textureSide="deck";
+ assert.equal(edges(),1,"the board textures and their window share one outline");
+ assert.ok(JSON.stringify(slots.Game()).includes("pb-railframe")&&JSON.stringify(slots.Game()).includes("Текстура настила"),"the window has the outline and names the boards");
+ state.textureSide="post";
+ assert.equal(edges(),0,"the board row stays plain while the textures of the posts are being set");
+ assert.ok(JSON.stringify(slots.Game()).includes("Текстура опор"),"the window names the posts");
+ state.textureSide="deck";state.textureEdit=-1;
+ assert.equal(edges(),0,"a closed window leaves the row plain");
+ state.textureSide=side;state.textureEdit=edited;
  assert.ok(JSON.stringify(openColumns[2]).includes("data-scale"),"the texture map follows the generator scale");
  assert.ok(!buttons(slots.Game()).some(b=>["Увеличить","Уменьшить"].includes(b.props.title)),"the texture map has one size");
  // The same numbers stand in Tests/Program.cs: the panel shows the wood of the pier.
@@ -327,7 +385,93 @@ assert.equal(events.at(-1),"railColor:-1");
 state.style.railFence="FenceResidentialLow01";
 assert.ok(!JSON.stringify(slots.Game()).includes("Цвет перил"));
 state.style.railFence="custom";
-assert.ok(JSON.stringify(slots.Game()).includes("pb-railmap"),"custom rails draw a side preview in the totals column");
+assert.ok(JSON.stringify(slots.Game()).includes("pb-railmap"),"custom rails draw a side preview");
+{
+ const parts=()=>slots.Game().children[1].children[2].children.filter(Boolean),first=()=>JSON.stringify(parts()[0]);
+ const third=()=>JSON.stringify(parts().at(-1));
+ assert.ok(!first().includes("Preview")&&third().indexOf("pb-railmap")>third().indexOf("Preview")&&third().indexOf("Итог")>third().indexOf("pb-railmap"),"the detailed preview stands over the totals");
+ assert.ok(!JSON.stringify(parts().slice(0,-1)).includes("pb-railmap"),"the detailed preview stands in the third column alone");
+ {const find=n=>!n||typeof n!=="object"?null:String(n.props?.className||"").includes("pb-railmap")?n:(n.children||[]).map(find).find(Boolean);
+  assert.ok(JSON.stringify(find(parts().at(-1))).includes("Перила"),"the preview picture says it shows the rails");}
+ const press=title=>buttons(parts()[0]).find(b=>b.props.title===title).props.onClick();
+ const open=()=>buttons(parts()[0]).filter(b=>String(b.props.className).includes("pb-foldopen")).map(b=>b.props.title);
+ const all=open();
+ assert.deepEqual(all.slice(-1),["Шаблоны пирсов"],"the first column starts open");
+ all.forEach(press);assert.deepEqual(open(),[],"every section of the first column can be closed");
+ assert.ok(!first().includes("pb-stylewrap")&&third().includes("pb-railmap"),"closed sections leave the preview in sight");
+ press("Шаблоны пирсов");assert.deepEqual(open(),["Шаблоны пирсов"],"a section opens on its own");
+ all.filter(title=>title!=="Шаблоны пирсов").forEach(press);assert.deepEqual(open(),all,"and all of them can be open together");
+ // Of the entrances and the templates only one is open at a time, in both views.
+ const before=state.doors;state.doors=[{kind:"stairs",note:null,rise:1.2,width:4,way:0,on:false}];
+ const pair=()=>open().filter(title=>["Входы","Шаблоны пирсов"].includes(title));
+ const view=title=>buttons(slots.Game()).find(b=>b.props.title===title).props.onClick();
+ press("Входы");assert.deepEqual(pair(),["Входы"],"opening the entrances folds the templates");
+ press("Входы");assert.deepEqual(pair(),[],"closing the entrances opens nothing");
+ for(const compactView of [false,true]){
+  if(compactView)view("Компактно");
+  press("Шаблоны пирсов");assert.deepEqual(pair(),["Шаблоны пирсов"],"opening the templates folds the entrances");
+  press("Входы");assert.deepEqual(pair(),["Входы"],"opening the entrances folds the templates");
+ }
+ view("Подробно");press("Шаблоны пирсов");
+ if(before===undefined)delete state.doors;else state.doors=before;
+}
+{
+ // The compact view starts with its templates closed, and its cards are pictures of half the size.
+ const samplesColumn=()=>slots.Game().children[1].children[2].children.filter(Boolean)[0];
+ const swap=title=>buttons(slots.Game()).find(b=>b.props.title===title).props.onClick();
+ const templates=()=>buttons(samplesColumn()).find(b=>b.props.title==="Шаблоны пирсов");
+ const isOpen=()=>String(templates().props.className).includes("pb-foldopen");
+ assert.ok(isOpen()&&JSON.stringify(samplesColumn()).includes("pb-stylename")&&!JSON.stringify(samplesColumn()).includes("pb-stylesmini"));
+ swap("Компактно");
+ assert.ok(!isOpen()&&!JSON.stringify(samplesColumn()).includes("pb-stylewrap"),"the compact templates start closed");
+ templates().props.onClick();
+ assert.ok(isOpen()&&JSON.stringify(samplesColumn()).includes("pb-stylesmini"),"and open on a click");
+ const oak=buttons(samplesColumn()).find(b=>b.props.title==="Дуб");
+ assert.ok(!JSON.stringify(oak).includes("pb-stylename"),"a compact card has no name on it");
+ assert.ok(readFileSync(new URL("../UI/PierBuilder.css",import.meta.url),"utf8").includes(".pb-stylehalf .pb-toneimg,.pb-stylethird .pb-toneimg { width:108rem; height:72rem; }"),"the parts of a card are filled to its full height");
+ oak.props.onClick();assert.equal(events.at(-1),"wood:1");
+ // The preview and the other sections are never open together, whichever is opened.
+ const compactOpen=()=>buttons(samplesColumn()).filter(b=>String(b.props.className).includes("pb-foldopen")).map(b=>b.props.title);
+ const preview=()=>buttons(samplesColumn()).find(b=>b.props.title==="Preview");
+ assert.ok(!compactOpen().includes("Preview")&&!JSON.stringify(samplesColumn()).includes("pb-railmap"),"the compact preview starts closed");
+ preview().props.onClick();
+ assert.deepEqual(compactOpen(),["Preview"],"opening the compact preview folds the rest");
+ assert.ok(JSON.stringify(samplesColumn()).includes("pb-railmap"));
+ templates().props.onClick();assert.deepEqual(compactOpen(),["Шаблоны пирсов"],"opening another section folds the preview");
+ preview().props.onClick();preview().props.onClick();assert.deepEqual(compactOpen(),[],"closing the preview opens nothing");templates().props.onClick();
+ // A click on a part of the custom rails unfolds the preview by itself.
+ templates().props.onClick();
+ for(const part of ["Средняя перекладина","Балясины","V-образные","X-образные"]){
+  templates().props.onClick();assert.deepEqual(compactOpen(),["Шаблоны пирсов"]);
+  swap(part);assert.deepEqual(compactOpen(),["Preview"],part+" unfolds the preview");
+  swap(part);assert.deepEqual(compactOpen(),["Preview"],"a second click keeps it open");
+ }
+ assert.equal(events.at(-1),"railCross");
+ // So does the switch of the rails, when it turns the custom ones on.
+ const railSwitch=()=>buttons(slots.Game()).find(b=>String(b.props.className).includes("pb-switchrow")&&JSON.stringify(b).includes("\"Перила\""));
+ const fence=state.style.railFence;
+ for(const [rail,type,shown] of [[false,"custom",["Preview"]],[true,"custom",["Шаблоны пирсов"]],[false,"FenceCityParkHigh01",["Шаблоны пирсов"]]]){
+  Object.assign(state.style,{rail:true,railFence:"custom"});if(!isOpen())templates().props.onClick();
+  Object.assign(state.style,{rail,railFence:type});railSwitch().props.onClick();assert.equal(events.at(-1),"rail");
+  Object.assign(state.style,{rail:true,railFence:"custom"});
+  assert.deepEqual(compactOpen(),shown,"the rail switch from "+rail+" with "+type);
+ }
+ // The list of prefab rails stays open when the view changes: its outline shows which button it belongs to.
+ swap("Подробно");openMisc();
+ const listed=()=>JSON.stringify(slots.Game()).includes("pb-railwin");
+ swap("Перила из префабов");assert.ok(listed(),"the prefab list is open");
+ swap("Компактно");assert.ok(listed(),"the compact view keeps the prefab list");
+ const tabbed=()=>["pb-railtabedge","pb-railframe"].map(part=>JSON.stringify(slots.Game()).includes(part));
+ assert.deepEqual(tabbed(),[true,true],"the open list and its button share one outline");
+ const sent=events.length;
+ swap("Перила из префабов");assert.deepEqual(tabbed(),[false,false],"a closed list leaves the button plain");assert.ok(!listed(),"a second click on the same button closes the list");
+ assert.equal(events.length,sent,"and leaves the chosen rails alone");
+ swap("Перила из префабов");swap("Закрыть");assert.ok(!listed());
+ state.style.railFence=fence;
+ if(isOpen())templates().props.onClick();
+ swap("Подробно");
+ assert.ok(isOpen(),"the detailed view keeps its own fold");
+}
 state.style.railColor=6;state.style.railColorSet=true;
 assert.ok(JSON.stringify(slots.Game()).includes("\"data-color\":\"#c56a3c\""),"the rail preview uses the selected rail color");
 state.style.railColorSet=false;
@@ -459,7 +603,7 @@ assert.match(content(slots.Game()),/Благополучие/);
 assert.match(content(slots.Game()),/Охват/);
 assert.match(content(slots.Game()),/Вместимость/);
 assert.match(content(slots.Game()),/Тропинка/);
-assert.ok(!buttons(slots.Game()).some(b=>content(b).includes("Авто")));
+assert.ok(!buttons(slots.Game()).some(b=>content(b).includes("Авто")&&!String(b.props.title).startsWith("Переход у новых входов")));
 assert.ok(!content(slots.Game()).includes("Показатели парка"));
 const rating=find(slots.Game(),n=>String(n.props?.className||"").includes("pb-rating"));
 const appeal=find(rating,n=>n.props?.field==="attraction");
@@ -502,7 +646,7 @@ assert.ok(!content(slots.Game()).includes("Парковая зона"));
 console.log("PASS park price and park toggle");
 state.selected=4;state.status="Выбери начальную точку";
 assert.ok(!content(slots.Game()).includes("Выбери начальную точку"));
-assert.equal(slots.Game().props.className,"pb-window");
+assert.equal(slots.Game().props.className,"pb-window pb-info");
 const title=slots.Game().children[0];
 window.innerWidth=1920;window.innerHeight=1080;
 const card={style:{},getBoundingClientRect:()=>({left:10,top:75,width:400,height:480,right:410,bottom:555})};
@@ -513,6 +657,41 @@ listeners.mouseup({clientX:1800,clientY:950});
 assert.equal(Object.keys(listeners).length,0);
 assert.equal(slots.Game().props.style.left,"1520rem");
 console.log("PASS floating card, bounds, position and no drawing hint");
+{
+ const kept=state;
+ const heads=()=>{const found=[];const walk=n=>{if(!n||typeof n!=="object")return;if(n.props?.className==="pb-facthead")found.push(content(n.children[0]).trim());(n.children||[]).flat().forEach(walk)};walk(slots.Game());return found};
+ state={ready:true,active:true,selected:2,area:2901,height:529.04,heightTop:533.04,piles:177,benches:10,seats:10,price:94180,upkeep:3450,attraction:3,leisure:7,wellbeing:10,coverage:2400,capacity:850,efficiency:100,maintenance:64,visitors:12,visitorPlaces:80,style:{park:true,walking:true,color:1}};
+ check(slots.Game());
+ assert.deepEqual(heads(),["Содержание","Эффективность","Привлекательность для туристов","Обслуживание","Посетители"],"a park card lists the sections of the game's own park panel");
+ assert.match(content(slots.Game()),/12 \/ 80/);
+ assert.equal(find(slots.Game(),n=>n.props?.className==="pb-upkeepbar").children[0].props.style.width,"64%");
+ assert.ok(JSON.stringify(slots.Game()).includes("pierLogo.png"),"the card carries the mod logo");
+ buttons(slots.Game()).find(b=>b.props.title==="Показать на карте").props.onClick();
+ assert.equal(events.at(-1),"focus","the marker button moves the camera to the pier");
+ assert.match(content(slots.Game().children[0]),/Пирс № 2/,"a pier that cannot keep a name shows its number");
+ state.nameable=true;
+ const named=()=>find(slots.Game(),n=>typeof n.tag==="function"&&n.props?.id===2);
+ assert.equal(named().props.name,"Пирс № 2");
+ {
+  const keep=window.React.useState;let draft=null;window.React.useState=()=>[draft,v=>{draft=v}];
+  const field=()=>{const n=named();return n.tag(n.props).children[0]};
+  field().props.onBlur();assert.notEqual(events.at(-1),"pierName:2:Пирс № 2","leaving the field untouched sends nothing");
+  field().props.onChange({target:{value:" Старый: причал "}});field().props.onBlur();
+  assert.equal(events.at(-1),"pierName:2:Старый: причал","the title is edited in place");
+  window.React.useState=keep;
+ }
+ state.name="Старый причал";assert.equal(named().props.name,"Старый причал");
+ state.confirming=true;assert.match(content(slots.Game()),/Удалить «Старый причал»/);state.confirming=false;
+ Object.assign(state,{efficiency:-1,maintenance:-1,visitors:-1,visitorPlaces:-1});
+ assert.equal(find(slots.Game(),n=>n.props?.className==="pb-upkeepbar").children[0].props.style.width,"0%");
+ assert.ok(!content(slots.Game()).includes("-1"),"numbers the game does not give show a dash");
+ state.style.park=false;check(slots.Game());
+ assert.deepEqual(heads(),["Привлекательность для туристов"],"a pier without a park keeps the short card");
+ assert.ok(!content(slots.Game()).includes("Посетители")&&content(slots.Game()).includes("Содержание"));
+ assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Показать на карте"));
+ state=kept;
+}
+console.log("PASS pier card, park sections, logo and focus button");
 
 
 click("Удалить");assert.equal(events.at(-1),"remove");
@@ -593,17 +772,18 @@ assert.deepEqual(events.slice(-3),["seating:1","seating:4","seating:8"]);
  assert.ok(css.includes(".pb-block { height:auto;"),"panel blocks must size to content");
  assert.ok(!css.includes(".pb-bottom { position:absolute;"),"park card footer must follow the stats");
  assert.ok(css.includes(".pb-railwin {"),"prefab rails open in the third column");
+assert.ok(!/\.pb-fences \{[^}]*max-height/.test(css),"the list of prefab rails is as tall as the panel lets it be");
  assert.ok(!css.includes("position:fixed"),"prefab rails no longer float over the panel");
- assert.ok(css.includes(".pb-summary,.pb-texturewin,.pb-railwin { width:354rem; }"),"the rail column keeps the third-column width");
- assert.ok(css.includes(".pb-contourwrap { position:relative; width:48rem; height:48rem;"),"contour thumbnails are half-size squares");
+ assert.ok(css.includes(".pb-summary,.pb-texturewin,.pb-railwin { width:369rem; }"),"the rail column keeps the third-column width");
+ assert.ok(css.includes(".pb-contourwrap { position:relative; width:50rem; height:50rem;"),"contour thumbnails are small squares, six in a row");
  assert.ok(css.includes(".pb-contouron .pb-styleshade,.pb-contouron:hover .pb-styleshade { top:2rem; right:2rem; bottom:2rem; left:2rem; height:auto;"),"selected contour blue fills the button inside the border");
  assert.ok(css.includes(".pb-texturescale { width:78rem; }"),"scale button keeps a fixed width");
  assert.ok(css.includes(".pb-texturegrid { display:flex; flex-direction:row; flex-wrap:wrap;"),"detailed generator sliders use two columns");
- assert.ok(css.includes(".pb-texturegrid > .pb-muted,.pb-texturegrid > .pb-enabled,.pb-texturegrid > .pb-setting { width:156rem;"),"each generator slider keeps half the texture column");
+ assert.ok(css.includes(".pb-texturegrid > .pb-muted,.pb-texturegrid > .pb-enabled,.pb-texturegrid > .pb-setting { width:163rem;"),"each generator slider keeps half the texture column");
  assert.ok(!css.includes("display:grid"),"the game panel does not use CSS grid");
- assert.ok(css.includes(".pb-summary,.pb-texturewin,.pb-railwin { width:354rem; }"),"the third column keeps one width for totals, texture settings and prefab rails");
+ assert.ok(css.includes(".pb-summary,.pb-texturewin,.pb-railwin { width:369rem; }"),"the third column keeps one width for totals, texture settings and prefab rails");
  assert.ok(css.includes(".pb-texturegrid .pb-setting { flex-direction:column; align-items:stretch; justify-content:center; height:42rem;"),"generator regulators are low");
- assert.ok(css.includes(".pb-texturemap { position:relative; width:156rem; height:42rem;")&&css.includes(".pb-texturemap > img { display:block; width:156rem; height:156rem; }"),"the map is as large as a regulator and is cut, not squeezed");
+ assert.ok(css.includes(".pb-texturemap { position:relative; width:163rem; height:42rem;")&&css.includes(".pb-texturemap > img { display:block; width:163rem; height:163rem; }"),"the map is as large as a regulator and is cut, not squeezed");
  assert.ok(css.includes(".pb-texturemaptint img { margin:0!important; }"),"the color button centers its icon");
  assert.ok(css.includes(".pb-texturemaptint { position:absolute; top:4rem; right:4rem; width:22rem; height:20rem;"),"the color button sits in the corner of the map");
  assert.ok(css.includes(".pb-texturetip { position:absolute; left:0; bottom:100%; margin-bottom:4rem;"),"the hover map sits above the texture row");
@@ -611,19 +791,26 @@ assert.deepEqual(events.slice(-3),["seating:1","seating:4","seating:8"]);
  assert.ok(css.includes(".pb-texturetipgen img { width:74rem; height:74rem;"),"generator hover map is half the file texture map");
  assert.ok(!css.includes("width:11rem; height:11rem;"),"generator card maps fill the button");
  assert.ok(css.includes(".pb-texturepic img { width:22rem; height:22rem;"),"texture cards keep the full button picture");
- assert.ok(css.includes(".pb-railmap { margin-top:8rem; width:118rem;")&&css.includes(".pb-railmap img { display:block; width:118rem; height:74rem;"),"the rail preview is one third of the totals column");
+ assert.ok(css.includes(".pb-railmap { position:relative; width:118rem;")&&css.includes(".pb-railmap img { display:block; width:118rem; height:74rem;"),"the rail preview is one third of the totals column");
  assert.ok(css.includes("linear-gradient(180deg,#9aafc0,#6a8296)"),"the rail preview background is a blue-gray gradient");
- assert.ok(css.includes(".pb-railtintbtn { width:26rem; height:26rem;"),"compact rail color is one icon beside the prefab name");
+ assert.ok(css.includes(".pb-railtintbtn { flex:0 0 auto; justify-content:center; width:28rem; height:28rem;")&&css.includes(".pb-woodquad > div { width:10rem; height:10rem; }"),"compact rail color is one icon as large as the rail buttons");
  assert.ok(!css.includes(".pb-railwin pb-texturewin"),"generator window is no longer a floating rail overlay");
  assert.ok(css.includes(".pb-foldhead { display:flex;")&&css.includes("width:100%; min-height:28rem; cursor:pointer;"),"accordion header is clickable across its full width");
  assert.ok(css.includes(".pb-foldhead:hover { background-color:#1a2530; }"),"accordion header darkens slightly on hover");
  assert.ok(css.includes(".pb-fold { display:flex;")&&css.includes("flex:1 1 auto;"),"accordion title fills the header beside the turn button");
- assert.ok(css.includes(".pb-texturerow .pb-boardturn { margin:0 0 0 auto; }"),"texture turn stays on the right of the texture row");
+ assert.ok(!css.includes(":not(")&&!/#[0-9a-f]+ [\d.]+(rem|%)? [\d.]+(rem|%)/.test(css),"the game knows neither :not() nor a gradient color with two positions");
+ assert.ok(css.includes(".pb-textureline > .pb-boardturn { flex:0 0 auto;")&&/\.pb-texturerow \{[^}]*flex:1 1 0;/.test(css),"texture turn stays on the right of the texture row");
  assert.ok(css.includes(".pb-costs { width:312rem;"),"park card fits the zone hint and aligned sliders");
+ assert.ok(css.includes(".pb-build .pb5-button { height:26rem;")&&css.includes(".pb-build .pb5-active { flex-grow:0;"),"the build buttons are as low as those of the pier card");
+ assert.ok(css.lastIndexOf(".pb-statrow { min-height:18rem; }")>css.lastIndexOf("min-height:24rem; }")&&css.includes(".pb-stat .pb5-slider { height:18rem; }")&&css.includes(".pb-statrow strong { font-size:12rem!important; }"),"park card rows, sliders and their text are low");
  assert.ok(css.includes(".pb-statrain { display:flex;")&&css.includes("flex-wrap:wrap;"),"compact park indicators wrap as a train");
  assert.ok(css.includes(".pb-statrain > .pb-stat { margin:0; position:static; }"),"train tips span the indicator row");
  assert.ok(!css.includes(".pb-zonestat > div:first-child"),"park zone label matches the other indicator labels");
  assert.ok(css.includes(".pb-statrow > div:first-child { width:96rem;"),"indicator labels share one column");
+ assert.ok(css.includes(".pb-body { align-items:stretch; }")&&!/\.pb-snaps \{[^}]*align-self/.test(css),"every block is as tall as the tallest one");
+ // From the left edge to the icons of the game at 1880 of 1920.
+ const wide=name=>Number([...css.matchAll(new RegExp("(?:^|\\n)\\."+name+" \\{ width:([\\d.]+)rem","g"))].at(-1)[1]);
+ assert.ok(24+86+10+212+10+wide("pb-samples")+wide("pb-deck")+wide("pb-side")+10+wide("pb-costs")<=1860,"the panel stops before the icons of the game");
  console.log("PASS panel height follows content");
 }
 
@@ -645,6 +832,13 @@ assert.ok(zoneControl(drawControls,"entryWidth"),"entrance width sits beside the
 assert.ok(JSON.stringify(drawControls).includes("/walk.svg")&&content(drawControls).includes("Ширина прохода"),"detailed passage width shows the compact walk icon");
 assert.ok(JSON.stringify(drawControls).includes("/entryWidth.svg")&&content(drawControls).includes("Ширина входа"),"detailed entrance width shows the compact entry icon");
 assert.ok(!zoneControl(find(slots.Game(),n=>n.props?.className==="pb-block pb-settings"),"entryWidth"),"entrance width left the settings column");
+for(const [i,name] of ["Авто","Ступени","Пандус","Лестница"].entries()){
+ const pick=()=>buttons(slots.Game()).find(b=>b.props.title==="Переход у новых входов: "+name.toLowerCase());
+ state.style.climb=i;assert.ok(pick().props.className.includes("pb5-active"),name+" is shown as chosen");
+ assert.ok(JSON.stringify(pick()).includes("/"+["auto","stairs","ramp","ladder"][i]),"new entrances are set by icons too");
+ pick().props.onClick();assert.equal(events.at(-1),"climb:"+i);
+}
+delete state.style.climb;
 assert.ok(!JSON.stringify(slots.Game()).includes("Соедините вход с тротуаром"));
 assert.ok(!JSON.stringify(slots.Game()).includes("Для пирса нужна тропинка"));
 assert.ok(!JSON.stringify(slots.Game()).includes("Для расчёта поставьте три точки"));
@@ -685,7 +879,7 @@ state={ready:true,active:true,editing:true,style:{park:true,rim:.8,width:.85,gap
  const textureCard=name=>buttons(render()).find(b=>String(b.props.className||"").includes("pb-texturepic")&&b.props.title===name);
  assert.ok(textureCard("Сосна"),"the deck section starts open with its texture cards");
  assert.ok(!zoneControl(render(),"spacing"),"the supports section starts closed");
- const folds=()=>buttons(render()).filter(b=>String(b.props?.className||"").includes("pb-fold"));
+ const folds=()=>buttons(render().children[1].children[2].children.filter(Boolean)[1]).filter(b=>String(b.props?.className||"").includes("pb-fold"));
  assert.deepEqual(folds().map(b=>b.props.title),["Настил и контур","Опоры и подкосы","Перила и мебель"],"detailed view folds the deck sections");
  assert.ok(!buttons(render()).some(b=>b.props.title==="Средняя перекладина"),"Перила и мебель starts closed");
  folds().find(b=>b.props.title==="Перила и мебель").props.onClick();
@@ -702,7 +896,7 @@ state={ready:true,active:true,editing:true,style:{park:true,rim:.8,width:.85,gap
  assert.ok(buttons(render()).some(b=>b.props.title==="Развернуть текстуру опор на 90°"),"supports have their own texture turn");
  assert.ok(!buttons(render()).some(b=>b.props.title==="Развернуть текстуру на 90°"),"opening supports closes the deck texture turn");
  assert.equal(buttons(render()).filter(b=>b.props.title==="Добавить текстуру").length,1,"supports keep one texture row");
- const supportPick=find(render(),n=>String(n.props?.className||"").includes("pb-texturepick"));
+ const supportPick=find(render(),n=>String(n.props?.className||"").includes("pb-textureline"));
  assert.equal(supportPick.children.at(-1).props.title,"Развернуть текстуру опор на 90°","support texture turn sits at the right of the support row");
  textureCard("Ясень").props.onClick();
  assert.equal(events.at(-1),"editTexture:post:6");
@@ -723,8 +917,16 @@ state={ready:true,active:true,editing:true,style:{park:true,rim:.8,width:.85,gap
  const levelSlider=find(render(),n=>n.props?.field==="level");
  assert.deepEqual([levelSlider.props.value,levelSlider.props.min,levelSlider.props.max],[0,-5,5],"the contour height is set from the common height");
  view().props.onClick();
- buttons(render()).find(b=>String(b.props.title||"").startsWith("Высота контура")).props.onClick();
- assert.equal(events.at(-1),"level:0.5","the compact contour height steps up");
+ const arrow=title=>buttons(render()).find(b=>b.props.title===title).props;
+ arrow("Поднять контур").onClick();
+ assert.equal(events.at(-1),"level:0.5","the compact contour height goes up by the lift step");
+ arrow("Опустить контур").onClick();
+ assert.equal(events.at(-1),"level:-0.5","and down by it");
+ state.liftStep=5;state.style.level=.3;arrow("Опустить контур").onClick();
+ assert.equal(events.at(-1),"level:0.2","never finer than a tenth");
+ state.style.level=5;const seen=events.length;arrow("Поднять контур").onClick();
+ assert.equal(events.length,seen,"the highest contour goes no higher");
+ delete state.liftStep;delete state.style.level;
  view().props.onClick();
  view().props.onClick();
  state.active=false;
@@ -736,11 +938,18 @@ state={ready:true,active:true,editing:true,style:{park:true,rim:.8,width:.85,gap
  assert.ok(!zoneControl(render(),"entryWidth"),"compact view replaces the entrance slider");
  assert.ok(buttons(render()).some(b=>String(b.props.title||"").startsWith("Ширина прохода")),"compact passage width stays in the drawing column");
  assert.ok(buttons(render()).some(b=>String(b.props.title||"").startsWith("Ширина входа")),"compact entrance width sits beside the passage width");
+ buttons(render()).find(b=>String(b.props.title||"").startsWith("Переход у новых входов: авто")).props.onClick();
+ assert.equal(events.at(-1),"climb:1","the compact button steps through the ways");
+ state.style.climb=3;buttons(render()).find(b=>String(b.props.title||"").startsWith("Переход у новых входов: лестница")).props.onClick();
+ assert.equal(events.at(-1),"climb:0","after the ladder comes the automatic choice");delete state.style.climb;
  assert.ok(zoneControl(render(),"tileSize"),"compact view keeps the park card sliders");
  const twin=()=>{const found=[];const walk=n=>{if(!n||typeof n!=="object")return;if(String(n.props?.className||"").startsWith("pb-column"))found.push(n);(n.children||[]).forEach(walk)};walk(render());return found};
  assert.ok(!content(render()).includes("Итог")&&!content(render()).includes("Высота настила"),"compact view has no totals");
- assert.equal(twin().length,2,"without a marina there is no third column");
- for(const part of ["Настил и контур","Опоры и подкосы","Перила","Мебель"])assert.ok(content(twin()[1]).includes(part),part+" stays in the second column");
+ assert.equal(twin().length,3,"the furniture has the third column, with or without a marina");
+ for(const part of ["Настил и контур","Сваи","Подкосы","Перила"])assert.ok(content(twin()[1]).includes(part),part+" stays in the second column");
+ assert.ok(!content(twin()[1]).includes("Опоры и подкосы"),"the compact supports need no heading: their switches name them");
+ {const tone=buttons(twin()[1]).find(b=>String(b.props.title||"").startsWith("Тон древесины"));assert.ok(tone.props.title.includes("%")&&!content(tone).includes("%"),"the compact tone shows a bare number, the hint keeps the percent");}
+ assert.ok(!content(twin()[1]).includes("Мебель")&&content(twin()[2]).includes("Мебель")&&content(twin()[2]).includes("Случайный спавн"),"the furniture moved to the third column");
  assert.ok(!find(render(),n=>String(n.props?.className||"").includes("pb-statrain")),"the archived compact park train stays off");
  assert.equal(zoneControl(render(),"tileSize").props.value,50);
  assert.ok(textureCard("Сосна"),"compact view keeps the deck texture cards");
@@ -750,7 +959,7 @@ state={ready:true,active:true,editing:true,style:{park:true,rim:.8,width:.85,gap
  assert.ok(JSON.stringify(render()).includes("Волокно"),"compact generator settings stay open for that check");
  assert.ok(content(twin()[1]).includes("Настил и контур")&&content(twin()[2]).includes("Волокно"),"deck texture settings cover the third column");
  state.textureSide="post";
- assert.ok(content(twin()[1]).includes("Опоры и подкосы")&&content(twin()[2]).includes("Волокно"),"support texture settings leave the supports in sight");
+ assert.ok(content(twin()[1]).includes("Сваи")&&content(twin()[2]).includes("Волокно"),"support texture settings leave the supports in sight");
  state.textureSide="deck";
  state.textureEdit=-1;
  state.pathMode=true;state.placing=false;state.pathWidth=2.4;
@@ -776,6 +985,16 @@ state={ready:true,active:true,editing:true,style:{park:true,rim:.8,width:.85,gap
  state.style.skipChance=25;
  state.style.railFence="FenceCityParkHigh01";
  assert.ok(buttons(render()).some(b=>b.props.title==="Цвет перил"),"compact view shows one rail color icon");
+ {
+  const head=find(render(),n=>n.props?.className==="pb-railhead"),row=head.children.filter(Boolean);
+  assert.equal(row[1].props.title,"Цвет перил","the color stands right after the rail switch, in the same row");
+  const quad=()=>find(render(),n=>n.props?.className==="pb-woodquad");
+  const set=state.style.railColorSet,color=state.style.railColor;
+  state.style.railColorSet=false;
+  assert.deepEqual(quad().children.map(n=>n.props.style.backgroundColor),["#e3be8a","#c56a3c","#593728","#485055"],"four woods stand for the palette");
+  Object.assign(state.style,{railColorSet:true,railColor:6});assert.ok(!quad(),"a chosen color shows itself");
+  Object.assign(state.style,{railColorSet:set,railColor:color});
+ }
 assert.ok(!JSON.stringify(render()).includes("\"pb-railname\""),"compact view does not print the prefab name");
 assert.ok(!JSON.stringify(render()).includes("Парковые перила"),"compact view leaves the selected prefab name off the panel");
  assert.ok(!buttons(render()).some(b=>b.props.title==="Цвет перил: Кедр"),"compact view hides the rail palette until the icon is pressed");
@@ -785,7 +1004,9 @@ assert.ok(!JSON.stringify(render()).includes("Парковые перила"),"c
  state.style.railFence="custom";
  assert.ok(!JSON.stringify(render()).includes("Перила и мебель"),"compact view does not use the detailed Перила и мебель heading");
  assert.ok(!zoneControl(render(),"textureGrain"),"compact view keeps generator sliders in the texture window");
- assert.equal(buttons(render()).filter(b=>String(b.props?.className||"").includes("pb-fold")).length,0,"compact view has no accordion");
+ assert.equal(twin().slice(1).flatMap(buttons).filter(b=>String(b.props?.className||"").includes("pb-fold")).length,0,"the compact second and third columns have no accordion");
+ assert.ok(content(twin()[0]).includes("Preview")&&buttons(twin()[0]).some(b=>b.props.title==="Preview"),"the first column folds in the compact view too");
+ assert.ok(!JSON.stringify(twin().slice(1)).includes("pb-railmap"),"the compact rail preview left the second column");
  assert.ok(!JSON.stringify(render()).includes("\"pb-heading pb-texturehead\",\"Текстура\""),"compact view has no separate texture title");
  assert.equal(buttons(render()).filter(b=>b.props.title==="Добавить текстуру").length,2,"compact view keeps deck and support texture rows");
  textureCard("Мелкое").props.onClick();
@@ -920,7 +1141,7 @@ console.log("PASS rail preview draws without createImageData");
   assert.ok(!buttons(tree).some(b=>/^Понтон \d/.test(b.props.title||"")),name+" the pontoon is chosen among the contours alone");
   if(!m.on){assert.ok(words.includes("Пирс без судов")&&!words.includes("Заполненность")&&!words.includes("мест")||compact&&words.includes("Пирс без судов"),name);continue}
   // The three counts stand apart.
-  assert.deepEqual(seek(tree,n=>n.props?.className==="pb-berth").map(flat),[m.capacity+" мест",m.filled+" заполнено",m.visible+" видно"],name+" counts");
+  assert.deepEqual(seek(tree,n=>n.props?.className==="pb-berth").map(flat),compact?[]:[m.capacity+" мест",m.filled+" заполнено",m.visible+" видно"],name+" counts stand in the detailed view alone");
   // A contour takes boats along all of its edges, so it has no sides to choose from.
   const modes=m.around?[]:[["side:left","Слева"],["side:both","Обе"],["side:right","Справа"]];
   assert.equal(buttons(tree).some(b=>/^(Слева|Обе|Справа)/.test(b.props.title||"")),!m.around,name+" sides");
@@ -932,13 +1153,26 @@ console.log("PASS rail preview draws without createImageData");
   for(const [id,title] of [["small","Малые"],["medium","Средние"],["large","Крупные"]]){
    const size=m.sizes.find(x=>x.id===id);
    assert.deepEqual(press(tree,title),size.count?[to+"size:"+id]:[],name+" "+title);
+   const button=buttons(tree).find(b=>String(b.props.title||"").startsWith(title));
+   assert.equal(flat(button).trim()==="",compact,name+" "+title+" is a picture in the compact view");
   }
+  const random=buttons(tree).find(b=>b.props.title==="Случайный выбор судов");
+  assert.equal(flat(random).trim()==="",compact,name+" the random choice is a picture and a switch in the compact view");
+  assert.equal(seek(tree,n=>n.props?.className==="pb-compactrow"&&(n.children||[]).includes(random)).length,compact?1:0,name+" it shares the row with the fill and the interval");
+  assert.equal(seek(tree,n=>n.props?.className==="pb-marinarow").length,compact?1:2,name+" the compact view keeps sides, lie and sizes in one row");
   const cards=buttons(tree).filter(b=>String(b.props.className).startsWith("pb-boat"));
   assert.equal(cards.length,m.boats.length,name+" cards");
   m.boats.forEach((boat,i)=>{
    assert.equal(cards[i].props.className.includes("pb-boaton"),boat.picked);
-   assert.equal(flat(cards[i]).includes("нет в игре"),boat.state==="missing");
-   assert.equal(flat(cards[i]).includes("размеры изменились"),boat.state==="changed");
+   // The compact card is a picture alone, so its state stands in the hint.
+   const told=compact?cards[i].props.title:flat(cards[i]);
+   assert.equal(told.includes("нет в игре"),boat.state==="missing");
+   assert.equal(told.includes("размеры изменились"),boat.state==="changed");
+   if(compact){
+    assert.equal(flat(cards[i]).trim(),"",name+" compact card has no words");
+    assert.equal(cards[i].props.className.includes("pb-boatchanged"),boat.state==="changed");
+    assert.ok(cards[i].props.title.startsWith(boat.name));
+   }
    assert.equal(cards[i].props.title.includes("осадка неизвестна"),boat.draft<0);
    assert.ok(cards[i].props.title.includes("без миниатюры"),"no thumbnail is told");
    const n=events.length;cards[i].props.onClick();assert.deepEqual(events.slice(n),[to+"type:"+boat.key]);
@@ -946,8 +1180,8 @@ console.log("PASS rail preview draws without createImageData");
   // Every note of the model has its text here, and every closed place its reason.
   assert.equal(seek(tree,n=>String(n.props?.className||"")==="pb-note pb-warning").length,m.notes.length,name+" notes");
   const totals=seek(tree,n=>String(n.props?.className||"").includes(compact?"pb-more":"pb-summary"));
-  assert.equal(seek(totals[0],n=>n.props?.className==="pb-berth").length,3,name+" counts stand with the totals");
-  if(m.blocked.length)assert.ok(words.includes("Закрыто мест "+m.blocked.reduce((sum,b)=>sum+b.count,0)+" из "+m.places),name+" closed places");
+  assert.equal(seek(totals[0],n=>n.props?.className==="pb-berth").length,compact?0:3,name+" counts stand with the totals");
+  if(m.blocked.length)assert.equal(words.includes("Закрыто мест "+m.blocked.reduce((sum,b)=>sum+b.count,0)+" из "+m.places),!compact,name+" closed places");
   if(compact){
    assert.match(press(tree,"Заполненность")[0],/^marina:@[ab]:fill:\d+$/);assert.match(press(tree,"Интервал")[0],/^marina:@[ab]:interval:\d+$/);
   }else{
@@ -964,17 +1198,27 @@ console.log("PASS rail preview draws without createImageData");
  const before=pier.contours;
  pier.contours=[{name:"1",kind:"piles",on:true},{name:"2",kind:"pontoon",on:false}];
  const ashore=show(samples["marina"],true);
- assert.ok(flat(ashore).includes("Марина")&&flat(ashore).includes("Места у пирса")&&buttons(ashore).some(b=>String(b.props.title).startsWith("Высота контура")));
+ assert.ok(flat(ashore).includes("Марина")&&!flat(ashore).includes("Места у пирса")&&buttons(ashore).some(b=>b.props.title==="Поднять контур"));
  assert.deepEqual(press(ashore,"Понтон 2"),["contour:1"]);
- assert.deepEqual(press(ashore,"Выбранный контур: понтон"),["contourKind:pontoon"]);
+ assert.deepEqual(press(ashore,"Новый контур на сваях"),["addContour:piles"]);
+ assert.deepEqual(press(ashore,"Новый понтон"),["addContour:pontoon"],"each kind has a plus of its own");
+ const pluses=tree=>buttons(tree).filter(b=>String(b.props.className).includes("pb-contouradd"));
+ assert.deepEqual(pluses(ashore).map(b=>["/pile.svg","/pontoon.svg"].map(file=>JSON.stringify(b).includes(file))),[[true,false],[false,true]],"the pictures tell the pluses apart");
+ for(const name of ["pile","pontoon"])assert.ok(existsSync(new URL("../images/pierbuilder/"+name+".svg",import.meta.url)),"the plus has its picture: "+name);
+ pier.adding=true;pier.addingKind="pontoon";
+ assert.deepEqual(pluses(show(samples["marina"],true)).map(b=>b.props.className.includes("pb-contouradding")),[false,true],"only the plus of the kind being drawn is lit");
+ delete pier.adding;delete pier.addingKind;
  pier.contours=[{name:"1",kind:"piles",on:false},{name:"2",kind:"pontoon",on:true}];
  const afloat=show(samples["marina"],true);
- assert.ok(flat(afloat).includes("Марина")&&flat(afloat).includes("Места у пирса")&&flat(afloat).includes("по уровню воды"));
+ assert.ok(flat(afloat).includes("Марина")&&!flat(afloat).includes("Места у пирса")&&flat(afloat).includes("вода")&&!buttons(afloat).some(b=>b.props.title==="Поднять контур"));
  assert.equal(seek(afloat,n=>String(n.props?.src||"").endsWith("/contourPontoon.svg")).length,1,"a pontoon has its own picture");
- assert.deepEqual(press(afloat,"Выбранный контур: на сваях"),["contourKind:piles"]);
+ assert.ok(!flat(afloat).includes("На сваях")&&!flat(ashore).includes("contourKind"),"no buttons change the kind of a ready contour");
  pier.contours=before;
  const sheet=readFileSync(new URL("../UI/PierBuilder.css",import.meta.url),"utf8");
- assert.ok(sheet.includes(".pb-more { width:354rem; }")&&sheet.indexOf(".pb-more {")>sheet.lastIndexOf(".pb-deck { width"),"the panel is as wide in the compact view");
+ assert.ok(sheet.includes(".pb-more { width:369rem; }")&&sheet.indexOf(".pb-more {")>sheet.lastIndexOf(".pb-deck { width"),"the panel is as wide in the compact view");
+ // Its headings stand as close as the ones of the second column: no spacer before the marina.
+ assert.equal(seek(seek(ashore,n=>String(n.props?.className||"").includes("pb-more"))[0],n=>n.props?.className==="pb-gap").length,0,"no spacer in the third column");
+ assert.ok(sheet.includes(".pb-supports { margin:5rem 0 2rem; }"),"the third column spaces its headings like the second");
  // A slider starts from the value of its own pontoon.
  const keys=["marina","second marina"].map(name=>seek(show(samples[name],false),n=>String(n.props?.field).endsWith(":fill"))[0].props.key);
  assert.notEqual(keys[0],keys[1],"a slider is not shared between pontoons");
@@ -1006,7 +1250,7 @@ console.log("PASS rail preview draws without createImageData");
  pic.props.onError();panelHook=0;assert.ok(card.tag(card.props).props.src.endsWith("/boat.svg"));
  // The compact view keeps the marina whole in the third column. The detailed one has its counts in the totals.
  const columnsOf=compact=>seek(show(samples["marina"],compact),n=>String(n.props?.className||"").startsWith("pb-column"));
- assert.match(flat(columnsOf(true)[2]),/Марина.*Случайный выбор судов.*Места у пирса/s);
+ assert.match(flat(columnsOf(true)[2]),/Марина.*75 %.*3 м/s);
  assert.ok(!flat(columnsOf(true)[1]).includes("Марина"));
  const bodies=columnsOf(false);
  assert.match(flat(bodies.find(n=>n.props.className.includes("pb-deck"))),/Марина.*Случайный выбор судов/s);

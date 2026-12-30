@@ -6,113 +6,112 @@ namespace PierBuilder
 {
     internal sealed class Structure : IDisposable
     {
+        // Six colors of the boards, the wood of the supports, and the rails and furniture of a preview.
+        const int Span=7,Ghost=Span;
+        // Each contour is a mesh of its own, so changing one leaves the others alone.
+        sealed class Contour
+        {
+            internal GameObject root;
+            internal readonly Mesh mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
+            internal readonly Material[] palette=new Material[Span+1];
+            // What it was drawn from.
+            internal string key;
+            internal int benches,seats,piles;
+        }
         readonly GameObject root;
+        readonly List<Contour> contours=new List<Contour>();
+        readonly Material[] seeds;
+        // A preview is drawn again and again, and a contour that is the same as before stays as it is.
+        readonly bool preview;
         internal int Benches,Seats,Piles;
         // Of the part being drawn, for the benches of the game.
         internal float Level;
-        Material[] palette=new Material[6];
-        readonly Mesh mesh=new Mesh { indexFormat=UnityEngine.Rendering.IndexFormat.UInt32 };
-        readonly List<Vector3> vertices=new List<Vector3>();
-        readonly List<Vector2> uv=new List<Vector2>();
-        List<int>[] faces=new List<int>[6];
-        Material[] seeds;
+        // Shared by all piers: only one is drawn at a time.
+        static readonly MeshPen pen=new MeshPen(Span+1);
         static Vector3 At(Vector2 p,float h)=>new Vector3(p.x,h,p.y);
         // grain is that of whatever is being built now, deckGrain and postGrain are the two of the part.
         Grain grain,deckGrain,postGrain;
-        void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,int color,Vector2 ua,Vector2 ub,Vector2 uc,Vector2 ud){
-            int i=vertices.Count;
-            vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
-            uv.Add(ua);uv.Add(ub);uv.Add(uc);uv.Add(ud);
-            faces[color].AddRange(new[]{i,i+1,i+2,i,i+2,i+3});
-        }
-        void Cylinder(Vector2 center,float top,float radius,float depth,int sides,int color){
-            int start=vertices.Count;
-            var down=Vector3.down*depth;
-            int seed=BoardGrain.Seed(At(center,0));
-            for(int i=0;i<=sides;i++){
-                double angle=i*Math.PI*2/sides;
-                var rim=At(center,top)+new Vector3((float)Math.Cos(angle),0,(float)Math.Sin(angle))*radius;
-                vertices.Add(rim);vertices.Add(rim+down);
-                float u=i/(float)sides*postGrain.scale,v=postGrain.scale;
-                uv.Add(BoardGrain.Place(postGrain.turn?new Vector2(v,u):new Vector2(u,v),seed,postGrain));
-                uv.Add(BoardGrain.Place(postGrain.turn?new Vector2(0,u):new Vector2(u,0),seed,postGrain));
-            }
-            for(int i=0;i<sides;i++){
-                int a=start+i*2,b=start+(i+1)*2;
-                faces[color].AddRange(new[]{a,b,b+1,a,b+1,a+1});
-            }
-        }
-        void Fan(Vector3[] points,int color,Func<Vector3,Vector2> map){
-            int start=vertices.Count;
-            foreach(var point in points){vertices.Add(point);uv.Add(map(point));}
-            for(int i=1;i<points.Length-1;i++)faces[color].AddRange(new[]{start,start+i,start+i+1});
-        }
+        void Cylinder(Vector2 center,float top,float radius,float depth,int sides,int color)=>
+            pen.Cylinder(At(center,top),radius,depth,sides,color,BoardGrain.Seed(At(center,0)),postGrain);
         void Solid(Vector3[] top,float depth,int color)=>Solid(top,top,top[0],BoardGrain.Seed(top[0]),depth,color);
         // A piece of a cut board keeps the grain of the whole board, measured from the origin.
-        void Solid(Vector3[] top,Vector3[] board,Vector3 origin,int seed,float depth,int color){
-            var down=Vector3.down*depth;
-            var length=BoardGrain.Length(board);
-            Vector2 Map(Vector3 point)=>BoardGrain.On(point,origin,length,seed,grain);
-            for(int i=0;i<top.Length;i++){
-                var a=top[i];var b=top[(i+1)%top.Length];
-                Face(a,a+down,b+down,b,color==5?5:4,Map(a),Map(a+down),Map(b+down),Map(b));
-            }
-            Fan(top,color,Map);
-            var under=new Vector3[top.Length];
-            for(int i=0;i<top.Length;i++)under[i]=top[top.Length-1-i]+down;
-            Fan(under,4,Map);
-        }
-        int brace=4;
-        void Beam(Vector2 a,Vector2 b,float y0,float y1,float width,float depth){
-            var axis=(b-a).normalized;
-            var side=new Vector2(-axis.y,axis.x)*(width*.5f);
-            Solid(new[]{At(a-side,y0),At(a+side,y0),At(b+side,y1),At(b-side,y1)},depth,brace);
-        }
+        void Solid(Vector3[] top,Vector3[] board,Vector3 origin,int seed,float depth,int color)=>
+            pen.Solid(top,origin,BoardGrain.Length(board),seed,grain,depth,color,color==5?5:4);
+        const int brace=Span-1;
+        void Beam(Vector2 a,Vector2 b,float y0,float y1,float width,float depth)=>RailBeam(a,b,y0,y1,width,depth,brace);
         void RailBeam(Vector2 a,Vector2 b,float y0,float y1,float width,float depth,int material){
             var axis=(b-a).normalized;
             var side=new Vector2(-axis.y,axis.x)*(width*.5f);
             Solid(new[]{At(a-side,y0),At(a+side,y0),At(b+side,y1),At(b-side,y1)},depth,material);
         }
-        public Structure(Material[] mats){
+        public Structure(Material[] mats,bool preview=false){
             root=new GameObject("PierBuilder");
             UnityEngine.Object.DontDestroyOnLoad(root);
-            root.AddComponent<MeshFilter>().sharedMesh=mesh;
-            seeds=mats;
-            for(int i=0;i<6;i++)palette[i]=new Material(mats[i]);
-            root.AddComponent<MeshRenderer>().sharedMaterials=palette;
-            for(int i=0;i<faces.Length;i++) faces[i]=new List<int>();
+            seeds=mats;this.preview=preview;
         }
-        public void Draw(List<Vector2> p,float h,Func<Vector2,float> ground,Style style,Func<int,Vector2,Vector2,bool> native=null,bool proceduralRails=true){
-            var plan=new Plan{height=h,points=p};
-            plan.parts[0].style=style;
-            Draw(plan,ground,native,proceduralRails);
+        Contour Take(int index){
+            while(contours.Count<=index){
+                var next=new Contour{root=new GameObject("PierBuilderContour")};
+                next.root.transform.SetParent(root.transform,false);
+                next.root.AddComponent<MeshFilter>().sharedMesh=next.mesh;
+                for(int i=0;i<=Span;i++)next.palette[i]=new Material(seeds[Math.Min(i==Ghost?5:i==Span-1?4:i%4,seeds.Length-1)]);
+                next.root.AddComponent<MeshRenderer>().sharedMaterials=next.palette;
+                contours.Add(next);
+            }
+            return contours[index];
+        }
+        // Everything the look of one contour depends on, apart from the land.
+        static string Key(Plan plan,int index,List<List<Vector2>> rings,bool proceduralRails,List<Link> links){
+            var part=plan.parts[index];var text=new System.Text.StringBuilder();
+            void Ring(List<Vector2> ring){foreach(var q in ring)text.Append(q.x.ToString("R")).Append(',').Append(q.y.ToString("R")).Append(' ');text.Append('|');}
+            text.Append(plan.Level(part).ToString("R")).Append(proceduralRails?"r|":"n|");
+            Ring(part.points);
+            text.Append(Newtonsoft.Json.JsonConvert.SerializeObject(part.style));
+            Bounds(part.points,out var low,out var high);
+            for(int i=0;i<rings.Count;i++)if(i!=index&&rings[i].Count>0){
+                Bounds(rings[i],out var from,out var to);
+                if(from.x>high.x+.5f||from.y>high.y+.5f||to.x<low.x-.5f||to.y<low.y-.5f)continue;
+                text.Append(i).Append(':');Ring(rings[i]);
+            }
+            bool linked=Ways.Of(links).Exists(ladder=>ladder.part==index);
+            if(links!=null)foreach(var link in links)linked|=link.partA==index||link.partB==index;
+            if(linked)text.Append(Stairs.Text(links));
+            return text.ToString();
+        }
+        static void Bounds(List<Vector2> ring,out Vector2 low,out Vector2 high){
+            low=new Vector2(float.MaxValue,float.MaxValue);high=-low;
+            foreach(var q in ring){low=Vector2.Min(low,q);high=Vector2.Max(high,q);}
         }
         // links are the flights between the parts of the plan.
         public void Draw(Plan plan,Func<Vector2,float> ground,Func<int,Vector2,Vector2,bool> native=null,bool proceduralRails=true,List<Link> links=null){
             plan.Ensure();
-            const int span=7;
-            int slots=plan.parts.Count*span+1;
-            if(palette.Length!=slots){
-                foreach(var old in palette)if(old)UnityEngine.Object.Destroy(old);
-                palette=new Material[slots];
-                faces=new List<int>[slots];
-                for(int i=0;i<slots;i++){
-                    palette[i]=new Material(seeds[Math.Min(i==slots-1?5:i%span==span-1?4:i%span%4,seeds.Length-1)]);
-                    if(i!=slots-1)WoodTexture.Apply(palette[i]);
-                    faces[i]=new List<int>();
-                }
-                root.GetComponent<MeshRenderer>().sharedMaterials=palette;
-            }
-            Benches=Seats=Piles=0;vertices.Clear();uv.Clear();foreach(var f in faces) f.Clear();
+            Benches=Seats=Piles=0;
             for(int partIndex=0;partIndex<plan.parts.Count;partIndex++){
                 var part=plan.parts[partIndex];
                 var style=part.style;style.Ensure(part.points.Count);
-                float h=Level=plan.Level(part);
                 // Without a flight a step between two decks stays railed.
                 var rings=plan.Rings(partIndex);
+                var view=Take(partIndex);
+                string key=preview&&native==null?Key(plan,partIndex,rings,proceduralRails,links):null;
+                if(key==null||key!=view.key){
+                    int benches=Benches,seats=Seats,piles=Piles;
+                    view.key=null;
+                    Draw(view,plan,partIndex,rings,ground,native,proceduralRails,links);
+                    view.benches=Benches-benches;view.seats=Seats-seats;view.piles=Piles-piles;
+                    view.key=key;
+                }else{Benches+=view.benches;Seats+=view.seats;Piles+=view.piles;}
+                view.root.SetActive(true);
+            }
+            for(int i=plan.parts.Count;i<contours.Count;i++)contours[i].root.SetActive(false);
+        }
+        void Draw(Contour view,Plan plan,int partIndex,List<List<Vector2>> rings,Func<Vector2,float> ground,Func<int,Vector2,Vector2,bool> native,bool proceduralRails,List<Link> links){
+                pen.Clear();
+                var part=plan.parts[partIndex];var style=part.style;var palette=view.palette;
+                const int tint=0;
+                float h=Level=plan.Level(part);
                 deckGrain=new Grain{turn=style.textureTurn,scale=style.textureScale<=0?1f:style.textureScale};
                 postGrain=new Grain{turn=style.postTextureTurn,scale=style.postTextureScale<=0?1f:style.postTextureScale};
-                int tint=partIndex*span;brace=tint+span-1;
+                
                 var first=style.textureColor?style.BoardWood(0):Color.white;
                 int boards=style.Boards();
                 bool mixed=style.MixedBoards();
@@ -120,16 +119,16 @@ namespace PierBuilder
                 bool trio=mixed&&boards==3;
                 var second=style.textureColor?style.BoardWood(1):Color.white;
                 var third=style.textureColor?style.BoardWood(2):Color.white;
-                for(int i=0;i<span;i++){
+                for(int i=0;i<Span;i++){
                     Color c;
-                    if(i==span-1)c=(style.postTextureColor?style.BoardWood(0):Color.white)*.58f;
+                    if(i==Span-1)c=(style.postTextureColor?style.BoardWood(0):Color.white)*.58f;
                     else if(trio)c=(i<2?first:i<4?second:third)*(style.variation&&(i%2)==1?.92f:1f);
                     else if(!pair)c=first*(style.variation&&i<4?.88f+.08f*i:1f);
                     else c=(i<2?first:second)*(style.variation&&(i%2)==1?.92f:1f);
                     c.a=1;
                     foreach(var key in new[]{"_BaseColor","_Color","_UnlitColor"})if(palette[tint+i].HasProperty(key))palette[tint+i].SetColor(key,c);
-                    if(i==span-1)postGrain.tiles=WoodTexture.Apply(palette[tint+i],style.postTextureGrain,style.postTextureKnots,style.postTextureNoise,style.postTextureWave,style.postTexturePhoto,style.postTextureSharp,style.postTextureKnotSize,!style.postTextureColor,style.postTextureTurn);
-                    else deckGrain.tiles=WoodTexture.Apply(palette[tint+i],style.textureGrain,style.textureKnots,style.textureNoise,style.textureWave,style.texturePhoto,style.textureSharp,style.textureKnotSize,!style.textureColor,style.textureTurn);
+                    if(i==Span-1)postGrain.tiles=WoodTexture.Apply(palette[tint+i],!preview,style.postTextureGrain,style.postTextureKnots,style.postTextureNoise,style.postTextureWave,style.postTexturePhoto,style.postTextureSharp,style.postTextureKnotSize,!style.postTextureColor,style.postTextureTurn);
+                    else deckGrain.tiles=WoodTexture.Apply(palette[tint+i],!preview,style.textureGrain,style.textureKnots,style.textureNoise,style.textureWave,style.texturePhoto,style.textureSharp,style.textureKnotSize,!style.textureColor,style.textureTurn);
                 }
                 grain=deckGrain;
                 // A contour that has only been started has no points yet.
@@ -151,7 +150,7 @@ namespace PierBuilder
                         float depth=h-ground(q)+.6f;
                         if(depth<=style.thickness)return;
                         Piles++;
-                        Cylinder(q,h-style.thickness*.5f,style.diameter*.5f,depth,10,tint+span-1);
+                        Cylinder(q,h-style.thickness*.5f,style.diameter*.5f,depth,10,tint+Span-1);
                     },style,(a,b)=>{
                         if(!Passage.Spans(a,b,style,open))return;
                         grain=postGrain;
@@ -176,6 +175,9 @@ namespace PierBuilder
                         Cylinder(q,top,style.diameter*.5f,depth,10,brace);
                     },Put);
                 }
+                if(style.Error(part.points)==null)foreach(var ladder in Ways.Of(links))if(ladder.part==partIndex){
+                    grain=postGrain;ladder.Build(item=>Solid(item.top,item.depth,brace));
+                }
                 grain=deckGrain;
                 void Piece(Vector2 center,Vector2 u,float width,float depth,float bottom,float height,int material){
                     var x=u*(width*.5f);var z=new Vector2(-u.y,u.x)*(depth*.5f);
@@ -188,23 +190,27 @@ namespace PierBuilder
                     var furnish=style;
                     bool network=proceduralRails==false&&style.rail&&!RailPath.CustomFenceType(style.railFence);
                     if(network){furnish=style.Copy();furnish.rail=false;}
-                    int wood=native==null?slots-1:tint+1;
+                    int wood=native==null?Ghost:tint+1;
                     Furnish.Layout(border,furnish,
                         (c,u,w,d,b,y)=>Piece(c,u,w,d,b,y,wood),
                         bench=>{Seats++;if(bench)Benches++;},native,
                         (c,u,w,d,b,y)=>Piece(c,u,w,d,b,y,tint+1),cuts,
                         (from,to,y0,y1)=>RailBeam(from,to,h+y0,h+y1,.055f,.055f,tint+1),Passage.Zones(links,partIndex),Passage.Cuts(rings,partIndex,border,links));
                 }
-            }
-            mesh.Clear();mesh.SetVertices(vertices);mesh.SetUVs(0,uv);mesh.subMeshCount=faces.Length;
-            for(int i=0;i<faces.Length;i++)mesh.SetTriangles(faces[i],i);
-            mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
+                var mesh=view.mesh;
+                mesh.Clear();mesh.SetVertices(pen.vertices);mesh.SetNormals(pen.normals);mesh.SetTangents(pen.tangents);mesh.SetUVs(0,pen.uv);
+                mesh.subMeshCount=pen.faces.Length;
+                for(int i=0;i<pen.faces.Length;i++)mesh.SetTriangles(pen.faces[i],i,false);
+                mesh.RecalculateBounds();
         }
         internal void Visible(bool value)=>root.SetActive(value);
-        public void Dispose(){foreach(var m in palette)if(m)UnityEngine.Object.Destroy(m);UnityEngine.Object.Destroy(root);UnityEngine.Object.Destroy(mesh);}
+        public void Dispose(){
+            foreach(var view in contours){
+                foreach(var m in view.palette)if(m)UnityEngine.Object.Destroy(m);
+                UnityEngine.Object.Destroy(view.mesh);
+            }
+            contours.Clear();
+            UnityEngine.Object.Destroy(root);
+        }
     }
 }
-
-
-
-

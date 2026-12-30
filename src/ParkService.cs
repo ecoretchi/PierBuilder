@@ -56,7 +56,7 @@ namespace PierBuilder
                 if(gate.edge<0||gate.edge>=ring.Count)return "Укажите вход на краю пирса";
                 var start=ring[gate.edge];
                 var edge=ring[(gate.edge+1)%ring.Count]-start;
-                var entrance=start+edge.normalized*part.style.Center(edge.magnitude,gate.t);
+                var entrance=start+edge.normalized*part.style.Center(edge.magnitude,gate);
                 var target=new float3(entrance.x,plan.Level(part),entrance.y);
                 Transform spot;
                 bool linked=false;
@@ -109,7 +109,7 @@ namespace PierBuilder
                     if(gate.edge<0||gate.edge>=ring.Count)continue;
                     var start=ring[gate.edge];
                     var edge=ring[(gate.edge+1)%ring.Count]-start;
-                    var entrance=start+edge.normalized*part.style.Center(edge.magnitude,gate.t);
+                    var entrance=start+edge.normalized*part.style.Center(edge.magnitude,gate);
                     if(site.Frontage(new float3(entrance.x,level,entrance.y),out location))return true;
                 }
             }

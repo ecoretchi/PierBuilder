@@ -10,6 +10,9 @@ namespace PierBuilder
     {
         ValueBinding<string> binding;
         string previous;
+        // The whole state is written anew each time, prices and all, so ten times a second is enough. A command shows at once.
+        const float Rest=.1f;
+        float next;
         protected override void OnCreate(){
             base.OnCreate();
             AddBinding(binding=new ValueBinding<string>("PierBuilder","state","{}"));
@@ -18,9 +21,13 @@ namespace PierBuilder
         void Dispatch(string action){
             var t=PierTool.Instance;
             if(t!=null && t.Ready)t.Command(action);
+            next=0;
         }
         protected override void OnUpdate(){
             base.OnUpdate();
+            WoodTexture.Finish();
+            if(UnityEngine.Time.unscaledTime<next)return;
+            next=UnityEngine.Time.unscaledTime+Rest;
             var t=PierTool.Instance;
             string json=t!=null && t.Ready?t.State():"{}";
             if(json!=previous){binding.Update(json);previous=json;}
@@ -37,6 +44,9 @@ namespace PierBuilder
             public int attractionMin,attractionMax,leisureMin,leisureMax,coverageMin,coverageMax,capacityMin,capacityMax;
             public float wellbeing,wellbeingSuggested,wellbeingMin,wellbeingMax;
             public string service,warning;
+            public int efficiency,maintenance,visitors,visitorPlaces;
+            public string name;
+            public bool nameable;
             public int benches,seats,piles,deckCost,railCost,furnitureCost;
             public bool unlimited;
             public float area,height,heightTop;
@@ -44,7 +54,7 @@ namespace PierBuilder
             public Style style;
             public RailChoice[] railTypes;
             public int deleteContour;
-            public ContourMark[] contours;
+            public ContourMark[] contours;public bool adding,doorsMany;public DoorMark[] doors;
             public bool pathMode;
             public float pathWidth;
             public WoodPair[] styles;
@@ -116,17 +126,18 @@ namespace PierBuilder
         void TouchTextureUsers(int slot){
             ReadyTextures();
             var card=TextureAt(slot);
-            void Paint(Style target){
-                if(target==null)return;
+            bool Paint(Style target){
+                if(target==null)return false;
                 target.Ensure();
                 if(target.textureSlot==slot)TextureStyles.Apply(target,card,slot,false);
                 if(target.postTextureSlot==slot)TextureStyles.Apply(target,card,slot,true);
+                return target.textureSlot==slot||target.postTextureSlot==slot;
             }
             Paint(style);
             if(store!=null)foreach(var pier in store.Items){
-                Paint(pier.Style);
-                if(pier.Plan?.parts!=null)foreach(var part in pier.Plan.parts)Paint(part.style);
-                RedrawPier(pier);
+                bool wears=Paint(pier.Style);
+                if(pier.Plan?.parts!=null)foreach(var part in pier.Plan.parts)wears|=Paint(part.style);
+                if(wears)RedrawPier(pier);
             }
             ReadyStyles();
             if(woodStyles!=null)foreach(var item in woodStyles)Paint(item?.style);
@@ -218,7 +229,9 @@ namespace PierBuilder
             for(int i=0;i<marks.Length;i++)marks[i]=new ContourMark{name=(i+1).ToString(),on=selected==null&&i==activeContour};
             if(current.park)parks?.Ready(quote);
             var look=selected!=null?store.View(selected):preview??(editing!=null?store.View(editing):null);
+            var life=LifeOf(selected);
             return Newtonsoft.Json.JsonConvert.SerializeObject(new UiState{
+                efficiency=life.efficiency,maintenance=life.maintenance,visitors=life.visitors,visitorPlaces=life.places,name=NameOf(selected),nameable=Nameable(selected),
                 warning=GateWarning(),benches=look==null?0:look.Benches,seats=look==null?0:look.Seats,piles=look==null?0:look.Piles,
                 deckCost=quote.deckCost,railCost=quote.railCost,furnitureCost=quote.furnitureCost,
                 service=ServiceStatus(),price=quote.price,due=UnityEngine.Mathf.Max(0,quote.price-Paid()),upkeep=quote.upkeep,leisure=quote.leisure,attraction=quote.attraction,appealMax=quote.attractionMax,wellbeing=quote.wellbeing,coverage=quote.coverage,capacity=quote.capacity,unlimited=FreePlay(),
@@ -230,13 +243,18 @@ namespace PierBuilder
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
                 area=selected?.Area??quote.area,height=selected==null?draftHeight:Reach(selected.Plan,-1),heightTop=selected==null?draftHeight:Reach(selected.Plan,1),
                 status=Status,surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
-                deleteContour=removingContour+1,contours=marks,pathMode=pathMode,pathWidth=pathWidth,
+                deleteContour=removingContour+1,contours=marks,adding=Adding,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,
                 textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide,
                 marina=selected==null?marina?.State():null
             });
         }
         internal void Command(string command){
             if(command=="over"||command=="out"){Controller.hover=command=="over";return;}
+            if(command.StartsWith("pierName:")){
+                int cut=command.IndexOf(':',9);
+                if(cut>0&&int.TryParse(command.Substring(9,cut-9),out int named))RenamePier(named,command.Substring(cut+1));
+                return;
+            }
             if(confirming){
                 if(command=="confirm")removeNow=true;
                 if(command=="cancelRemove")ResolveRemoval(false);
@@ -251,13 +269,13 @@ namespace PierBuilder
                     case "surface":attachId=selected.Id;break;
                     case "edit":BeginEdit();break;
                     case "new":StartNew();break;
-
+                    case "focus":FocusPier(selected);break;
 
                 }
                 return;
             }
             if(command.StartsWith("marina:")){if(marina!=null&&selected==null&&marina.Receive(command.Substring(7)))dirty=true;return;}
-            if(command=="zonePreview"){PreviewZones();return;}
+            if(command=="zonePreview"){PreviewZones(LivePlan(true),null);return;}
             var parts=command.Split(':');
             if(command=="newStyle"){
                 ReadyStyles();
@@ -325,6 +343,7 @@ namespace PierBuilder
             }
             if(parts[0]=="removeContour"&&parts.Length==2&&int.TryParse(parts[1],out int removeIndex)){AskContourRemoval(removeIndex);return;}
             if(parts[0]=="contour"&&parts.Length>1&&int.TryParse(parts[1],out int contour)){ChooseContour(contour);return;}
+            if(DoorCommand(parts))return;
             if(command=="path"){
                 if(placing)SetPlacement(false);
                 TogglePath();return;
@@ -424,12 +443,14 @@ namespace PierBuilder
             switch(parts[0]){
                 case "finish":requestFinish=true;break;
                 case "entrance":if(!placing&&!LeavePath())return;SetPlacement(!placing);break;
+                case "addContour":AddContour();break;
                 case "nodes":
                     if(placing)SetPlacement(false);
                     if(pathMode){
                         if(!LeavePath())return;
                         if(Editing)EditNodes=true;else DrawingEnabled=true;
                     }
+                    else if(adding&&Count==0&&PointsOn)StopAdding();
                     else if(Editing)ToggleNodes();
                     else DrawingEnabled=!DrawingEnabled;
                     break;
@@ -449,9 +470,10 @@ namespace PierBuilder
                 case "park":style.park=!style.park;if(style.park){style.Ensure();if(!style.openEntry){style.entries.Add(new Opening());style.Ensure();}}break;
                 case "rail":style.rail=!style.rail;break;
                 case "openEntry":style.openEntry=!style.openEntry;break;
-                case "walkWidth":style.walkWidth=Mathf.Clamp(Mathf.Round(v*2f)/2f,1,10);SyncPark(style);PreviewZones();return;
-                case "tileSize":style.tileSize=Style.SnapTileSize(v);SyncPark(style);PreviewZones();return;
-                case "entryWidth":style.entryWidth=Mathf.Clamp(v,1,12);break;
+                case "walkWidth":style.walkWidth=Mathf.Clamp(Mathf.Round(v*2f)/2f,1,10);SyncPark(style);PreviewZones(LivePlan(true),null);return;
+                case "tileSize":style.tileSize=Style.SnapTileSize(v);SyncPark(style);PreviewZones(LivePlan(true),null);return;
+                case "entryWidth":NextDoors(look=>look.entryWidth=Style.FitDoor(v));break;
+                case "climb":NextDoors(look=>look.climb=Mathf.Clamp(Mathf.RoundToInt(v),0,3));break;
                 case "seating":if(v==1||v==2||v==4||v==8)style.seating^=(int)v;break;
                 case "randomSeats":
                     style.randomSeats=!style.randomSeats;
@@ -462,7 +484,6 @@ namespace PierBuilder
                 case "railStep":style.Ensure();style.railStep=style.railBaluster?Mathf.Clamp(Mathf.Round(v/.05f)*.05f,.20f,.50f):Mathf.Clamp(v,.8f,3f);break;
                 case "railPostStep":style.railPostStep=Mathf.Clamp(v,.8f,3f);break;
                 case "seatSpacing":style.seatSpacing=Mathf.Clamp(v,2.5f,15);break;
-                case "climb":style.climb=Mathf.Clamp(Mathf.RoundToInt(v),0,2);break;
                 case "skipChance":style.Ensure();style.skipChance=Style.FitSkipChance(Mathf.RoundToInt(v));style.skipChanceSet=true;break;
                 case "width":style.width=Style.Centimeters(v,20,150);break;
                 case "gap":style.gap=Style.Centimeters(v,1,10);break;
@@ -552,11 +573,10 @@ namespace PierBuilder
             return level;
         }
         internal ZoneLayout zonePreview;
-        void PreviewZones(){
+        void PreviewZones(Plan plan,List<Link> links){
             zonePreview=null;
-            var plan=LivePlan(true);
             if(plan.parts.Count==0||plan.parts.Exists(p=>p.points.Count<3||p.style.Error(p.points)!=null))return;
-            try{zonePreview=ZoneLayout.Create(plan,style.park,Links(plan));}
+            try{zonePreview=ZoneLayout.Create(plan,style.park,links??Links(plan));}
             catch(System.Exception e){PierLog.Error(e);}
         }
         void SetParkStat(string id,float v){

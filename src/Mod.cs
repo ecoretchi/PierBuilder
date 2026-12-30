@@ -166,21 +166,29 @@ namespace PierBuilder
             float h=plan.height;
             s.Draw(plan,q=>TerrainUtils.SampleHeight(ref data,new float3(q.x,h,q.y)),native,proceduralRails,links);
         }
-        void DrawPreview(List<Vector2> p,float h){
-            var plan=LivePlan(true);
-            if(p!=null&&p.Count>=3&&!pathMode&&draft.points.Count>0){
-                if(plan.parts.Count>0&&shapes.Count<plan.parts.Count)plan.parts[plan.parts.Count-1].points=new List<Vector2>(p);
-                else if(shapes.Count==0){plan.parts[0].points=new List<Vector2>(p);plan.parts[0].style=style;}
-            }
-            if(pathMode&&shapes.Count<plan.parts.Count){
-                var open=plan.parts[plan.parts.Count-1];
-                if(open.axis!=null&&open.axis.Count>=2)plan.parts.RemoveAt(plan.parts.Count-1);
-            }
+        Pace pace;
+        Plan previewPlan;
+        // The preview may be drawn now. Whoever asks and hears no asks again on the next frame.
+        bool PreviewDue=>pace.Due(UnityEngine.Time.unscaledTime);
+        // Draws the closed contours. One that is still being drawn is only a line: it gets its boards when it is closed.
+        // Entrances can already be placed on an open one, so there it is shown.
+        void DrawPreview(){
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            if(preview==null)preview=new Structure(mats,true);
+            var plan=LivePlan(placing);
+            // Rails wait until the point is let go.
+            if(Dragging)foreach(var part in plan.parts)part.style.rail=false;
             var links=previewLinks=Links(plan,false,out previewAims);
             bool native=ShowPreviewRails(plan,links);
+            previewPlan=plan;
             Draw(preview,plan,null,!native,links);
-            ShowPathTrail();
-            PreviewZones();
+            PreviewZones(plan,links);
+            pace.Took(UnityEngine.Time.unscaledTime,(float)watch.Elapsed.TotalSeconds,native?.1f:0);
+        }
+        // The game sometimes takes the rails of a preview away. Only they are put back, the deck is still right.
+        void KeepPreviewRails(){
+            if(railPreviewKey==null||previewPlan==null||PreviewRailsLive())return;
+            if(!ShowPreviewRails(previewPlan,previewLinks))dirty=true;
         }
         bool Build(Plan plan){
             ClearPreviewRails();
@@ -198,10 +206,12 @@ namespace PierBuilder
                     structure.Dispose();return false;
                 }
             }catch(Exception ex){ClearExtras(area,true);ClearBenches(area,true);ClearRails(area,true);if(EntityManager.Exists(area))EntityManager.DestroyEntity(area);structure.Dispose();PierLog.Error(ex);Status="Ошибка мода. Подробности в журнале: Настройки, PierBuilder, «Открыть журнал».";return false;}
+            string kept=NameOf(editing);
             if(editing!=null)Retire(editing.Id);
             selected=store.Commit(editing,plan,plan.parts[0].style,structure);
             Remember(selected.Id,links,aims);
             if(area!=Unity.Entities.Entity.Null)surfaces[selected.Id]=area;
+            if(kept.Length>0)RenamePier(selected.Id,kept);
             editing=null;drag=-1;return true;
         }
     }

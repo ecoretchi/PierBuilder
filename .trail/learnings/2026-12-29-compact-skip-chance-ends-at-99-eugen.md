@@ -3,7 +3,7 @@ title: Compact skip chance ends at 99
 author: Eugen
 date: 2026-12-29
 branch: master
-cost: { minutes: 99, tokens: 705155 }
+cost: { minutes: 838, tokens: 9136565 }
 id: l-73a73eac
 scope: repo
 status: active
@@ -19,7 +19,15 @@ touches:
   - tools/panel-live.mjs
   - src/Furnish.cs
   - UI/PierBuilderKnotGrain.mjs
+  - UI/PierBuilder.css
 ---
+
+Decided: the card of a built pier copies the game's info panel and Placemaker. `Panel` in `UI/PierBuilder.mjs` draws `pb-window pb-info` at 400rem, and `src/PierCard.cs` supplies the live park numbers and the camera. The marker sends the command `focus`, and `PierTool.FocusPier` calls `CameraController.GlideToBounds` with the outline bounds, because a pier has no entity of its own for the game's follow camera to hold on to.
+
+Ruled out: `SelectedInfoUISystem.Focus` on the hidden park entrance, because it follows the entrance at the edge of the deck and a pier without a park has no such building.
+
+Watch out: visitor places come from `LeisureUtils.GetProviderVisitors` and differ from the capacity set by the panel slider, because that slider feeds `ServiceCoverage`. A number the game does not give arrives as -1 and the card shows a dash. `tools/panel-live.html?card=park` and `?card=pier` show the card without the game.
+Pier names are kept by the game's own Game.UI.NameSystem, set on the pier's walking area (surfaces[id] in src/PierCard.cs), and not in PierRecord. The game saves those names itself and drops them with the entity, so the mod's save format stays as it was. The catch: applying an edit retires the walking area and builds a new one, so Build in src/Mod.cs reads the name before Retire and sets it again on the new area. Placemaker (GPL-3.0, github.com/jackwrichards/placemaker) has no rename code of its own: nothing in its source touches NameSystem or a title field, so there was nothing to follow there. The title field is the game's EllipsisTextInput taken through cs2/modding getModule, which throws on an unknown export, hence the try and the plain input fallback. OnUpdate in src/Drawing.cs reads Keyboard.current directly, so typing in a field would have removed the pier on Delete; Typing() checks InputManager.hasInputFieldFocus and holds for two more frames because Enter and Esc close the field in the same press.
 
 ## Decided
 - The compact skip-chance button cycles 5, 15, 25, 50, 75 and 99. The player asked to replace 100 with 99.

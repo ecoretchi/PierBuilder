@@ -120,6 +120,7 @@ namespace PierBuilder
             next.openEntry=current!=null&&current.openEntry;
             next.level=current?.level??0;
             next.climb=current?.climb??0;
+            if(current!=null)next.entryWidth=current.entryWidth;
             next.card=item?.id??"";
             next.entryEdge=current?.entryEdge??0;
             next.entryT=current?.entryT??.5f;

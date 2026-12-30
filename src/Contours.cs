@@ -44,6 +44,7 @@ namespace PierBuilder
         internal void SelectContour(int index){
             RememberActive();
             if(index<0||index>=shapes.Count)return;
+            if(index!=activeContour)doorPick.Clear();
             activeContour=index;
             style=shapes[index].style.Copy();
             MatchCard();
@@ -65,7 +66,7 @@ namespace PierBuilder
         void ChooseContour(int index){
             if(index<0||index>=shapes.Count)return;
             ClearHold();ClearBranch();drag=dragRing=-1;InsertionMark=null;candidate=hoverEntry=-1;
-            if(Count==0&&pathAxis.Count==0){DrawingEnabled=false;shown=false;pathMode=false;if(pathTrail!=null)pathTrail.Hide();}
+            if(Count==0&&pathAxis.Count==0){adding=false;shown=false;pathMode=false;if(pathTrail!=null)pathTrail.Hide();}
             SelectContour(index);
         }
         void DropContour(int index){
@@ -138,7 +139,7 @@ namespace PierBuilder
             if(draft.points.Count>0||pathAxis.Count>0||shapes.Count==0)return;
             RememberActive();
             style=style.Copy();
-            style.entries=new List<Opening>();
+            style.entries=new List<Opening>();doorPick.Clear();
             style.openEntry=false;
             style.through=false;
             startedFrom=activeContour<shapes.Count?activeContour:-1;
@@ -158,16 +159,17 @@ namespace PierBuilder
         }
         // Common to both modes: the new contour is chosen and the next one can be started.
         void Committed(){
+            adding=false;
             ClearStartAxis();
             DrawingEnabled=true;
             if(Editing)EditNodes=true;
             ClearHold();
             last=null;dirty=true;closing=false;shown=false;
             SelectContour(shapes.Count-1);
-            Status="Контур выбран. Клик по точке начинает следующий контур";
+            Status=EditHint;
         }
         void ClearShapes(){
-            shapes.Clear();activeContour=0;startedFrom=-1;dragRing=-1;pathAxis.Clear();ClearHold();ClearBranch();
+            shapes.Clear();adding=false;doorPick.Clear();activeContour=0;startedFrom=-1;dragRing=-1;pathAxis.Clear();ClearHold();ClearBranch();
         }
         internal const float ContourSnap=.45f;
         Vector2 SnapContour(Vector2 raw){

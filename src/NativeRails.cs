@@ -613,10 +613,11 @@ namespace PierBuilder
             foreach(var part in plan.parts){
                 var look=part.style;
                 text.Append('|').Append(Mathf.RoundToInt(look.level*20)).Append('|').Append(look.railFence).Append('|')
-                    .Append(Mathf.RoundToInt(look.rim*100)).Append('|').Append(Mathf.RoundToInt(look.entryWidth*10))
-                    .Append('|').Append(look.openEntry?1:0).Append('|').Append(look.climb);
+                    .Append(Mathf.RoundToInt(look.rim*100))
+                    .Append('|').Append(look.openEntry?1:0);
                 look.Ensure(part.points.Count);
-                foreach(var entry in look.entries)text.Append('|').Append(entry.edge).Append(':').Append(Mathf.RoundToInt(entry.t*100));
+                foreach(var entry in look.entries)text.Append('|').Append(entry.edge).Append(':').Append(Mathf.RoundToInt(entry.t*100))
+                    .Append(':').Append(Mathf.RoundToInt(look.DoorWidth(entry)*10)).Append(':').Append((int)look.DoorWay(entry));
                 foreach(var point in part.points)text.Append('|').Append(Mathf.RoundToInt(point.x*20)).Append(',').Append(Mathf.RoundToInt(point.y*20));
             }
             return text.ToString();

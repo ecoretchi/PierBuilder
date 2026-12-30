@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace PierBuilder
 {
-    internal enum Way { Auto, Steps, Ramp }
+    internal enum Way { Auto, Steps, Ramp, Ladder }
     internal enum FlightKind { Flat, SmallSteps, Stairs, Ramp }
 
     // The way from the lower deck to the upper one. It is cut into the upper deck and its foot lies on the upper edge,

@@ -7,7 +7,11 @@ namespace PierBuilder
     {
         public int edge;
         public float t=.5f;
-        internal Opening Copy()=>new Opening{edge=edge,t=t};
+        // Zero for both means as the contour says: saves made before every entrance had its own have only that.
+        public float width;
+        // 1 the mod decides, 2 steps, 3 a ramp.
+        public int way;
+        internal Opening Copy()=>new Opening{edge=edge,t=t,width=width,way=way};
     }
     [Serializable] internal sealed class Style
     {
@@ -24,9 +28,18 @@ namespace PierBuilder
         public float level;
         internal const float MostLevel=5f;
         internal static float FitLevel(float v)=>float.IsNaN(v)||float.IsInfinity(v)?0:Math.Max(-MostLevel,Math.Min(MostLevel,(float)Math.Round(v*10)/10f));
-        // What the exits of this contour lead down or up by: 0 the mod decides, 1 steps, 2 a ramp. The same numbers as Way.
+        // What the next entrance leads down or up by: 0 the mod decides, 1 steps, 2 a ramp, 3 a ladder. The same numbers as Way.
         public int climb;
-        internal Way Climb=>climb==1?Way.Steps:climb==2?Way.Ramp:Way.Auto;
+        static Way WayOf(int number)=>number==1?Way.Steps:number==2?Way.Ramp:number==3?Way.Ladder:Way.Auto;
+        internal Way DoorWay(Opening entry)=>WayOf(entry.way>0?entry.way-1:climb);
+        internal float DoorWidth(Opening entry)=>entry.width>0?entry.width:entryWidth;
+        internal static float FitDoor(float v)=>Math.Max(1,Math.Min(12,v));
+        internal Opening NewDoor(int edge,float t)=>new Opening{edge=edge,t=t,width=entryWidth,way=climb+1};
+        // From here on the entrances no longer follow the values meant for new ones.
+        internal void Settle(){
+            Ensure();
+            foreach(var entry in entries){entry.width=DoorWidth(entry);entry.way=(int)DoorWay(entry)+1;}
+        }
         // The template card it was made from, see CardPick. Empty in older saves.
         public string card="";
         public int entryEdge;
@@ -191,17 +204,19 @@ namespace PierBuilder
             for(int i=1;i<steps.Length;i++)if(Math.Abs(steps[i]-value)<Math.Abs(best-value))best=steps[i];
             return best;
         }
-        internal float Center(float length)=>Center(length,entries!=null&&entries.Count>0?entries[0].t:entryT);
-        internal float Center(float length,float t){
-            float half=Math.Min(length,entryWidth)*.5f;
+        internal float Center(float length)=>entries!=null&&entries.Count>0?Center(length,entries[0]):Center(length,entryT,entryWidth);
+        internal float Center(float length,Opening entry)=>Center(length,entry.t,DoorWidth(entry));
+        internal static float Center(float length,float t,float width){
+            float half=Math.Min(length,width)*.5f;
             return Math.Max(half,Math.Min(length-half,length*t));
         }
+        float Half(float length,Opening entry)=>Math.Min(length,DoorWidth(entry))*.5f;
         internal int Hit(int edge,float fraction,float length){
             Ensure();
             float at=fraction*length;
             for(int i=0;i<entries.Count;i++){
                 if(entries[i].edge!=edge)continue;
-                if(Math.Abs(at-Center(length,entries[i].t))<=Math.Min(length,entryWidth)*.5f)return i;
+                if(Math.Abs(at-Center(length,entries[i]))<=Half(length,entries[i]))return i;
             }
             return -1;
         }
@@ -209,19 +224,19 @@ namespace PierBuilder
             Ensure();
             if(index<0||index>=entries.Count)return false;
             var a=entries[index];
-            float ca=Center(length,a.t),half=Math.Min(length,entryWidth)*.5f;
+            float ca=Center(length,a),half=Half(length,a);
             for(int i=0;i<entries.Count;i++){
                 if(i==index||entries[i].edge!=a.edge)continue;
-                if(Math.Abs(ca-Center(length,entries[i].t))<half*2)return true;
+                if(Math.Abs(ca-Center(length,entries[i]))<half+Half(length,entries[i]))return true;
             }
             return false;
         }
         internal bool OverlapsNew(int edge,float t,float length){
             Ensure();
-            float center=Center(length,t),half=Math.Min(length,entryWidth)*.5f;
+            float center=Center(length,t,entryWidth),half=Math.Min(length,entryWidth)*.5f;
             foreach(var entry in entries){
                 if(entry.edge!=edge)continue;
-                if(Math.Abs(center-Center(length,entry.t))<half*2)return true;
+                if(Math.Abs(center-Center(length,entry))<half+Half(length,entry))return true;
             }
             return false;
         }

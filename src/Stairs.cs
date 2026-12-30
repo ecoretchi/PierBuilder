@@ -37,6 +37,8 @@ namespace PierBuilder
         internal Func<Vector2,float> ground;
         // Null while the water level is not known.
         internal Func<Vector2,bool?> dry;
+        // Height of the water where it is not dry.
+        internal Func<Vector2,float> water;
         internal List<Lane> lanes;
         // Outlines of carriageways, and of buildings and other things that cannot be walked through.
         internal List<List<Vector2>> roads,obstacles;
@@ -64,6 +66,8 @@ namespace PierBuilder
         // Why nothing can be built here.
         internal string reason;
         internal Flight flight;
+        // Stands where no flight fits. The exit still leads nowhere, so the reason stays.
+        internal Ladder ladder;
         internal Vector2 Along=>new Vector2(-outward.y,outward.x);
         internal Vector2 At(float side,float depth)=>center+new Vector2(-outward.y,outward.x)*side+outward*depth;
         internal List<Vector2> Box(float near,float far)=>new List<Vector2>{
@@ -116,12 +120,15 @@ namespace PierBuilder
                     text.Append(' ').Append(Mathf.RoundToInt(value*100));
                 text.Append(';');
             }
+            // Waves move the water a little all the time.
+            foreach(var ladder in Ways.Of(links))text.Append('L').Append(ladder.part).Append(' ').Append(Mathf.RoundToInt(ladder.center.x*100))
+                .Append(' ').Append(Mathf.RoundToInt(ladder.center.y*100)).Append(' ').Append(Mathf.RoundToInt(ladder.bottom*4)).Append(';');
             return text.ToString();
         }
         // An aim for every exit, in the order of the contours and of their exits.
         internal static List<Link> Of(Plan plan,Site site,out List<Aim> aims){
             plan.Ensure();
-            var links=new List<Link>();var flights=new List<Flight>();
+            var links=new Ways();var flights=new List<Flight>();var chosen=new List<Aim>();
             aims=new List<Aim>();
             for(int i=0;i<plan.parts.Count;i++){
                 var part=plan.parts[i];
@@ -132,10 +139,31 @@ namespace PierBuilder
                     var aim=new Aim{part=i,entry=n};aims.Add(aim);
                     if(!Spot(part,entry,aim)){aim.reason="Сторона короче "+Flight.Metres(Flight.MinWidth);continue;}
                     // Next to another contour there is no way elsewhere, even when the stairs to it do not fit.
-                    if(!Beside(plan,aim,entry.edge,links,flights)&&!Walk(plan,aim,entry.edge,site,flights))Down(plan,aim,entry.edge,site,flights);
-                    if(aim.flight==null||flights.Contains(aim.flight))continue;
-                    links.Add(new Link{partA=i,partB=aim.neighbour,flight=aim.flight});flights.Add(aim.flight);
+                    if(Asked(plan,aim)==Way.Ladder)chosen.Add(aim);else Lay(aim);
                 }
+            }
+            // A ladder that was asked for keeps clear of the flights around it. Where it cannot stand, the exit gets what the mod would choose.
+            foreach(var aim in chosen)Lay(aim);
+            void Lay(Aim aim){
+                int edge=plan.parts[aim.part].style.entries[aim.entry].edge;
+                if(!Beside(plan,aim,edge,links,flights)){
+                    if(Asked(plan,aim)==Way.Ladder){
+                        aim.reason="Выбрана вертикальная лестница";
+                        if(Hang(aim)||aim.waiting)return;
+                        aim.reason=null;
+                    }
+                    if(!Walk(plan,aim,edge,site,flights))Down(plan,aim,edge,site,flights);
+                }
+                if(aim.flight==null||flights.Contains(aim.flight))return;
+                links.Add(new Link{partA=aim.part,partB=aim.neighbour,flight=aim.flight});flights.Add(aim.flight);
+            }
+            // Ladders come after all the flights, so they never take the place of one.
+            foreach(var aim in aims)if(aim.ladder==null)Hang(aim);
+            bool Hang(Aim aim){
+                aim.ladder=Ladder.At(aim,plan.Level(aim.part),site,(box,level)=>Clear(plan,box,site)==null&&Lies(site,box,level,plan.Level(aim.part),null)==null
+                    &&!flights.Exists(o=>Join.InteriorsOverlap(o.Body(),box))&&!links.ladders.Exists(o=>(o.center-aim.center).magnitude<Ladder.Wide));
+                if(aim.ladder!=null)links.ladders.Add(aim.ladder);
+                return aim.ladder!=null;
             }
             return links;
         }
@@ -145,11 +173,32 @@ namespace PierBuilder
             var a=ring[entry.edge];var span=ring[(entry.edge+1)%ring.Count]-a;float length=span.magnitude;
             aim.center=aim.target=a;
             if(length<Flight.MinWidth)return false;
-            var along=span/length;aim.center=aim.target=a+along*part.style.Center(length,entry.t);
+            var along=span/length;aim.center=aim.target=a+along*part.style.Center(length,entry);
             aim.outward=Flight.Turn(ring)>0?new Vector2(along.y,-along.x):new Vector2(-along.y,along.x);
-            aim.width=Math.Min(length,Math.Max(Flight.MinWidth,part.style.entryWidth));
+            aim.width=Math.Min(length,Math.Max(Flight.MinWidth,part.style.DoorWidth(entry)));
             return true;
         }
+        static Way Asked(Plan plan,Aim aim){var look=plan.parts[aim.part].style;return look.DoorWay(look.entries[aim.entry]);}
+        // What a flight should be. A ladder is no flight, so without it the mod decides.
+        static Way Wish(Plan plan,Aim aim)=>Flying(Asked(plan,aim));
+        static Way Flying(Way way)=>way==Way.Ladder?Way.Auto:way;
+        // The nearest entrance of the neighbour on the shared side.
+        static Way Facing(Part next,int edge,Vector2 at){
+            var way=Way.Auto;float best=float.MaxValue;
+            next.style.Ensure(next.points.Count);
+            foreach(var entry in next.style.entries){
+                var there=new Aim();
+                if(entry.edge!=edge||!Spot(next,entry,there))continue;
+                float d=(there.center-at).magnitude;
+                if(d<best){best=d;way=Flying(next.style.DoorWay(entry));}
+            }
+            return way;
+        }
+        // What stands at an exit, as the panel names it.
+        internal static string Kind(Aim aim)=>
+            aim?.ladder!=null?"ladder":aim==null||aim.reason!=null||aim.kind==AimKind.None?"none":
+            aim.flight==null||aim.flight.bare||aim.flight.kind==FlightKind.Flat||Math.Abs(aim.delta)<=Flight.FlatRise+.0001f?"flat":
+            aim.flight.kind==FlightKind.Ramp?"ramp":"stairs";
         static readonly float[] Shares={1,.9f,.8f,.7f,.6f,.5f,.4f,.3f},Shifts={0,.5f,-.5f,1,-1};
         // The contour on the other side of an exit. True when there is one.
         static bool Beside(Plan plan,Aim aim,int edge,List<Link> links,List<Flight> others){
@@ -165,7 +214,7 @@ namespace PierBuilder
                     // One surface, there is nothing to climb.
                     if(plan.Flush(part,j))return true;
                     if(Math.Abs(contact.delta)>Most){aim.reason=High;return true;}
-                    float width=Math.Max(Flight.MinWidth,Math.Min(own.style.entryWidth,length));
+                    float width=Math.Max(Flight.MinWidth,Math.Min(own.style.DoorWidth(own.style.entries[aim.entry]),length));
                     // An exit of the other contour may already have made the stairs in this very place.
                     foreach(var link in links){
                         if(link.partA!=j||link.partB!=part)continue;
@@ -181,7 +230,7 @@ namespace PierBuilder
                     // A walkway that meets the contour at a slant has no room for its whole width, so narrower ones
                     // are tried too, anywhere within the exit.
                     // The choice of the player comes first, and steps where a ramp has no room.
-                    var wish=own.style.Climb;if(wish==Way.Auto&&next.style.entries.Count>0)wish=next.style.Climb;
+                    var wish=Wish(plan,aim);if(wish==Way.Auto)wish=Facing(next,k,aim.center);
                     if(wish==Way.Ramp&&Math.Abs(contact.delta)<=Flight.FlatRise+.0001f)wish=Way.Auto;
                     foreach(var way in wish==Way.Ramp?new[]{Way.Ramp,Way.Steps}:new[]{wish})foreach(float share in Shares){
                         float slim=Math.Max(Flight.MinWidth,width*share),spare=(width-slim)*.5f/whole.magnitude;
@@ -247,7 +296,7 @@ namespace PierBuilder
                 if(shut==null)flight=floor;
                 return shut;
             }
-            var wish=plan.parts[aim.part].style.Climb;
+            var wish=Wish(plan,aim);
             // A ramp that was asked for goes into the pier sooner than it gives way to steps.
             string why=null;
             foreach(var shapes in wish==Way.Ramp?new[]{new[]{Slope},new[]{0}}:new[]{Shapes(rise,wish)}){
@@ -265,7 +314,7 @@ namespace PierBuilder
                 // The steps end before the path begins, the floor after them may lie on the path.
                 float need=trial.Steps+Flight.Clear;
                 if(trial.Steps>free+.001f||need>far+.001f){why="До тропы "+Flight.Metres(free)+", для перехода нужно "+Flight.Metres(trial.Steps);continue;}
-                why=Clear(plan,aim.Box(0,Math.Max(free,need)),site)??Lies(site,aim.Box(0,trial.Steps),trial,lane)??Meets(trial,others)??close(trial,free);
+                why=Clear(plan,aim.Box(0,Math.Max(free,need)),site)??Lies(site,aim.Box(0,trial.Steps),trial.low,trial.high,lane)??Meets(trial,others)??close(trial,free);
                 if(why!=null)continue;
                 flight=trial;return null;
             }
@@ -285,11 +334,11 @@ namespace PierBuilder
             return why;
         }
         // Steps on a path that is not the one they lead to. A bridge high above or a path deep below is not in the way.
-        static string Lies(Site site,List<Vector2> area,Flight flight,Lane? to){
+        static string Lies(Site site,List<Vector2> area,float low,float high,Lane? to){
             if(site?.lanes==null)return null;
             foreach(var lane in site.lanes){
                 if(to is Lane own&&(own.id!=0?own.id==lane.id:own.from==lane.from&&own.to==lane.to))continue;
-                if(Math.Min(lane.from.y,lane.to.y)>flight.high+2.5f||Math.Max(lane.from.y,lane.to.y)<flight.low-1.5f)continue;
+                if(Math.Min(lane.from.y,lane.to.y)>high+2.5f||Math.Max(lane.from.y,lane.to.y)<low-1.5f)continue;
                 if(Join.InteriorsOverlap(area,lane.Outline()))return "Ступени легли бы на тропу";
             }
             return null;
@@ -474,7 +523,7 @@ namespace PierBuilder
                 why=Stand(plan,aim,site,others,floor,near);
             }
             else{
-                var wish=plan.parts[aim.part].style.Climb;
+                var wish=Wish(plan,aim);
                 why=Land(aim,edge,site,deck,0,Flight.FlatRise,out var steps);
                 if(why!=null)return why;
                 // A long ramp needs a long beach, steps take over where there is none.
@@ -508,7 +557,7 @@ namespace PierBuilder
                 if(dry==false)return "Под выходом вода";
             }
             string why=Clear(plan,aim.Box(0,run+Flight.Clear),site)??(flight==null?null:Meets(flight,others));
-            if(why==null&&flight!=null&&!flight.bare)why=Lies(site,aim.Box(0,run),flight,null);
+            if(why==null&&flight!=null&&!flight.bare)why=Lies(site,aim.Box(0,run),flight.low,flight.high,null);
             if(why==null&&flight!=null)why=Overlap(plan,aim,site,null,flight,low);
             if(why!=null)return why;
             aim.kind=AimKind.Ground;aim.flight=flight;aim.free=run;aim.delta=low-plan.Level(aim.part);aim.target=aim.At(0,run);

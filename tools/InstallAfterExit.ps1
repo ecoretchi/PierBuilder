@@ -21,8 +21,8 @@ try{
  Copy-Item "$root\UI\PierBuilderKnotGrain.mjs" "$stage\PierBuilderKnotGrain.mjs"
  Copy-Item "$root\UI\PierBuilder.css" "$stage\PierBuilder.css"
  Copy-Item "$root\images\pierbuilder\*.svg" "$stage\images\pierbuilder"
- Copy-Item "$root\images\pierbuilder\woodFine.jpg","$root\images\pierbuilder\woodOak.jpg" "$stage\images\pierbuilder"
- $files=@(Get-ChildItem "$stage\images\pierbuilder" | Where-Object { $_.Extension -eq ".svg" -or $_.Extension -eq ".jpg" } | ForEach-Object {"images\pierbuilder\$($_.Name)"})+@("Clipper2-LICENSE.txt","Clipper2Lib.dll","0Harmony.dll","PierBuilder.css","PierBuilder.mjs","PierBuilderKnotGrain.mjs","PierBuilder.dll")
+ Copy-Item "$root\images\pierbuilder\woodFine.jpg","$root\images\pierbuilder\woodOak.jpg","$root\images\pierbuilder\pierLogo.png" "$stage\images\pierbuilder"
+ $files=@(Get-ChildItem "$stage\images\pierbuilder" | Where-Object { $_.Extension -in ".svg",".jpg",".png" } | ForEach-Object {"images\pierbuilder\$($_.Name)"})+@("Clipper2-LICENSE.txt","Clipper2Lib.dll","0Harmony.dll","PierBuilder.css","PierBuilder.mjs","PierBuilderKnotGrain.mjs","PierBuilder.dll")
  $hash=@{}
  $before=@{}
  foreach($file in $files){

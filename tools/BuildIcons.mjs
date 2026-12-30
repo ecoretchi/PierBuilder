@@ -48,6 +48,11 @@ Object.assign(paths,{
  skipChance:"M4 7h6v4H4zM14 13h6v4h-6zM4 17h6M16 7h4M7 4v3m0 10v3",
  openEntry:"M3 21V5h6v16M15 21V5h6v16M12 20V9m-3 3 3-3 3 3",
  entryWidth:"M2 5h4v15H2zM18 5h4v15h-4zM6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3",
+ chevronUp:"M4 16l8-8 8 8",chevronDown:"M4 8l8 8 8-8",
+ stairs:"M2 21h4.500v-4H11v-4h4.500V9H22M4.200 21v-8L17.800 2.500H21M11 7.750V13M17.800 2.500V9",
+ ramp:"M2 20.500h3L17 14h5M2 12.500h3L17 6h5M5 12.500v8M11 9.250v8M17 6v8",
+ ladder:"M2 11h7M3.500 11v7.500M7.500 11v7.500M13 19V4.500q0-2-2-2M20.500 19V4.500q0-2-2-2M13 7h7.500M13 11h7.500M13 15h7.500M2 21.500q2.500-1.800 5 0t5 0 5 0 5 0",
+ auto:"M4 20L14 10M11.500 7.500l5 5M17 3v4M15 5h4M20 11v3M18.500 12.500h3M8 3v3M6.500 4.500h3",
  right:"M4 3v17h17M4 13h7v7",grid:"M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18",
  magnet:"M4 4h5v10a3 3 0 0 0 6 0V4h5v10a8 8 0 0 1-16 0zM4 9h5m6 0h5",
  guides:"M2 12h4m3 0h6m3 0h4M12 2v4m0 3v6m0 3v4M12 5a7 7 0 1 0 .01 0",
@@ -67,6 +72,9 @@ Object.assign(paths,{
  textureMapOut:"M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5",
  walkway:"M4 8h16M4 16h16",
  boat:"M3 14h18l-3 5H6zM11 14V3l7 8h-7M11 6l-5 5h5",
+ pontoon:"M2 5h20v4H2zM5 9v5h5V9m4 0v5h5V9M2 19q2.500-3 5 0t5 0 5 0 5 0",
+ boatSmall:"M3 14h18l-3 5H7zM9 14l2-5h5",
+ boatLarge:"M2 14h20l-3 6H5zM6 14v-4h11v4M9 10V6h5v4M11.5 6V3",
  moorLeft:"M16 3v18M19 3v18M12 7H6L3 9l3 2h6z",
  moorRight:"M5 3v18M8 3v18M12 7h6l3 2-3 2h-6z",
  moorBoth:"M10.5 3v18M13.5 3v18M8 7H4L2 9l2 2h4zM16 7h4l2 2-2 2h-4z",
@@ -90,9 +98,30 @@ Object.assign(paths,{
 const dir=join(root,"images/pierbuilder")+"/";
 mkdirSync(dir,{recursive:true});
 for(const [id,d] of Object.entries(paths)){
+ // The ways of an entrance have more lines than the rest, thinner ones keep them apart.
+ const line=["stairs","ramp","ladder"].includes(id)?1.6:1.8;
  for(const [suffix,color] of [["","#ffffff"],["-accent","#67dcff"]]){
-  writeFileSync(dir+id+suffix+".svg",'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="'+d+'"/></svg>');
+  writeFileSync(dir+id+suffix+".svg",'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24"><path fill="none" stroke="'+color+'" stroke-width="'+line+'" stroke-linecap="round" stroke-linejoin="round" d="'+d+'"/></svg>');
  }
 }
+// Pictures of the card of a built pier: a filled marker, a green park badge, a dark pencil for the bright button.
+const card={
+ cardFocus:'<path fill="#62a8c4" fill-rule="evenodd" d="M12 2.500c4.100 0 7.300 2.900 7.300 7.100 0 5-7.300 11.900-7.300 11.900S4.700 14.600 4.700 9.600C4.700 5.400 7.900 2.500 12 2.500zM12 6.200a3.500 3.500 0 1 0 .01 0z"/>',
+ cardPark:'<circle cx="12" cy="12" r="11" fill="#e9f7ec"/><circle cx="12" cy="12" r="9.500" fill="#2f9a5b"/><path fill="none" stroke="#ffffff" stroke-width="1.600" stroke-linecap="round" d="M7 9h10M7 12.500h10M8.500 12.500V16M15.500 12.500V16"/>',
+ checkDark:'<path fill="none" stroke="#141b22" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="'+paths.check+'"/>',
+ editDark:'<path fill="none" stroke="#141b22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="'+paths.edit+'"/>'
+};
+for(const [id,body] of Object.entries(card))writeFileSync(dir+id+".svg",'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24">'+body+'</svg>');
 console.log(Object.keys(paths).length+" glyphs");
-
+// Pictures of the entrances, drawn like the blueprint of a contour. Square, because the game stretches a picture to its box.
+// The trash button covers the upper right quarter and the number the lowest third, so the drawing stays between them.
+const steps=[0,1,2,3,4].map(i=>[12+i*8,64-i*4.4]);
+const doors={
+ doorStairs:'<path d="M8 65h80M12 65'+steps.map(([x,y])=>"V"+(y-4.4).toFixed(1)+"H"+(x+8)).join("")+'H84v4H54L24 65M76 47v18M81 47v18"/><path class="thin" d="'+[16,28,40,52,64,74,83].map((x,i)=>"M"+x+" "+[60.6,51.8,47.4,43,43,43,43][i]+"v-14").join("")+'M16 46.600L52 29H84"/>',
+ doorRamp:'<path d="M8 65h80M12 64L66 47H86v4H66L24 64.500M46 58v7M50 57v8M76 51v14M81 51v14"/><path class="thin" d="M12 64V50M30 58.300V44.500M48 52.700V38.800M66 47V33M85 47V33M12 50L66 33H85M12 57L66 40H85"/>',
+ doorLadder:'<path d="M5 37h21v5H5zM11 42v21M17 42v21M31 64V20q0-4-4-4M46 64V20q0-4-4-4M31 29h15M31 37h15M31 45h15M31 53h15"/><path class="thin" d="M8 61q5-4 10 0t10 0 10 0 10 0 10 0 10 0 10 0 10 0"/>',
+ doorFlat:'<path d="M8 65h80M8 50h80v5H8zM20 55v10M25 55v10M71 55v10M76 55v10"/><path class="thin" d="M10 50V34M24 50V34M10 34h14M72 50V34M86 50V34M72 34h14M34 43h26M54 38l6 5-6 5"/>',
+ doorNone:'<path d="M8 65h80M8 47h44v5H8zM18 52v13M23 52v13M41 52v13M46 52v13"/><path class="thin" d="M10 47V32M26 47V32M42 47V32M10 32h32"/><path stroke="#ff8a7d" d="M64 50l14 13M78 50L64 63"/>'
+};
+const grid=[12,24,36,48,60,72,84].map(v=>"M"+v+" 0v96M0 "+v+"h96").join("");
+for(const [id,body] of Object.entries(doors))writeFileSync(dir+id+".svg",'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" fill="#0d2a44"/><path d="'+grid+'" fill="none" stroke="#1d5273" stroke-width="1"/><g fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">'+body.replaceAll('class="thin"','stroke="#b9e6fa" stroke-width="1.8"')+'</g></svg>');

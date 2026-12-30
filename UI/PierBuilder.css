@@ -22,7 +22,8 @@
 .pb-statrain .pb-statrow .pb-compactstep { margin-left:0; }
 .pb-statrain .pb-tip { left:0; right:0; width:auto; }
 .pb-zones .pb-compactstep { margin-top:2rem; }
-.pb-body { align-items:flex-start; }
+/* Every block is as tall as the tallest one. */
+.pb-body { align-items:stretch; }
 .pb-block,.pb-card { display:flex; flex-direction:column; background-color:rgba(33,44,56,.98); border-radius:10rem; padding:10rem 12rem; box-shadow:0 4rem 10rem rgba(0,0,0,.22); }
 .pb-block { height:auto; margin-left:10rem; }
 .pb-card { width:580rem; }
@@ -36,7 +37,7 @@
 .pb5-active img { opacity:1; }
 .pb-strip .pb5-button { margin-left:3rem; background-color:#222d39; height:26rem; }
 .pb-strip .pb5-button:hover { background-color:#485969; }
-.pb-snaps { display:flex; flex-direction:column; flex-shrink:0; align-self:flex-start; padding:3rem; width:86rem; }
+.pb-snaps { display:flex; flex-direction:column; flex-shrink:0; padding:3rem; width:86rem; }
 .pb-snaprow { display:flex; flex-direction:row; flex-shrink:0; width:80rem; height:40rem; }
 .pb-snaps .pb5-button { flex-shrink:0; width:36rem; height:36rem; margin:2rem; padding:0; }
 .pb-snaps img { margin:0!important; }
@@ -51,14 +52,19 @@
 .pb-foldaside { display:flex; flex-direction:row; align-items:center; margin-left:auto; }
 .pb-foldhead { background-color:#1c2935; }
 .pb-foldhead:hover { background-color:#1a2530; }
-.pb-foldmark { width:0; height:0; margin:1rem 7rem 0 1rem; border-left:4rem solid transparent; border-right:4rem solid transparent; border-top:6rem solid #c4cdd6; }
-.pb-fold:not(.pb-foldopen) .pb-foldmark { margin:0 8rem 0 2rem; border-top:4rem solid transparent; border-bottom:4rem solid transparent; border-left:6rem solid #c4cdd6; border-right:0; }
+/* The game has no selector for "without a class", so the closed mark is the plain one and the open section turns it down. */
+.pb-foldmark { width:0; height:0; margin:0 8rem 0 2rem; border-top:4rem solid transparent; border-bottom:4rem solid transparent; border-left:6rem solid #c4cdd6; border-right:0; }
+.pb-foldopen .pb-foldmark { margin:1rem 7rem 0 1rem; border-left:4rem solid transparent; border-right:4rem solid transparent; border-top:6rem solid #c4cdd6; border-bottom:0; }
 .pb-foldbody { display:flex; flex-direction:column; }
 .pb-foldhead .pb-boardturn { margin:0; }
 .pb-texturehead { margin:4rem 0 0; }
 .pb-foldhead.pb-supports { margin-bottom:2rem; }
 .pb-deck .pb-texturehead { margin-bottom:0; }
-.pb-samples { width:344rem; display:flex; flex-direction:column; min-height:0; }
+.pb-samples { width:358rem; display:flex; flex-direction:column; min-height:0; }
+.pb-samples .pb-foldhead { margin:0 0 4rem; flex-shrink:0; }
+.pb-samples .pb-foldbody { margin-bottom:4rem; }
+.pb-samples .pb-contours,.pb-samples .pb-kinds { margin-bottom:4rem; }
+.pb-samplename { margin:0 8rem 0 auto; white-space:nowrap; }
 .pb-stylerow { display:flex; flex-direction:row; align-items:stretch; min-height:0; }
 .pb-styles { position:relative; flex:1; min-width:0; overflow:hidden; }
 .pb-styleitems { position:relative; display:flex; flex-direction:row; flex-wrap:wrap; }
@@ -68,11 +74,15 @@
 .pb-contours { display:flex; flex-direction:row; flex-wrap:wrap; margin:0 0 8rem; }
 .pb-kinds { display:flex; flex-direction:row; margin:0 0 8rem; }
 .pb-kinds .pb5-button { margin-right:4rem; }
+.pb-climbs { margin:4rem 0 0; }
+.pb-climbs .pb5-button { flex:1 1 auto; justify-content:center; height:30rem; padding:0; margin-right:3rem; }
+.pb-climbs .pb5-button img { margin:0!important; }
+.pb-climbs .pb5-button:last-child { margin-right:0; }
 .pb-contourfloat.pb-contouron .pb-styleshade,.pb-contourfloat.pb-contouron:hover .pb-styleshade { background-image:linear-gradient(180deg,rgba(80,239,220,.25),rgba(16,120,124,.82)); }
-.pb-contourwrap { position:relative; width:48rem; height:48rem; margin:0 6rem 6rem 0; overflow:hidden; border-radius:4rem; }
+.pb-contourwrap { position:relative; width:50rem; height:50rem; margin:0 6rem 6rem 0; overflow:hidden; border-radius:4rem; }
 .pb-contourwrap:nth-child(6n) { margin-right:0; }
-.pb-contour { position:relative; display:block; width:48rem; height:48rem; margin:0; padding:0; border:0; border-radius:4rem; overflow:hidden; background:rgba(255,255,255,.07); }
-.pb-contour img { display:block; width:48rem; height:48rem; }
+.pb-contour { position:relative; display:block; width:50rem; height:50rem; margin:0; padding:0; border:0; border-radius:4rem; overflow:hidden; background:rgba(255,255,255,.07); }
+.pb-contour img { display:block; width:50rem; height:50rem; }
 .pb-contour .pb-styleshade { height:22rem; }
 .pb-contour .pb-stylename { left:2rem; right:2rem; bottom:3rem; font-size:12rem; text-align:center; }
  .pb-contour img { pointer-events:none; }
@@ -80,26 +90,75 @@
 .pb-contouron .pb-styleshade,.pb-contouron:hover .pb-styleshade { top:2rem; right:2rem; bottom:2rem; left:2rem; height:auto; background-image:linear-gradient(180deg,rgba(80,196,239,.62),rgba(26,128,169,.82)); }
 .pb-contouron .pb-stylename { color:white; font-weight:bold; }
 .pb-contouron img { border:2rem solid #53dbff; box-sizing:border-box; }
+.pb-contouradd { display:flex; align-items:center; justify-content:center; color:#c4cdd6; font-size:26rem; }
+/* The plus of one kind: its sign over the picture of the kind, so the picture gives up its usual full size. */
+.pb-contourkind { flex-direction:column; }
+.pb-contourkind .pb-plusmark { height:20rem; font-size:22rem; line-height:19rem; }
+.pb-contourkind img { width:22rem; height:22rem; margin:0!important; }
+.pb-contouradd:hover { background-color:#455566; color:white; }
+.pb-contouradding,.pb-contouradding:hover { background-color:#1a80a9; color:white; border:2rem solid #53dbff; }
+.pb-door { background-color:#0d2a44; }
+/* The drawing leaves room for the trash button and the number. */
+.pb-door .pb-dooricon { display:block; width:50rem; height:50rem; box-sizing:border-box; }
+.pb-door:hover .pb-dooricon { border:2rem solid #3f86a8; }
+.pb-dooron .pb-dooricon,.pb-dooron:hover .pb-dooricon { border:2rem solid #53dbff; }
+.pb-door .pb-stylename { color:white; font-weight:bold; }
+.pb-tick { display:flex; flex-direction:row; align-items:center; flex:0 0 auto; height:22rem; margin:0; padding:0 6rem; border:0; border-radius:4rem; background-color:rgba(0,0,0,0); color:#aebbc7; font-size:12rem; }
+.pb-tick:hover { background-color:#313e4b; color:white; }
+.pb-tickbox { display:flex; align-items:center; justify-content:center; width:15rem; height:15rem; margin:0 5rem 0 0; box-sizing:border-box; border:1.5rem solid #7f8e9b; border-radius:3rem; }
+.pb-tickbox img { margin:0!important; }
+.pb-ticked { color:white; }
+.pb-ticked .pb-tickbox { border-color:#53dbff; background-color:#1a80a9; }
+.pb-doorset { display:flex; flex-direction:column; margin:0 0 8rem; padding:7rem 8rem; border-radius:5rem; background-color:#1a2530; }
+.pb-doorline { display:flex; flex-direction:row; align-items:center; margin:0 0 6rem; }
+.pb-doorline strong { flex:0 0 auto; margin:0 8rem 0 0; color:#ebeff4; font-size:13rem; }
+.pb-doorline .pb5-button { margin:0 4rem 0 0; }
+.pb-doorline .pb-doorpick { width:38rem; height:30rem; padding:0; }
+.pb-doorline .pb-doorpick img { margin:0!important; }
+.pb-doorspace { flex:1 1 0; min-width:0; }
+.pb-doornote { flex:1 1 0; min-width:0; color:#aebbc7; font-size:12rem; }
+.pb-doorwidth { justify-content:space-between; margin:0; color:#c4cdd6; font-size:13rem; }
+.pb-doorwidth .pb5-sliderow { flex:0 0 auto; }
+.pb-doorwidth .pb5-slider { width:184rem; margin:0 6rem; }
+.pb-doorwidth .pb5-readout { width:48rem; }
 .pb-contourtrash { position:absolute; right:2rem; top:2rem; width:21rem; height:21rem; padding:0; border:0; border-radius:4rem; background-color:#23313e; display:flex; align-items:center; justify-content:center; }
 .pb-contourtrash:hover { background-color:#bb4145; }
 .pb-contourtrash img { margin:0!important; pointer-events:none; }
-.pb-stylewrap { position:relative; width:96rem; height:72rem; margin:0 6rem 6rem 0; overflow:hidden; border-radius:6rem; }
+.pb-stylewrap { position:relative; width:102rem; height:72rem; margin:0 5rem 6rem 0; overflow:hidden; border-radius:6rem; }
 .pb-stylewrap:nth-child(3n) { margin-right:0; }
-.pb-style { position:relative; display:flex; flex-direction:row; width:96rem; height:72rem; margin:0; padding:0; border:0; border-radius:6rem; overflow:hidden; background-color:rgba(255,255,255,.07); }
-.pb-stylepic { width:96rem; height:72rem; }
-.pb-stylehalf { width:48rem; height:72rem; }
-.pb-stylethird { width:32rem; height:72rem; }
+.pb-style { position:relative; display:flex; flex-direction:row; width:102rem; height:72rem; margin:0; padding:0; border:0; border-radius:6rem; overflow:hidden; background-color:rgba(255,255,255,.07); }
+.pb-stylepic { width:102rem; height:72rem; }
+.pb-stylehalf { width:51rem; height:72rem; }
+.pb-stylethird { width:34rem; height:72rem; }
 .pb-styleshade { pointer-events:none; position:absolute; left:0; right:0; bottom:0; height:34rem; background-image:linear-gradient(to bottom,rgba(10,16,22,0),rgba(10,16,22,.82)); }
 .pb-stylename { pointer-events:none; position:absolute; left:7rem; right:22rem; bottom:5rem; color:#f0fbff; font-size:12rem; text-align:left; }
 .pb-styleedit { position:absolute; top:4rem; right:4rem; width:20rem; height:20rem; margin:0; padding:0; border:0; border-radius:4rem; background-color:rgba(10,16,22,.55); }
 .pb-styledel { position:absolute; top:4rem; left:4rem; width:20rem; height:20rem; margin:0; padding:0; border:0; border-radius:4rem; background-color:rgba(10,16,22,.55); }
 .pb-styledel:hover { background-color:#843d43; }
 .pb-styleeditpic { width:14rem; height:14rem; margin:3rem; }
-.pb-stylenameinput { position:absolute; left:4rem; bottom:4rem; width:88rem; height:22rem; margin:0; padding:0 6rem; border:0; border-radius:4rem; color:#d4e5ee; background-color:#19232d; font-size:12rem; }
-.pb-styleplus { width:96rem; height:72rem; color:#9eb0bd; font-size:28rem; line-height:52rem; text-align:center; }
+.pb-stylenameinput { position:absolute; left:4rem; bottom:4rem; width:94rem; height:22rem; margin:0; padding:0 6rem; border:0; border-radius:4rem; color:#d4e5ee; background-color:#19232d; font-size:12rem; }
+.pb-styleplus { width:102rem; height:72rem; color:#9eb0bd; font-size:28rem; line-height:52rem; text-align:center; }
 .pb-style:hover { box-shadow:0 0 0 2rem rgba(255,255,255,.35); }
 .pb-styleon,.pb-styleon:hover { box-shadow:0 0 0 2rem rgba(255,255,255,.85); }
 .pb-styleon .pb-stylename { color:#fff; }
+.pb-stylesmini .pb-styleitems { margin-right:-3rem; }
+.pb-stylesmini .pb-stylewrap,.pb-stylesmini .pb-stylewrap:nth-child(3n) { width:50rem; height:36rem; margin:0 3rem 4rem 0; border-radius:4rem; }
+.pb-stylesmini .pb-style { width:50rem; height:36rem; border-radius:4rem; }
+.pb-stylesmini .pb-stylepic { width:50rem; height:36rem; }
+.pb-stylesmini .pb-stylehalf { width:25rem; height:36rem; }
+.pb-stylesmini .pb-stylethird { width:16.7rem; height:36rem; }
+.pb-stylesmini .pb-toneslot { height:36rem; }
+.pb-stylesmini .pb-styleshade { display:none; }
+.pb-stylesmini .pb-styleon .pb-styleshade { display:block; top:0; height:auto; border:2rem solid #53dbff; border-radius:4rem; background-image:none; }
+.pb-stylesmini .pb-styleedit,.pb-stylesmini .pb-styledel { top:2rem; width:18rem; height:18rem; opacity:0; }
+.pb-stylesmini .pb-styleedit { right:2rem; }
+.pb-stylesmini .pb-styledel { left:2rem; }
+.pb-stylesmini .pb-stylewrap:hover .pb-styleedit,.pb-stylesmini .pb-stylewrap:hover .pb-styledel { opacity:1; }
+.pb-stylesmini .pb-styleeditpic { width:12rem; height:12rem; }
+.pb-stylesmini .pb-styleplus { width:50rem; height:36rem; font-size:20rem; line-height:34rem; }
+.pb-stylesmini .pb-stylenaming,.pb-stylesmini .pb-stylenaming:nth-child(3n) { width:103rem; }
+.pb-stylesmini .pb-stylenaming .pb-style,.pb-stylesmini .pb-stylenaming .pb-stylepic { width:103rem; }
+.pb-stylesmini .pb-stylenameinput { left:4rem; bottom:7rem; width:95rem; }
 .pb-swatches { display:flex; flex-direction:row; margin:2rem 0 4rem; }
 .pb-swatch { width:24rem; height:16rem; margin:0 3rem 0 0; padding:0; border:0; border-radius:3rem; overflow:hidden; background-color:#3a4652; }
 .pb-swatchpic { width:24rem; height:16rem; }
@@ -111,7 +170,9 @@
 .pb-toneimg { display:block; width:100%; height:100%; }
 .pb-tonewash { position:absolute; left:0; top:0; right:0; bottom:0; pointer-events:none; }
 .pb-toneslot { display:block; height:72rem; }
-.pb-identitypic { width:57rem; height:45rem; border-radius:4rem; margin-right:10rem; }
+/* A board picture keeps its 3:2 shape, so a narrow part of a card shows a piece of a full-height one. */
+.pb-stylehalf .pb-toneimg,.pb-stylethird .pb-toneimg { width:108rem; height:72rem; }
+.pb-stylesmini .pb-stylehalf .pb-toneimg,.pb-stylesmini .pb-stylethird .pb-toneimg { width:54rem; height:36rem; }
 .pb-boardon { box-shadow:0 0 0 2rem #50c4ef; }
 .pb-boardadd { color:#d4e5ee; font-size:14rem; line-height:16rem; text-align:center; }
 .pb-colorpick { display:flex; flex-direction:row; align-items:center; flex:1; min-width:0; margin:0 0 0 4rem; }
@@ -124,18 +185,25 @@
 .pb-deck .pb-compactstep { padding:0 3rem; }
 .pb-deck .pb-compactstep img { margin:0 3rem 0 0!important; }
 .pb-deck .pb-compactstep .pb-increment { margin-left:2rem; }
+.pb-levelbox { display:flex; flex-direction:row; align-items:stretch; flex:0 0 auto; height:28rem; border-radius:4rem; background-color:rgba(255,255,255,.07); overflow:hidden; }
+.pb-levelface { display:flex; flex-direction:row; align-items:center; padding:0 3rem; }
+.pb-levelface .pb-increment { margin-left:3rem; min-width:30rem; font-size:12rem; white-space:nowrap; text-align:right; }
+.pb-levelarrows { display:flex; flex-direction:column; width:18rem; }
+.pb-levelarrow { display:flex; align-items:center; justify-content:center; height:14rem; padding:0; border-width:0; background-color:rgba(255,255,255,.05); }
+.pb-levelarrow:hover { background-color:rgba(77,201,250,.45); }
+.pb-levelarrow img { margin:0!important; }
 .pb-deck .pb-bars > div { margin-right:0!important; }
 .pb-deck .pb-boardrow { margin:6rem 0 4rem; }
 .pb-deck .pb-switchrow { margin-top:2rem; }
 .pb-shaderow { margin:2rem 0; }
 .pb-deck { width:530rem; }
-.pb-side { width:354rem; }
+.pb-side { width:369rem; }
 .pb-railhead { display:flex; flex-direction:row; align-items:center; gap:6rem; }
 .pb-railhead .pb-switchrow { width:auto; flex:1 1 auto; margin:2rem 0; }
 .pb-railhead .pb-railpick { margin-left:auto; }
-.pb-railnamerow { display:flex; flex-direction:column; align-items:stretch; }
-.pb-railnameline { display:flex; flex-direction:row; align-items:center; gap:6rem; }
-.pb-railtintbtn { width:26rem; height:26rem; padding:2rem; }
+.pb-railtintbtn { flex:0 0 auto; justify-content:center; width:28rem; height:28rem; margin:0; padding:2rem; }
+.pb-woodquad { display:flex; flex-direction:row; flex-wrap:wrap; width:20rem; height:20rem; border-radius:3rem; overflow:hidden; }
+.pb-woodquad > div { width:10rem; height:10rem; }
 .pb-railtintbtn img { width:22rem; height:16rem; margin:0!important; object-fit:cover; }
 .pb-railtint { display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; margin:2rem 0 4rem; }
 .pb-railtint .pb-heading { width:100%; margin-bottom:4rem; }
@@ -158,11 +226,15 @@
 .pb-railbody { display:flex; flex-direction:column; }
 .pb-rails { display:flex; flex-direction:row; align-items:center; gap:4rem; background-color:transparent; border-radius:5rem; padding:0; margin:2rem 0; }
 .pb-rails .pb5-button { width:28rem; height:28rem; margin:0; padding:0; border:1rem solid transparent; }
-.pb-rails .pb-railprefab { margin-left:16rem; }
+.pb-railtab { position:relative; z-index:2; width:28rem; height:28rem; margin-left:16rem; }
+.pb-railtab .pb5-button { position:relative; }
+/* The edge reaches over the 12rem to the window and over its 3rem frame, which opens the frame at the button. */
+.pb-railtabedge { position:absolute; left:-6rem; top:-6rem; bottom:-6rem; right:-15rem; border:3rem solid #43547a; border-right-width:0; border-radius:8rem 0 0 8rem; background-color:#212c38; pointer-events:none; }
+.pb-railframe { position:absolute; left:0; top:4rem; right:4rem; bottom:4rem; border:3rem solid #43547a; border-radius:8rem; pointer-events:none; }
 .pb-rails img { margin:0!important; }
 .pb-filter { width:100%; height:28rem; margin:0 0 4rem; padding:0 8rem; border:0; border-radius:5rem; background-color:#19232d; color:#d4e5ee; font-size:13rem; }
 .pb-fencerow { display:flex; flex-direction:row; align-items:stretch; }
-.pb-fences { position:relative; flex:1; max-height:128rem; overflow:hidden; background-color:#19232d; border-radius:5rem; padding:2rem; }
+.pb-fences { position:relative; flex:1; overflow:hidden; background-color:#19232d; border-radius:5rem; padding:2rem; }
 .pb-fenceitems { position:relative; display:flex; flex-direction:column; }
 .pb-fences .pb5-button { width:100%; height:28rem; margin:2rem 0; padding:0 6rem; justify-content:flex-start; }
 .pb-fences img { margin:0 6rem 0 0!important; }
@@ -173,7 +245,7 @@
 .pb-seats { gap:4rem; background-color:transparent; border-radius:5rem; padding:0; margin:2rem 0; }
 .pb-seats .pb5-button { width:28rem; height:28rem; padding:0; border:1rem solid transparent; }
 .pb5-slider { width:218rem; height:28rem; margin:0 10rem; }
-.pb-side .pb5-slider { width:94rem; }
+.pb-side .pb5-slider { width:109rem; }
 .pb5-track { position:relative; width:100%; height:5rem; background-color:#53606c; border-radius:3rem; pointer-events:none; }
 .pb5-fill { position:absolute; top:0; left:0; height:5rem; background-color:#4bc1f5; border-radius:3rem; }
 .pb5-knob { position:absolute; top:-5rem; margin-left:-7rem; }
@@ -191,15 +263,19 @@
 .pb-marinarow > div { margin-right:8rem; }
 .pb-marinarow .pb-marinagap { width:8rem; margin:0; }
 .pb-boats { display:flex; flex-direction:row; flex-wrap:wrap; margin:3rem 0; }
-.pb-boat { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; width:98rem; height:74rem; margin:0 6rem 6rem 0; padding:3rem; border:0; border-radius:6rem; background-color:#19232d; color:#c4cdd6; }
+.pb-boat { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; width:108rem; height:74rem; margin:0 6rem 6rem 0; padding:3rem; border:0; border-radius:6rem; background-color:#19232d; color:#c4cdd6; }
 .pb-boat:hover { background-color:#2b3a48; }
 .pb-boaton,.pb-boaton:hover { background-color:#1f4a61; color:#fff; box-shadow:0 0 0 2rem #50c4ef; }
 .pb-boatgone { opacity:.6; }
-.pb-boatpic { width:90rem; height:36rem; object-fit:contain; }
+.pb-boatpic { width:100rem; height:36rem; object-fit:contain; }
 .pb-boatglyph { width:30rem; height:30rem; margin-bottom:3rem; opacity:.6; }
-.pb-boatname { width:92rem; height:15rem; font-size:11rem; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pb-boatname { width:102rem; height:15rem; font-size:11rem; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .pb-boatsize { height:15rem; font-size:11rem; color:#97a5b1; text-align:center; }
 .pb-boatstate { color:#ffca6b; }
+.pb-boatmini { justify-content:center; width:44rem; height:28rem; margin:0 6rem 4rem 0; padding:0; border-radius:4rem; }
+.pb-boatmini .pb-boatpic { width:40rem; height:24rem; }
+.pb-boatmini .pb-boatglyph { width:18rem; height:18rem; margin:0; opacity:.8; }
+.pb-boatchanged,.pb-boatchanged:hover { box-shadow:0 0 0 2rem #ffca6b; }
 .pb-side > .pb-summary { width:100%; margin:10rem 0 0; padding:0; border:0; }
 .pb-berthhead { margin-top:10rem; }
 .pb-berths { display:flex; flex-direction:row; margin:4rem 0; }
@@ -208,11 +284,11 @@
 .pb-frame { display:flex; flex-direction:row; align-items:center; justify-content:space-between; }
 .pb-frame > .pb-switchrow,.pb-frame > .pb-muted,.pb-frame > .pb-enabled { width:49%; }
 .pb-dock { left:24rem; }
-.pb-deck { width:446rem; }
-.pb-deck .pb5-slider { width:146rem; }
+.pb-deck { width:465rem; }
+.pb-deck .pb5-slider { width:165rem; }
 .pb-costs { width:312rem; padding:10rem; }
 .pb-costs .pb-switchrow { margin:0 0 4rem 0; }
-.pb-detail,.pb-title,.pb-footer,.pb-total,.pb-build,.pb-identity,.pb-meter { display:flex; flex-direction:row; align-items:center; }
+.pb-detail,.pb-title,.pb-footer,.pb-total,.pb-build,.pb-meter { display:flex; flex-direction:row; align-items:center; }
 .pb-detail,.pb-build { justify-content:space-between; }
 .pb-detail { height:26rem; font-size:14rem; color:#e1eaf0; }
 .pb-detail strong { font-weight:bold; color:white; }
@@ -236,11 +312,6 @@
 .pb-close:hover img,.pb-shut:hover img { opacity:1; }
 .pb-shut { width:26rem; padding:0; }
 .pb-description { padding:0 16rem 12rem 16rem; background-color:rgba(125,141,153,.21); }
-.pb-appeal { padding:7rem 0; text-transform:uppercase; }
-.pb-identity { margin:12rem 0 6rem 0; }
-.pb-identity img { width:57rem; height:45rem; border-radius:4rem; margin-right:10rem; }
-.pb-identity .pb-toneimg { margin-right:0; border-radius:4rem; }
-.pb-kind { font-size:16rem; }
 .pb-description > div { margin-bottom:3rem; }
 .pb-footer { padding:11rem 16rem; background-color:#131e28; }
 .pb-footer .pb5-button { margin-right:7rem; }
@@ -249,7 +320,6 @@
 .pb-meter { margin:4rem 0; }
 .pb-costs .pb-warning { margin:1rem 0; }
 .pb-close { border:0; }
-.pb-window .pb-appeal { margin-bottom:0; }
 .pb-settings { flex-direction:row; align-items:stretch; padding:0; }
 .pb-column { display:flex; flex-direction:column; padding:10rem 12rem; }
 .pb-deck,.pb-side { padding-left:13rem; }
@@ -281,23 +351,30 @@
 .pb-boardturns { display:flex; flex-direction:row; align-items:center; gap:4rem; }
 .pb-boardturn { width:28rem; height:26rem; padding:0; margin:0 0 4rem; }
 .pb-boardturn img { margin:0!important; }
-.pb-textureblock { position:relative; display:flex; flex-direction:column; margin:2rem 0 2rem; overflow:visible; }
+.pb-textureblock { position:relative; display:flex; flex-direction:column; width:100%; margin:5rem 0 3rem; overflow:visible; }
+.pb-texturetab { z-index:2; }
+.pb-texturetab .pb-textureline { position:relative; }
+/* Like the edge of the prefab rails button: over the 12rem to the window and over its 3rem frame. */
+.pb-textureedge { position:absolute; left:-7rem; top:-6rem; bottom:-6rem; right:-15rem; border:3rem solid #43547a; border-right-width:0; border-radius:8rem 0 0 8rem; background-color:#212c38; pointer-events:none; }
+.pb-textureof { flex:0 0 auto; margin:0 8rem 0 auto; color:#97a5b1; font-size:12rem; white-space:nowrap; }
 .pb-texturetip { position:absolute; left:0; bottom:100%; margin-bottom:4rem; z-index:5; padding:6rem; border-radius:6rem; background-color:rgba(18,24,32,.96); box-shadow:0 4rem 12rem rgba(0,0,0,.35); pointer-events:none; }
 .pb-texturetip img { display:block; width:148rem; height:148rem; object-fit:cover; border-radius:4rem; filter:grayscale(1); }
 .pb-texturetip img.pb-texturecolor { filter:none; }
 .pb-texturetipgen img { width:74rem; height:74rem; filter:none; }
 .pb-texturegrid { display:flex; flex-direction:row; flex-wrap:wrap; align-items:stretch; }
-.pb-texturegrid > .pb-muted,.pb-texturegrid > .pb-enabled,.pb-texturegrid > .pb-setting { width:156rem; margin:0 8rem 4rem 0; min-width:0; }
+.pb-texturegrid > .pb-muted,.pb-texturegrid > .pb-enabled,.pb-texturegrid > .pb-setting { width:163rem; margin:0 8rem 4rem 0; min-width:0; }
 .pb-texturegrid .pb-setting { flex-direction:column; align-items:stretch; justify-content:center; height:42rem; padding:0 7rem; }
 .pb-texturegrid .pb-setting > div:first-child { flex:0 0 auto; }
 .pb-texturegrid .pb5-sliderow { width:100%; justify-content:space-between; }
-.pb-texturegrid .pb5-slider { width:92rem; height:16rem; margin:0 0 0 6rem; }
+.pb-texturegrid .pb5-slider { width:99rem; height:16rem; margin:0 0 0 6rem; }
 .pb-texturegrid .pb5-track,.pb-texturegrid .pb5-fill { height:4rem; }
 .pb-texturegrid .pb5-knob { top:-4rem; width:12rem; height:12rem; margin-left:-6rem; }
 .pb-texturegrid .pb5-readout { width:38rem; }
-.pb-texturerow { display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:2rem; margin:0; }
+/* The game ignores an auto margin in a wrapping row: the textures take the free width and push the turn button to the edge. */
+.pb-textureline { display:flex; flex-direction:row; flex-wrap:nowrap; align-items:center; width:100%; }
+.pb-texturerow { display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:2rem; margin:0; flex:1 1 0; min-width:0; }
 .pb-texturerow > .pb-muted,.pb-texturerow > .pb-enabled { display:flex; }
-.pb-texturerow .pb-boardturn { margin:0 0 0 auto; }
+.pb-textureline > .pb-boardturn { flex:0 0 auto; margin:0 0 0 4rem; }
 .pb-texturestep { height:26rem; padding:0 6rem; align-items:center; }
 .pb-texturestep .pb-increment { margin-left:4rem; font-size:12rem; }
 .pb-texturescale { width:78rem; }
@@ -309,12 +386,16 @@
 .pb-texturepic img { width:22rem; height:22rem; margin:0!important; object-fit:cover; border-radius:2rem; opacity:1; filter:grayscale(1); }
 .pb-texturepic img.pb-texturegenmap,.pb-texturepic img.pb-texturecolor { filter:none; }
 .pb-texturepic.pb5-active,.pb-texturepic.pb5-active:hover { background-image:none; background-color:#1a80a9; box-shadow:0 0 0 2rem #67dcff; }
-.pb-texturegen { display:block; width:22rem; height:22rem; border-radius:2rem; background-image:linear-gradient(90deg,#6e6e6e 0 2rem,#c8c8c8 2rem 5rem,#5a5a5a 5rem 7rem,#b4b4b4 7rem 11rem,#4e4e4e 11rem 14rem,#d0d0d0 14rem 18rem,#626262 18rem 22rem); }
-.pb-summary,.pb-texturewin,.pb-railwin { width:354rem; }
-.pb-more { width:354rem; }
-.pb-more > .pb-heading:first-child { display:flex; flex-direction:row; align-items:center; height:30rem; margin:0; }
-.pb-railmap { margin-top:8rem; width:118rem; border-radius:6rem; overflow:hidden; background-image:linear-gradient(180deg,#9aafc0,#6a8296); }
+.pb-texturegen { display:block; width:22rem; height:22rem; border-radius:2rem; background-image:linear-gradient(90deg,#6e6e6e 0%,#6e6e6e 9%,#c8c8c8 9%,#c8c8c8 23%,#5a5a5a 23%,#5a5a5a 32%,#b4b4b4 32%,#b4b4b4 50%,#4e4e4e 50%,#4e4e4e 64%,#d0d0d0 64%,#d0d0d0 82%,#626262 82%,#626262 100%); }
+.pb-summary,.pb-texturewin,.pb-railwin { width:369rem; }
+.pb-more { width:369rem; }
+.pb-more .pb-switchrow.pb-turnmini { width:auto; height:28rem; margin:0; padding:0 5rem; }
+.pb-turnmini img { margin:0 6rem 0 0!important; }
+.pb-railmap { position:relative; width:118rem; border-radius:6rem; overflow:hidden; background-image:linear-gradient(180deg,#9aafc0,#6a8296); }
 .pb-railmap img { display:block; width:118rem; height:74rem; }
+.pb-railmap .pb-styleshade { height:26rem; }
+.pb-railmap .pb-stylename { right:7rem; bottom:4rem; }
+.pb-totalhead { margin-top:8rem; }
 .pb-texturewin { position:relative; }
 .pb-sidehead { display:flex; flex-direction:row; align-items:center; justify-content:space-between; min-height:26rem; margin-bottom:4rem; }
 .pb-sidehead .pb-texturename, .pb-sidehead .pb-texturename:focus { flex:1; min-width:0; min-height:26rem; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-align:left; color:#ebeff4; font-size:14rem; font-weight:bold; padding:0; margin:0; border:0; outline:none; box-shadow:none; background:transparent; }
@@ -322,8 +403,8 @@
 .pb-sidehead .pb-heading { margin-bottom:0; }
 .pb-texturewin .pb-close { position:static; width:28rem; height:26rem; }
 .pb-texturewin .pb-texturegrid { padding:0; }
-.pb-texturemap { position:relative; width:156rem; height:42rem; border-radius:4rem; overflow:hidden; }
-.pb-texturemap > img { display:block; width:156rem; height:156rem; }
+.pb-texturemap { position:relative; width:163rem; height:42rem; border-radius:4rem; overflow:hidden; }
+.pb-texturemap > img { display:block; width:163rem; height:163rem; }
 .pb-texturemaptint { position:absolute; top:4rem; right:4rem; width:22rem; height:20rem; margin:0; padding:0; background-color:#222d39; }
 .pb-texturemaptint:hover { background-color:#485969; }
 .pb-texturemaptint img { margin:0!important; }
@@ -360,3 +441,67 @@
 
 .pb-parkhead .pb-switchrow > div:first-child { font-size:12rem!important; white-space:nowrap; }
 .pb-rec > div:last-child { font-size:11rem!important; }
+
+/* The card of a built pier follows the game's own info panel: 400rem wide, rows of 5rem by 10rem. */
+.pb-info { background-color:transparent; border-radius:12rem; }
+.pb-info .pb-title { position:relative; height:44rem; border-radius:12rem 12rem 0 0; background-color:rgba(20,27,34,.94); color:#4bc3f1; font-size:16rem; }
+.pb-titlename { width:300rem; cursor:text; }
+.pb-titleinput { width:100%; height:32rem; padding:0 6rem; border:1rem solid transparent; border-radius:3rem; background-color:transparent; color:#4bc3f1; font-size:16rem; text-align:center; outline:none; }
+.pb-titleinput:hover { background-color:rgba(17,23,32,.25); border-color:rgba(255,255,255,.25); }
+.pb-titleinput:focus { background-color:rgba(28,37,52,.72); border-color:rgba(255,255,255,.5); }
+.pb-titlepic { position:absolute; left:12rem; top:10rem; width:24rem; height:24rem; }
+.pb-info .pb-close { top:6rem; right:6rem; width:32rem; height:32rem; border-radius:6rem; }
+.pb-info .pb-close img { width:20rem!important; height:20rem!important; opacity:1; }
+.pb-infobody { display:flex; flex-direction:column; background-color:rgba(48,62,76,.82); backdrop-filter:var(--panelBlur); }
+.pb-factsection { display:flex; flex-direction:column; padding:10rem 16rem; border-bottom:2rem solid rgba(255,255,255,.12); }
+.pb-own-facts { padding-top:14rem; border-bottom:0; }
+.pb-facthead,.pb-fact,.pb-maker,.pb-benefit,.pb-infoacts,.pb-infofoot { display:flex; flex-direction:row; align-items:center; }
+.pb-facthead,.pb-fact { justify-content:space-between; color:#f0fbff; font-size:14rem; }
+.pb-facthead { min-height:20rem; font-weight:bold; }
+.pb-facthead > div:first-child { text-transform:uppercase; }
+.pb-fact { min-height:27rem; }
+.pb-fact > div:last-child { font-weight:bold; text-align:right; }
+.pb-about { color:#f0fbff; font-size:14rem; line-height:19rem; }
+.pb-benefit { margin-top:8rem; color:#8fe05a; font-size:13rem; }
+.pb-benefit img { width:22rem; height:22rem; margin-right:8rem; flex-shrink:0; }
+.pb-upkeepbar { height:18rem; margin-top:8rem; padding:3rem; border-radius:9rem; background-color:#141b22; overflow:hidden; }
+.pb-upkeepbar > div { height:12rem; border-radius:6rem; background-color:#41d880; }
+.pb-maker { margin-bottom:8rem; }
+.pb-maker img { width:48rem; height:48rem; margin-right:10rem; flex-shrink:0; }
+.pb-makerkind { color:#a3b4c0; font-size:12rem; text-transform:uppercase; }
+.pb-makername { margin-top:3rem; color:#f0fbff; font-size:16rem; }
+.pb-factnote { min-height:24rem; display:flex; flex-direction:row; align-items:center; }
+.pb-infoacts { margin-top:8rem; }
+.pb-infoacts .pb5-button { height:26rem; margin-right:6rem; padding:0 9rem; border-radius:4rem; background-color:rgba(255,255,255,.07); color:#cbd3d6; }
+.pb-infoacts .pb5-button:hover { background-color:rgba(255,255,255,.16); color:white; }
+.pb-infoacts .pb5-active { background-color:#4bc3f1; background-image:none; color:#141b22; font-weight:bold; }
+.pb-infoacts .pb5-active:hover { background-color:#7fd6f7; background-image:none; color:#141b22; }
+.pb-infoacts .pb-infodrop { margin-left:auto; margin-right:0; background-color:rgba(132,61,67,.45); color:#f0b9b9; }
+.pb-infoacts .pb-infodrop:hover { background-color:#a5474e; }
+.pb-infofoot { height:44rem; padding:0 10rem; border-radius:0 0 12rem 12rem; background-color:rgba(20,27,34,.94); }
+.pb-focus { display:flex; align-items:center; justify-content:center; width:34rem; height:34rem; padding:0; border:0; border-radius:6rem; background-color:transparent; }
+.pb-focus:hover { background-color:rgba(75,195,241,.22); }
+.pb-focus img { width:24rem; height:24rem; }
+
+/* The park card: low sliders and close rows, the same contents. */
+.pb-stat { margin:0; }
+.pb-statrow { min-height:18rem; }
+.pb-statrow > div:first-child,.pb-statrow strong { font-size:12rem!important; }
+.pb-stat .pb5-slider { height:18rem; }
+.pb-stat .pb5-track,.pb-stat .pb5-fill { height:4rem; }
+.pb-stat .pb5-knob { top:-4rem; width:12rem; height:12rem; margin-left:-6rem; }
+.pb-stat .pb5-mark { top:-3rem; height:10rem; }
+.pb-stat .pb-tip { bottom:20rem; }
+.pb-costs .pb-parkhead { margin-bottom:3rem; }
+.pb-costs .pb-parkhint { margin-bottom:2rem; }
+.pb-costs .pb-path { margin-top:3rem; padding-top:3rem; }
+.pb-costs .pb-detail { height:16rem; }
+.pb-costs .pb-meter { margin:3rem 0; }
+.pb-costs .pb-bottom { margin-top:6rem; }
+.pb-costs .pb-bottom .pb-note { height:auto; min-height:17rem; margin:3rem 0 5rem; }
+.pb-costs .pb-build { margin-top:8rem; }
+/* The buttons of the pier card: low, flat, as wide as their text. */
+.pb-build .pb5-button { height:26rem; padding:0 9rem; border-radius:4rem; background-color:rgba(255,255,255,.07); color:#cbd3d6; font-size:14rem; }
+.pb-build .pb5-button:hover { background-color:rgba(255,255,255,.16); color:white; }
+.pb-build .pb5-active { flex-grow:0; margin-left:6rem; background-color:#4bc3f1; background-image:none; color:#141b22; font-weight:bold; }
+.pb-build .pb5-active:hover { background-color:#7fd6f7; background-image:none; color:#141b22; }

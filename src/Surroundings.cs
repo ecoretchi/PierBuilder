@@ -105,6 +105,7 @@ namespace PierBuilder
             var surface=waters.GetSurfaceData(out var wait);wait.Complete();
             bool known=waters.Loaded&&surface.isCreated&&surface.hasDepths;
             site.dry=q=>known?WaterUtils.SampleDepth(ref surface,new float3(q.x,plan.height,q.y))<.05f:(bool?)null;
+            site.water=q=>known?WaterUtils.SampleHeight(ref surface,ref land,new float3(q.x,plan.height,q.y)):float.NaN;
             var exits=Stairs.Exits(plan);
             if(exits.Count>0){
                 float low=float.MaxValue,high=float.MinValue;

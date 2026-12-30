@@ -118,6 +118,7 @@ namespace PierBuilder
                     Border(t.zonePreview.boundaries[i],t.zonePreview.boundaryLevels[i]+.05f,Green,1.4f);
             if(t.marina!=null)Marina(t.marina);
             if(t.Placing){t.DrawEntrance(this);return;}
+            t.DrawOpenDoor(this);
             int rings=t.ShapeCount+(t.Count>0?1:0);
             for(int ring=0;ring<rings;ring++){
                 var nodes=t.Ring(ring);
@@ -134,7 +135,7 @@ namespace PierBuilder
                 for(int i=0;i<nodes.Count;i++){
                     var p=new Vector3(nodes[i].x,level,nodes[i].y)+Vector3.up*.055f;
                     if(i>0)Line(prev,p,stroke,strokeWidth);
-                    if(t.PointsOn||i==0){
+                    if(open||((t.PointsOn||i==0)&&!t.Adding)){
                         bool ready=t.branchHover&&ring==t.branchRing&&i==t.branchIndex;
                         Point(p,ready?Color.green:Blue,width*(ready||i==0?6:5));
                     }

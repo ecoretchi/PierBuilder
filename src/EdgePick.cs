@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -35,6 +36,27 @@ namespace PierBuilder
                 best=distance;point=q;slot=i+1;
             }
             return -1;
+        }
+        // The same over several rings. A corner wins over an edge, the nearest corner over the others,
+        // and the ring named first over the rest when they share a border. No ring: nothing is there.
+        internal static int Over(int count,Func<int,List<Vector2>> ringOf,Func<int,Vector2,Vector3> project,Vector3[] screen,
+            int first,Vector2 mouse,bool perspective,out int ring,out int slot,out Vector2 point){
+            ring=slot=-1;point=default;
+            int handle=-1;float best=float.MaxValue;
+            for(int k=-1;k<count;k++){
+                int r=k<0?first:k;
+                if(r<0||r>=count||(k>=0&&r==first))continue;
+                var nodes=ringOf(r);
+                if(nodes.Count>screen.Length)continue;
+                for(int i=0;i<nodes.Count;i++)screen[i]=project(r,nodes[i]);
+                int found=Find(nodes,screen,mouse,perspective,out int at,out var q);
+                if(found>=0){
+                    float d=((Vector2)screen[found]-mouse).sqrMagnitude;
+                    if(d>=best)continue;
+                    best=d;handle=found;ring=r;slot=-1;point=nodes[found];
+                }else if(at>=0&&ring<0){ring=r;slot=at;point=q;}
+            }
+            return handle;
         }
     }
 }

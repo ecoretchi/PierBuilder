@@ -113,13 +113,13 @@ namespace PierBuilder
         internal static List<Vector2> Intervals(Style s,int edge,float length,List<Vector2> shared=null){
             var list=new List<Vector2>();
             var gaps=s.OnEdge(edge);
-            float cursor=0,half=Math.Min(length,s.entryWidth)*.5f;
+            float cursor=0;
             if(gaps.Count==0)list.Add(new Vector2(0,length));
             else{
                 foreach(var gap in gaps){
-                    float center=s.Center(length,gap.t);
+                    float center=s.Center(length,gap),half=Math.Min(length,s.DoorWidth(gap))*.5f;
                     if(center-half-cursor>=.4f)list.Add(new Vector2(cursor,center-half));
-                    cursor=center+half;
+                    cursor=Math.Max(cursor,center+half);
                 }
                 if(length-cursor>=.4f)list.Add(new Vector2(cursor,length));
             }

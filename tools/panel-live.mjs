@@ -3,10 +3,13 @@ const state={
   ready:true,active:true,editing:true,editNodes:false,drawing:false,placing:false,count:8,area:463.3,height:4,piles:18,benches:4,seats:6,
   grid:true,lengthStep:1,pathMode:false,pathWidth:2.4,liftCm:0,liftStep:50,
   status:"Контур закреплён. Можно менять параметры пирса",
+  // An example of a park bill, seen once "Парк" is on. The settings do not change it.
+  price:20970,due:5920,deckCost:17632,railCost:3098,furnitureCost:240,upkeep:3700,
   attraction:1,leisure:1,wellbeing:1,coverage:250,capacity:100,
   attractionMin:1,attractionMax:10,leisureMin:1,leisureMax:30,wellbeingMin:1,wellbeingMax:10,coverageMin:250,coverageMax:2000,capacityMin:100,capacityMax:1000,
   attractionSuggested:4,leisureSuggested:8,wellbeingSuggested:4,coverageSuggested:800,capacitySuggested:300,
   contours:[{name:"1",kind:"piles",on:false},{name:"2",kind:"pontoon",on:true}],
+  doors:[{kind:"stairs",note:null,rise:1.2,width:4,way:0,on:false},{kind:"ramp",note:null,rise:2.4,width:3,way:2,on:true},{kind:"ladder",note:"Жители по ней не ходят",rise:1.9,width:4,way:0,on:false},{kind:"none",note:"Под выходом вода",rise:0,width:4,way:0,on:false}],
   styles:[
     {name:"Ясень / Дуб",color:4,color2:1,twoBoards:true},
     {name:"123",color:1,color2:1,twoBoards:false},
@@ -19,8 +22,8 @@ const state={
   ],
   style:{
     posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
-    color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureColor:true,rail:true,railCross:false,railParts:true,railBar:false,railBaluster:false,railV:false,railFence:"FenceCityParkHigh01",
-    railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,openEntry:true,entryWidth:4,seating:1,randomSeats:true,seatSpacing:5,
+    color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureColor:true,rail:true,railCross:false,railParts:true,railBar:true,railBaluster:false,railV:false,railFence:"custom",
+    railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,openEntry:true,entryWidth:4,climb:0,seating:1,randomSeats:true,seatSpacing:5,
     skipChance:25,park:false,walkWidth:5,tileSize:50,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0,
     textureSlot:2,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true
   },
@@ -28,6 +31,12 @@ const state={
   textureEdit:-1,namingKind:"",namingIndex:-1,styleSlot:-1,readyWood:1,
   woodNames:["Сосна","Дуб","Тик","Орех","Ясень","Графит","Кедр","Берёза"]
 };
+// ?card=pier and ?card=park show the card of a built pier instead of the editor.
+const cardKind=new URLSearchParams(location.search).get("card");
+if(cardKind){
+  Object.assign(state,{selected:2,nameable:true,name:"",editing:false,status:"",area:2901,height:529.04,heightTop:533.04,piles:177,benches:10,seats:10,price:94180,upkeep:3450,attraction:3,leisure:7,wellbeing:10,coverage:2400,capacity:850,efficiency:100,maintenance:100,visitors:0,visitorPlaces:80,surface:"Проходы: 1 · Парк: 7 · Связи: 144",service:"Нет связи с тропинкой",railTypes:[{id:"custom",label:"Кастомные перила"},{id:"FenceCityParkHigh01",label:"Парковая ограда"}]});
+  Object.assign(state.style,{park:cardKind==="park",railFence:"custom",walking:true});
+}
 let nextTextureNumber=1;
 const presetDefaults=state.textures.map(card=>({...card}));
 const rawCreate=React.createElement;
@@ -57,7 +66,8 @@ window["cs2/api"]={
     const parts=String(command).split(":");
     const style=state.style;
     const num=Number(parts[1]);
-    if(parts[0]==="marina"){if(parts[1]==="@"+encodeURIComponent(state.marina?.selected))marinaCommand(state.marina,parts[2],parts.slice(3).join(":"));}
+    if(parts[0]==="pierName")state.name=parts.slice(2).join(":");
+    else if(parts[0]==="marina"){if(parts[1]==="@"+encodeURIComponent(state.marina?.selected))marinaCommand(state.marina,parts[2],parts.slice(3).join(":"));}
     else if(parts[0]==="color"&&Number.isFinite(num)){style.color=num;if(!style.twoBoards){style.color2=num;style.color3=num;}}
     else if(parts[0]==="color2"&&Number.isFinite(num)){style.color2=num;style.twoBoards=true;}
     else if(parts[0]==="color3"&&Number.isFinite(num)){style.color3=num;style.twoBoards=true;style.threeBoards=true;}
@@ -79,8 +89,14 @@ window["cs2/api"]={
       if(state.contours.length&&!state.contours.some(c=>c.on))state.contours[0].on=true;
       state.confirming=false;state.deleteContour=0;
     }
-    else if(parts[0]==="contour"&&Number.isFinite(num))state.contours=state.contours.map((item,i)=>({...item,on:i===num}));
-    else if(parts[0]==="contourKind"){const own=state.contours.find(item=>item.on);if(own)own.kind=parts[1];}
+    else if(parts[0]==="contour"&&Number.isFinite(num))state.adding=false,state.contours=state.contours.map((item,i)=>({...item,on:i===num}));
+    else if(parts[0]==="door"){const alone=state.doors.filter(item=>item.on).length===1;if(state.doorsMany)state.doors[num].on=!state.doors[num].on;else state.doors=state.doors.map((item,i)=>({...item,on:i===num&&!(item.on&&alone)}));}
+    else if(parts[0]==="doorsMany"){state.doorsMany=!state.doorsMany;if(!state.doorsMany){const first=state.doors.findIndex(item=>item.on);state.doors=state.doors.map((item,i)=>({...item,on:i===first}));}}
+    else if(parts[0]==="removeDoor")state.doors.splice(num,1);
+    else if(parts[0]==="doorWay")for(const door of state.doors.filter(item=>item.on)){door.way=Number(parts[2]);if(door.kind!=="none"){door.kind=door.way===3&&door.rise<=2.5?"ladder":door.way===2||(door.way!==1&&door.rise>1.8)?"ramp":"stairs";door.note=door.kind==="ladder"?"Жители по ней не ходят":null;}}
+    else if(parts[0]==="doorWidth")for(const door of state.doors.filter(item=>item.on))door.width=Number(parts[2]);
+    else if(parts[0]==="addDoor")state.placing=!state.placing;
+    else if(parts[0]==="addContour"){const kind=parts[1]||"piles";state.adding=!(state.adding&&state.addingKind===kind);state.addingKind=kind;}
     else if(command==="addBoard"){if(!style.twoBoards){style.twoBoards=true;style.color2=style.color;style.color3=style.color;}else if(!style.threeBoards){style.threeBoards=true;style.color3=style.color2;}}
     else if(command==="dropBoard"){if(style.threeBoards){style.threeBoards=false;style.color3=style.color2;}else if(style.twoBoards){style.twoBoards=false;style.color2=style.color;style.color3=style.color;}}
     else if(command==="twoBoards"){style.twoBoards=!style.twoBoards;if(!style.twoBoards){style.threeBoards=false;style.color2=style.color;style.color3=style.color;}}
@@ -211,7 +227,7 @@ window["cs2/api"]={
   }
 };
 window["cs2/ui"]={FloatingButton:"button"};
-const mod=await import("/UI/PierBuilder.mjs?v=railparts");
+const mod=await import("/UI/PierBuilder.mjs?v=card36");
 const slots={};
 mod.default({append:(name,component)=>{slots[name]=component;}});
 const root=ReactDOM.createRoot(document.getElementById("root"));

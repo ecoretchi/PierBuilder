@@ -36,7 +36,7 @@ namespace PierBuilder
         }
         void TogglePath(){
             if(pathMode){LeavePath();return;}
-            pathMode=DrawingEnabled=true;draft.points.Clear();ClearHold();InsertionMark=null;drag=dragRing=-1;
+            adding=false;pathMode=DrawingEnabled=true;draft.points.Clear();ClearHold();InsertionMark=null;drag=dragRing=-1;
             dirty=true;
         }
         // Nothing of the walkway stays behind in another mode: it is finished, or a single point is dropped.
@@ -89,10 +89,12 @@ namespace PierBuilder
         void PathInput(Mouse mouse,Vector2 pos,bool blocked){
             if(blocked||!DrawingEnabled){
                 shown=false;
-                if(preview!=null&&dirty){DrawPreview(null,draft.height);last=null;dirty=true;}
-                dirty=false;return;
+                if(dirty&&PreviewDue){DrawPreview();ShowPathTrail();last=null;dirty=false;}
+                // The piece up to the cursor goes with the cursor.
+                else if(last.HasValue){last=null;ShowPathTrail();}
+                return;
             }
-            if(dirty){last=null;dirty=false;}
+            if(dirty)last=null;
             if(mouse.rightButton.wasPressedThisFrame&&pathAxis.Count>0)Undo();
             Vector2 q;
             shown=false;closing=false;along=across=-1;diagA=diagB=-1;segment=0;pathGuides.Clear();
@@ -130,8 +132,11 @@ namespace PierBuilder
                 if(pathAxis.Count==0)BeginNextContour();
                 pathAxis.Add(q);if(pathAxis.Count==1)RememberPathStart(q);pathGuides.Clear();last=null;dirty=true;Status="";
             }
-            if(preview==null)preview=new Structure(mats);
-            DrawPreview(null,draft.height);
+            // The walkway being drawn is a strip of its own, the decks beside it change only with the ready contours.
+            if(dirty&&PreviewDue){DrawPreview();dirty=false;}
+            if(last.HasValue&&(q-last.Value).sqrMagnitude<.0001f)return;
+            last=q;
+            ShowPathTrail();
             var outline=PathOutline();
             if(outline==null)Status="";
             else{var look=style.Copy();look.FitRim(outline);Status=ContourError(outline,look)??"";}

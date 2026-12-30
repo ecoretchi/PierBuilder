@@ -213,6 +213,141 @@ for(int i=0;i<4;i++){
 while(ring.Count<EdgePick.Limit)ring.Add(new(0,0));
 EdgePick.Find(ring,pixels,new(60,0),true,out slot,out _);
 if(slot!=-1)throw new Exception("Vertex cap");
+{
+    // Two decks side by side: the second one starts where the first one ends.
+    var rings13=new List<List<Vector2>>{new(){new(0,0),new(10,0),new(10,10),new(0,10)},new(){new(10,0),new(30,0),new(30,10),new(10,10)}};
+    var screen13=new Vector3[EdgePick.Limit];
+    int Over13(float x,float y,int first,out int r,out int s,out Vector2 q)=>
+        EdgePick.Over(rings13.Count,k=>rings13[k],(k,p)=>new Vector3(p.x*20,p.y*20,10),screen13,first,new(x*20,y*20),false,out r,out s,out q);
+    foreach(int first in new[]{0,1}){
+        if(Over13(10,5,first,out int r13,out int s13,out var q13)>=0||r13!=first||s13!=(first==0?2:4)||(q13-new Vector2(10,5)).magnitude>.001f)throw new Exception("shared edge goes to the chosen contour");
+        if(Over13(10,0,first,out r13,out s13,out _)!=(first==0?1:0)||r13!=first||s13!=-1)throw new Exception("shared corner goes to the chosen contour");
+    }
+    if(Over13(20,0,0,out int far13,out int slot13,out _)!=-1||far13!=1||slot13!=1)throw new Exception("edge of the other contour");
+    if(Over13(30,10,0,out far13,out _,out _)!=2||far13!=1)throw new Exception("corner of the other contour");
+    if(Over13(20,5,0,out far13,out slot13,out _)!=-1||far13!=-1||slot13!=-1)throw new Exception("inside a deck there is no point");
+    if(Over13(20,0,5,out far13,out _,out _)!=-1||far13!=1)throw new Exception("no contour chosen");
+    foreach(bool path13 in new[]{false,true})foreach(bool on13 in new[]{false,true})foreach(int ready13 in new[]{0,1,3})foreach(int open13 in new[]{0,1,4})foreach(bool add13 in new[]{false,true}){
+        var step13=ContourSteps.Of(on13,path13,ready13,open13,add13);
+        var want13=!on13||path13?ContourStep.Off:ready13>0&&open13==0&&!add13?ContourStep.Points:ContourStep.Draw;
+        if(step13!=want13)throw new Exception("contour step "+step13);
+    }
+    Console.WriteLine("PASS points of ready contours and a new contour are told apart, the chosen one owns a shared border");
+}
+{
+    // Every entrance has its own way and width. Without them it takes those of the contour, as in older saves.
+    var deck13=new Style{rim=0,rail=true,entryWidth=4,climb=2,entries=new List<Opening>{new Opening{edge=0,t=.2f},new Opening{edge=0,t=.7f,width=2,way=2},new Opening{edge=2,t=.5f}}};
+    var doors13=deck13.entries;
+    if(deck13.DoorWay(doors13[0])!=Way.Ramp||deck13.DoorWay(doors13[1])!=Way.Steps||deck13.DoorWidth(doors13[0])!=4||deck13.DoorWidth(doors13[1])!=2)throw new Exception("own and common settings");
+    var gaps13=RailPath.Intervals(deck13,0,20);
+    if(gaps13.Count!=3||Math.Abs(gaps13[0].y-2)>.001f||Math.Abs(gaps13[1].x-6)>.001f||Math.Abs(gaps13[1].y-13)>.001f||Math.Abs(gaps13[2].x-15)>.001f)throw new Exception("rails leave each entrance its own width");
+    if(deck13.Hit(0,.7f,20)!=1||deck13.Hit(0,.76f,20)!=-1||deck13.Hit(0,.28f,20)!=0)throw new Exception("hit by own width");
+    if(deck13.Overlaps(0,20)||!deck13.Overlaps(0,5))throw new Exception("overlap by own widths");
+    deck13.Settle();deck13.climb=1;deck13.entryWidth=8;
+    if(deck13.DoorWay(doors13[0])!=Way.Ramp||deck13.DoorWidth(doors13[0])!=4||deck13.DoorWay(doors13[1])!=Way.Steps)throw new Exception("values for new entrances leave the old ones alone");
+    var fresh13=deck13.NewDoor(1,.5f);
+    if(deck13.DoorWay(fresh13)!=Way.Steps||deck13.DoorWidth(fresh13)!=8)throw new Exception("a new entrance takes the values of the tool panel");
+    var copy13=deck13.Copy();
+    if(copy13.entries[1].width!=2||copy13.entries[1].way!=2)throw new Exception("copy of an entrance");
+    deck13.SplitEdge(1,.5f);
+    if(deck13.entries.Count!=3||deck13.entries[1].width!=2||deck13.entries[1].way!=2)throw new Exception("a point in the edge keeps the settings");
+    // Two sides of one deck over flat land, each with its own way down.
+    var plan13=new Plan{height=3,parts=new List<Part>{new Part{points=new List<Vector2>{new(0,0),new(20,0),new(20,20),new(0,20)},
+        style=new Style{rim=0,entries=new List<Opening>{new Opening{edge=0,t=.5f,way=2,width=2},new Opening{edge=2,t=.5f,way=3,width=3},new Opening{edge=1,t=.5f,way=1}}}}}};
+    var land13=new Site{ground=_=>1f,dry=_=>true};
+    var links13=Stairs.Of(plan13,land13,out var aims13);
+    if(links13.Count!=3||Stairs.Kind(aims13[0])!="stairs"||Stairs.Kind(aims13[1])!="ramp"||Stairs.Kind(aims13[2])!="ramp"||aims13[0].width!=2||aims13[1].width!=3||aims13[2].width!=4)throw new Exception("ways of one contour "+links13.Count+string.Concat(aims13.ConvertAll(q=>" "+Stairs.Kind(q)+" "+q.width+" "+q.reason)));
+    // A ramp from 2.4 m would be longer than 12 m, so steps take over.
+    Stairs.Of(plan13,new Site{ground=_=>.6f,dry=_=>true},out aims13);
+    if(Stairs.Kind(aims13[1])!="stairs")throw new Exception("too long a ramp");
+    if(Stairs.Kind(null)!="none"||Stairs.Kind(new Aim{kind=AimKind.Ground,reason="x"})!="none")throw new Exception("no way");
+    Console.WriteLine("PASS every entrance keeps its own way and width, new ones take those of the tool panel");
+}
+{
+    var pick13=new DoorPick();
+    string Picked13(){string s="";for(int i=0;i<6;i++)if(pick13.Has(i))s+=i;return s;}
+    void Want13(string want){if(Picked13()!=want)throw new Exception("chosen entrances "+Picked13()+" instead of "+want);}
+    pick13.Click(1);Want13("1");pick13.Click(3);Want13("3");pick13.Click(3);Want13("");
+    if(pick13.Many)throw new Exception("one at a time until the tick is set");
+    pick13.Click(1);pick13.Switch();pick13.Click(3);pick13.Click(4);Want13("134");
+    if(pick13.Targets(3).Count!=3||pick13.Targets(0).Count!=1||pick13.Targets(0)[0]!=0)throw new Exception("targets of a setting");
+    pick13.Click(3);Want13("14");pick13.Drop(1);Want13("3");pick13.Click(5);pick13.Drop(0);Want13("24");
+    pick13.Trim(4);Want13("2");pick13.Click(0);pick13.Switch();Want13("2");pick13.Click(0);Want13("0");
+    Console.WriteLine("PASS several entrances are chosen at once and keep their numbers when one is removed");
+}
+{
+    // A ladder is the last resort of an exit: never next to a way down, never higher than 2.5 m, never into something.
+    Plan Deck13(float height,params Opening[] entries)=>new Plan{height=height,parts=new List<Part>{new Part{points=new List<Vector2>{new(0,0),new(20,0),new(20,20),new(0,20)},
+        style=new Style{rim=0,entries=new List<Opening>(entries)}}}};
+    var gate13=new Opening{edge=1,t=.5f,way=1};
+    Site Sea13(float bed,float level=0)=>new Site{ground=_=>bed,dry=_=>false,water=_=>level};
+    foreach(var (height,bed,stands,bottom) in new[]{(.15f,-5f,false,0f),(.16f,-5f,true,-.6f),(1f,-5f,true,-.6f),(2.5f,-5f,true,-.6f),(2.52f,-5f,false,0f),(1f,-.2f,true,-.3f)}){
+        var links=Stairs.Of(Deck13(height,gate13),Sea13(bed),out var aims);var ladder=aims[0].ladder;
+        if(links.Count!=0||ladder!=null!=stands||(Stairs.Kind(aims[0])=="ladder")!=stands||Ways.Of(links).Count!=(stands?1:0))throw new Exception("ladder over water at "+height+" "+aims[0].reason);
+        if(!stands)continue;
+        if(Math.Abs(ladder.bottom-bottom)>.001f||Math.Abs(ladder.drop-height)>.001f||aims[0].reason==null||aims[0].kind!=AimKind.None||aims[0].flight!=null)throw new Exception("foot of the ladder "+ladder.bottom);
+        float lowest=9,highest=-9;int blocks=0;
+        ladder.Build(item=>{
+            blocks++;float twice=0;
+            for(int i=0;i<item.top.Length;i++){
+                var q=item.top[i];var r=item.top[(i+1)%item.top.Length];twice+=q.x*r.z-r.x*q.z;
+                highest=Math.Max(highest,q.y);lowest=Math.Min(lowest,q.y-item.depth);
+                if(q.x<20||q.x>20+Ladder.Deep||Math.Abs(q.z-10)>Ladder.Wide*.5f+.001f)throw new Exception("ladder leaves its place "+q);
+            }
+            if(twice>=0||item.depth<=0||item.kind!=Timber.Beam)throw new Exception("face of the ladder");
+        });
+        if(blocks<3||Math.Abs(lowest-ladder.bottom)>.001f||highest<height)throw new Exception("height of the ladder");
+    }
+    // Land: stairs where they fit. Where a wall stands three metres off they do not, and a wall at the edge leaves nothing.
+    foreach(var (gap,kind) in new[]{(9f,"stairs"),(1.2f,"ladder"),(.3f,"none")}){
+        var land=new Site{ground=_=>.5f,dry=_=>true,obstacles=new List<List<Vector2>>{new(){new(20+gap,-5),new(21+gap,-5),new(21+gap,25),new(20+gap,25)}}};
+        Stairs.Of(Deck13(2,new Opening{edge=1,t=.5f,way=2}),land,out var aims);
+        if(Stairs.Kind(aims[0])!=kind)throw new Exception("wall at "+gap+": "+Stairs.Kind(aims[0])+" "+aims[0].reason);
+        if(kind=="ladder"&&Math.Abs(aims[0].ladder.bottom-.4f)>.001f)throw new Exception("ladder into the ground");
+    }
+    var walked=Sea13(-5);walked.lanes=new List<Lane>{new Lane{from=new(20.5f,-1,-5),to=new(20.5f,-1,25),width=1,id=7}};
+    Stairs.Of(Deck13(9,gate13),walked,out var high13);
+    if(high13[0].ladder!=null)throw new Exception("too high for a ladder");
+    var road13=Sea13(-5);road13.roads=new List<List<Vector2>>{new(){new(20.2f,-5),new(24,-5),new(24,25),new(20.2f,25)}};
+    Stairs.Of(Deck13(2,gate13),road13,out var beside13);
+    if(beside13[0].ladder!=null)throw new Exception("ladder on a road");
+    // The water is not known yet: wait, and tell the look with a ladder from the one without.
+    var early=Stairs.Of(Deck13(2,gate13),new Site{ground=_=>-5,dry=_=>null},out var wait13);
+    if(wait13[0].ladder!=null||!wait13[0].waiting)throw new Exception("water unknown");
+    var late=Stairs.Of(Deck13(2,gate13),Sea13(-5),out var there13);
+    if(Stairs.Text(early)==Stairs.Text(late)||Stairs.Text(late)!=Stairs.Text(Stairs.Of(Deck13(2,gate13),Sea13(-5,.02f)))||Stairs.Paths(there13)!="")throw new Exception("ladder is a part of the look and not of the paths");
+    if(Stairs.Of(Deck13(2),Sea13(-5)) is Ways none13&&none13.ladders.Count!=0)throw new Exception("no exit, no ladder");
+    // Next to another deck: its own water side gets one, the shared side never does.
+    var two13=Deck13(2,gate13,new Opening{edge=3,t=.5f});
+    two13.parts.Add(new Part{points=new List<Vector2>{new(20,0),new(21,0),new(21,20),new(20,20)},style=new Style{rim=0,level=-1.5f}});
+    Stairs.Of(two13,Sea13(-5),out var both13);
+    if(both13[0].ladder!=null||both13[1].ladder==null)throw new Exception("ladder beside a deck");
+    // Asked for, it stands on land with room for stairs too. Where it cannot, the exit gets what the mod would choose.
+    var ask13=new Opening{edge=1,t=.5f,way=4};
+    foreach(var (height,kind) in new[]{(.6f,"flat"),(1.5f,"ladder"),(3f,"ladder"),(3.1f,"stairs"),(9f,"none")}){
+        var links=Stairs.Of(Deck13(height,ask13),new Site{ground=_=>.5f,dry=_=>true},out var aims);
+        if(Stairs.Kind(aims[0])!=kind||Ways.Of(links).Count!=(kind=="ladder"?1:0)||kind=="ladder"&&(links.Count!=0||aims[0].flight!=null))throw new Exception("asked for a ladder at "+height+": "+Stairs.Kind(aims[0])+" "+aims[0].reason);
+    }
+    Stairs.Of(Deck13(2,ask13),Sea13(-5),out var sea13);if(Stairs.Kind(sea13[0])!="ladder")throw new Exception("asked for a ladder over water");
+    var tight13=new Site{ground=_=>.5f,dry=_=>true,obstacles=new List<List<Vector2>>{new(){new(20.3f,-5),new(21,-5),new(21,25),new(20.3f,25)}}};
+    Stairs.Of(Deck13(2,ask13),tight13,out var shut13);if(Stairs.Kind(shut13[0])!="none")throw new Exception("ladder into a wall");
+    Stairs.Of(Deck13(2,ask13),new Site{ground=_=>-5,dry=_=>null},out var dim13);if(!dim13[0].waiting||dim13[0].flight!=null)throw new Exception("asked for a ladder, water unknown");
+    // To another deck people walk, so a ladder is no answer there, whichever side asks.
+    foreach(bool own13 in new[]{false,true}){
+        var pair13=Deck13(2,new Opening{edge=1,t=.5f,way=own13?4:1});
+        pair13.parts.Add(new Part{points=new List<Vector2>{new(20,0),new(40,0),new(40,20),new(20,20)},style=new Style{rim=0,level=-1.5f,entries=new List<Opening>{new Opening{edge=3,t=.5f,way=own13?1:4}}}});
+        var between=Stairs.Of(pair13,Sea13(-5),out var pairs13);
+        if(between.Count!=1||Ways.Of(between).Count!=0||Stairs.Kind(pairs13[0])!="stairs")throw new Exception("ladder between decks "+Stairs.Kind(pairs13[0])+" "+pairs13[0].reason);
+    }
+    // Several at once keep their places in the list, and a new entrance takes the choice of the tool panel.
+    Stairs.Of(Deck13(2,ask13,new Opening{edge=0,t=.5f,way=2}),new Site{ground=_=>.5f,dry=_=>true},out var mix13);
+    if(mix13.Count!=2||Stairs.Kind(mix13[0])!="ladder"||Stairs.Kind(mix13[1])!="stairs")throw new Exception("order of the entrances");
+    if(new Style{climb=3}.NewDoor(0,.5f).way!=4||new Style().DoorWay(ask13)!=Way.Ladder)throw new Exception("ladder in the settings");
+    // An exit with a ladder changes nothing for walkers.
+    string Zone13(Plan plan,List<Link> links){var zone=ZoneLayout.Create(plan,false,links);var text=new System.Text.StringBuilder();foreach(var item in zone.walks)foreach(var q in item)text.Append(q);foreach(var item in zone.boundaries)foreach(var q in item)text.Append(q);if(text.Length==0)throw new Exception("no zone");return text.ToString();}
+    if(Zone13(Deck13(2,gate13),late)!=Zone13(Deck13(2,gate13),new List<Link>()))throw new Exception("walkers led to a ladder");
+    Console.WriteLine("PASS a ladder stands where it is asked for or nothing else fits, up to 2.5 m, into the water or the ground, and leads nobody");
+}
 Console.WriteLine("PASS click insert, perspective, all four sides, dragging priority, walking surface and cap");
 var frameStyle=new Style();
 int beams=0,braces=0;
@@ -1607,6 +1742,63 @@ Console.WriteLine("PASS the board color always tints the pier, old switched-off 
     Is(Math.Abs(shared7-1.00617f)<1e-4f&&Math.Abs(KnotGrain.Knot(.31f,1.02f,5,6,1,WoodMap.Long)-0.47554f)<1e-4f,"knots of the panel "+shared7+" "+KnotGrain.Knot(.31f,1.02f,5,6,1,WoodMap.Long));
     Console.WriteLine("PASS wood map: eight different tiles without a seam, a place of its own for every board, cut boards whole");
 }
+{
+    void Is(bool ok,string what){if(!ok)throw new Exception("Preview: "+what);}
+    // The tables of a whole map give the numbers of the plain formulas, up to rounding.
+    foreach(var (tu14,tv14) in new[]{(1,WoodMap.Long),(WoodMap.Long,1),(1,1)})foreach(int knots14 in new[]{0,1,5})foreach(int size14 in new[]{1,3,6}){
+        var field14=new KnotGrain.Field(knots14,size14,tu14,tv14);
+        for(int n=0;n<3000;n++){
+            float u14=n*.0137f%tu14,v14=n*.0291f%tv14;field14.At(u14,v14,out float wv14,out float dark14);
+            KnotGrain.Warp(u14,v14,knots14,size14,tu14,tv14,out _,out float plain14);
+            Is(Math.Abs(wv14-plain14)<2e-6f&&dark14==KnotGrain.Knot(u14,v14,knots14,size14,tu14,tv14),"knots by tables at "+u14+" "+v14);
+        }
+    }
+    // Smaller copies down to a single pixel, each the mean of four.
+    var spots14=new Color32[8*2];for(int i=0;i<spots14.Length;i++)spots14[i]=new Color32((byte)(i*10),7,(byte)(i%2*200),255);
+    var levels14=MipChain.Of(spots14,8,2);
+    Is(levels14.Length==4&&levels14[0]==spots14&&levels14[1].Length==4&&levels14[2].Length==2&&levels14[3].Length==1,"sizes of the smaller copies");
+    Is(levels14[1][0].r==(0+10+80+90+2)/4&&levels14[1][0].g==7&&levels14[1][0].b==100&&levels14[3][0].a==255,"mean of four");
+    // Every face looks away from its solid, and the normals and tangents are those of the triangles.
+    foreach(bool turned14 in new[]{false,true}){
+        var pen14=new MeshPen(8);var grain14=new Grain{turn=turned14,scale=1,tiles=turned14?new Vector2(8,1):new Vector2(1,8)};
+        var top14=new[]{new Vector3(0,3,0),new Vector3(0,3,.8f),new Vector3(5,3.4f,.8f),new Vector3(5,3.4f,0)};
+        pen14.Solid(top14,top14[0],BoardGrain.Length(top14),12,grain14,.2f,2,4);
+        pen14.Cylinder(new Vector3(9,3,9),.2f,4,10,6,5,grain14);
+        int all14=pen14.vertices.Count,faces14=0;
+        Is(all14==24+22&&pen14.normals.Count==all14&&pen14.tangents.Count==all14&&pen14.uv.Count==all14,"one normal, tangent and place for every corner");
+        Is(pen14.faces[2].Count==6&&pen14.faces[4].Count==30&&pen14.faces[6].Count==60,"colors of the faces");
+        foreach(var list in pen14.faces)for(int i=0;i<list.Count;i+=3){
+            faces14++;
+            Vector3 a=pen14.vertices[list[i]],b=pen14.vertices[list[i+1]],d=pen14.vertices[list[i+2]];
+            var face=Vector3.Cross(b-a,d-a).normalized;var middle=(a+b+d)/3;
+            bool round=middle.x>7;
+            Is(Vector3.Dot(face,middle-(round?new Vector3(9,middle.y,9):new Vector3(2.5f,3.1f,.4f)))>0,"a face looks into its solid");
+            for(int k=0;k<3;k++){
+                int at=list[i+k];var normal=pen14.normals[at];var tangent=pen14.tangents[at];var along14=new Vector3(tangent.x,tangent.y,tangent.z);
+                Is(Vector3.Dot(normal,face)>(round?.94f:.9999f)&&Math.Abs(normal.magnitude-1)<1e-4f,"normal of a face");
+                Is(Math.Abs(along14.magnitude-1)<1e-4f&&Math.Abs(Vector3.Dot(along14,normal))<1e-3f&&Math.Abs(tangent.w)==1,"tangent of a face");
+            }
+            // Along the tangent u grows and v stays.
+            var ua=pen14.uv[list[i]];var ub=pen14.uv[list[i+1]];var ud=pen14.uv[list[i+2]];
+            var way14=pen14.tangents[list[i]];var on=new Vector3(way14.x,way14.y,way14.z);
+            if(round||Math.Abs((ub.x-ua.x)*(ud.y-ua.y)-(ud.x-ua.x)*(ub.y-ua.y))<1e-9f)continue;
+            var e1=b-a;var e2=d-a;float g11=Vector3.Dot(e1,e1),g12=Vector3.Dot(e1,e2),g22=Vector3.Dot(e2,e2),r1=Vector3.Dot(on,e1),r2=Vector3.Dot(on,e2),g=g11*g22-g12*g12;
+            float s1=(r1*g22-r2*g12)/g,s2=(r2*g11-r1*g12)/g;
+            Is(s1*(ub.x-ua.x)+s2*(ud.x-ua.x)>0&&Math.Abs(s1*(ub.y-ua.y)+s2*(ud.y-ua.y))<1e-3f,"tangent follows the texture");
+        }
+        Is(faces14==12+20,"number of triangles");
+        pen14.Clear();Is(pen14.vertices.Count==0&&pen14.tangents.Count==0&&pen14.faces[4].Count==0,"clean for the next drawing");
+    }
+    // The same mirrored sign as the engine gives its own quad: normal towards the viewer, u to the right, v up.
+    var quad14=MeshPen.Tangent(new Vector3(0,0,0),new Vector3(0,1,0),new Vector3(1,1,0),new Vector2(0,0),new Vector2(0,1),new Vector2(1,1),new Vector3(0,0,-1));
+    Is(quad14==new Vector4(1,0,0,-1),"tangent of a plain quad "+quad14);
+    // A quick drawing may follow at once, a slow one leaves the game time, never more than a fifth of a second.
+    var pace14=new Pace();Is(pace14.Due(0),"the first drawing");
+    pace14.Took(10,.02f);Is(!pace14.Due(10.05f)&&pace14.Due(10.061f),"a pause by the cost");
+    pace14.Took(10,2);Is(!pace14.Due(10.19f)&&pace14.Due(10.21f),"the longest pause");
+    pace14.Took(10,0,.1f);Is(!pace14.Due(10.09f)&&pace14.Due(10.11f),"the least pause");
+    Console.WriteLine("PASS preview: textures by tables, faces with their own normals, a pause after a slow drawing");
+}
 KnotGrain.Warp(.2f,.2f,0,3,out float clearU,out float clearV);
 if(Math.Abs(clearU-.2f)>1e-5f||Math.Abs(clearV-.2f)>1e-5f)throw new Exception("No knots leave grain straight");
 KnotGrain.Center(2,out float knotU,out float knotV);
@@ -2043,7 +2235,7 @@ Console.WriteLine("PASS path width, rim fit and contour join");
     var railed=new Style{rail=true,rim=0,entryWidth=1.5f,openEntry=true,entries=new List<Opening>{new Opening{edge=1,t=.15f},new Opening{edge=3,t=.5f}}};
     var railSpans=RailPath.Intervals(railed,1,10,Passage.Cuts(rings9,0,low9,single9)[1]);
     bool Free(float at9)=>!railSpans.Exists(v9=>v9.x<at9&&v9.y>at9);
-    Is(Free(railed.Center(10,.15f))&&Free(5)&&!Free(3.5f)&&!Free(8)&&railed.entries.Count==2,"entrance beside the flight");
+    Is(Free(railed.Center(10,railed.entries[0]))&&Free(5)&&!Free(3.5f)&&!Free(8)&&railed.entries.Count==2,"entrance beside the flight");
     var fence=RailPath.Runs(low9,railed,Passage.Cuts(rings9,0,low9,single9));
     foreach(var run in fence)for(int i=1;i<run.Count;i++){
         var middle=(run[i]+run[i-1])*.5f;

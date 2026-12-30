@@ -15,17 +15,20 @@ namespace PierBuilder
         void SetPlacement(bool value){
             if(value&&shapes.Count==0&&Count<3){Status="Сначала поставьте три точки";return;}
             placing=value;candidate=-1;hoverEntry=-1;shown=false;dirty=true;drag=-1;InsertionMark=null;last=null;
-            if(value){DrawingEnabled=false;EditNodes=false;pathMode=false;}
+            if(value){if(Count==0)adding=false;DrawingEnabled=false;EditNodes=false;pathMode=false;}
             Status=value?PlaceHint:"";exitNote=null;
         }
-        const string PlaceHint="ЛКМ на краю — добавить вход. Повторный клик по входу — убрать его.";
+        const string PlaceHint="ЛКМ по краю — новый вход, по входу — его настройки. ПКМ по входу — убрать.";
         string exitNote;
         // What the exit under the pointer gets, when it is not what the player expects.
         void NoteExit(Style look){
             string note=null;int part=shapes.Count>0?Mathf.Clamp(activeContour,0,shapes.Count-1):0;
-            var aim=hoverEntry<0?null:previewAims?.Find(a=>a.part==part&&a.entry==hoverEntry);
-            if(aim?.reason!=null)note="Перехода не будет: "+char.ToLower(aim.reason[0])+aim.reason.Substring(1);
-            else if(look.Climb==Way.Ramp&&(aim?.flight?.kind==FlightKind.Stairs||aim?.flight?.kind==FlightKind.SmallSteps))note="Пандус здесь не помещается, будут ступени";
+            if(hoverEntry>=0){
+                var aim=previewAims?.Find(a=>a.part==part&&a.entry==hoverEntry);
+                note=ExitNote(look,look.entries[hoverEntry],aim);
+                if(aim?.ladder!=null)note="Здесь вертикальная лестница, жители по ней не ходят";
+                else if(note!=null)note=aim.reason!=null?"Перехода не будет: "+char.ToLower(note[0])+note.Substring(1):note+(Stairs.Kind(aim)=="ramp"?", будет пандус":", будут ступени");
+            }
             if(note==exitNote)return;
             exitNote=note;Status=note??PlaceHint;
         }
@@ -54,20 +57,21 @@ namespace PierBuilder
                 float length=(ring[(candidate+1)%nodes.Count]-ring[candidate]).magnitude;
                 hoverEntry=look.Hit(candidate,fraction,length);
             }
-            if(candidate>=0&&mouse.leftButton.wasPressedThisFrame){
-                if(hoverEntry>=0){
-                    look.entries.RemoveAt(hoverEntry);look.Ensure(nodes.Count);
+            if(hoverEntry>=0&&mouse.rightButton.wasPressedThisFrame){
+                DropDoor(look,hoverEntry,nodes.Count);hoverEntry=-1;
+                if(host!=null)style=look.Copy();
+                dirty=true;nextGateCheck=0;Status=look.openEntry?PlaceHint:"Укажите вход на краю пирса";
+            }else if(candidate>=0&&mouse.leftButton.wasPressedThisFrame){
+                if(hoverEntry>=0){if(doorPick.Many)doorPick.Click(hoverEntry);else doorPick.Only(hoverEntry);}
+                else{
+                    look.entries.Add(look.NewDoor(candidate,fraction));look.Ensure(nodes.Count);
                     if(host!=null)style=look.Copy();
-                    dirty=true;nextGateCheck=0;Status=look.openEntry?"Вход убран. ЛКМ — добавить, повторный клик — убрать.":"Укажите вход на краю пирса";
-                }else{
-                    look.entries.Add(new Opening{edge=candidate,t=fraction});look.Ensure(nodes.Count);
-                    if(host!=null)style=look.Copy();
-                    dirty=true;nextGateCheck=0;Status="Вход добавлен. ЛКМ на краю — ещё вход, повторный клик — убрать.";
+                    doorPick.Only(look.entries.Count-1);
+                    dirty=true;nextGateCheck=0;Status=PlaceHint;
                 }
             }
-            if(!dirty){NoteExit(look);return;}
-            if(preview==null)preview=new Structure(mats);
-            DrawPreview(null,draft.height);
+            if(!dirty||!PreviewDue){NoteExit(look);return;}
+            DrawPreview();
             if(Editing)store.Visible(editing,false);
             dirty=false;
         }
@@ -79,24 +83,24 @@ namespace PierBuilder
             look.Ensure(nodes.Count);
             var ring=look.Border(nodes);
             lines.Border(ring,draft.height+look.level,new Color(.69f,.86f,1,.95f));
-            void Mark(int edge,float t,Color color){
+            void Mark(int edge,float t,float width,Color color){
                 if(edge<0||edge>=nodes.Count)return;
                 var a=ring[edge];var span=ring[(edge+1)%nodes.Count]-a;
-                var center=a+span.normalized*look.Center(span.magnitude,t);
-                var half=span.normalized*Mathf.Min(span.magnitude,look.entryWidth)*.5f;
+                var center=a+span.normalized*Style.Center(span.magnitude,t,width);
+                var half=span.normalized*Mathf.Min(span.magnitude,width)*.5f;
                 lines.Gate(center-half,center+half,draft.height+look.level,color);
             }
             for(int i=0;i<look.entries.Count;i++){
                 var entry=look.entries[i];
                 float length=(ring[(entry.edge+1)%nodes.Count]-ring[entry.edge]).magnitude;
                 bool clash=look.Overlaps(i,length);
-                var color=clash?new Color(1,.28f,.19f):hoverEntry==i?new Color(1,.55f,.2f):new Color(1,.76f,.18f);
-                Mark(entry.edge,entry.t,color);
+                var color=clash?new Color(1,.28f,.19f):hoverEntry==i?new Color(1,.55f,.2f):doorPick.Has(i)?OpenDoor:new Color(1,.76f,.18f);
+                Mark(entry.edge,entry.t,look.DoorWidth(entry),color);
             }
             if(candidate>=0&&hoverEntry<0){
                 float length=(ring[(candidate+1)%nodes.Count]-ring[candidate]).magnitude;
                 var color=look.OverlapsNew(candidate,fraction,length)?new Color(1,.28f,.19f):new Color(.18f,.91f,1);
-                Mark(candidate,fraction,color);
+                Mark(candidate,fraction,look.entryWidth,color);
             }
         }
     }
