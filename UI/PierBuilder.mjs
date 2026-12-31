@@ -8,8 +8,8 @@
 import {warpKnotGrain,woodKnot,woodNoise} from "./PierBuilderKnotGrain.mjs";
 const R=window.React, h=R.createElement, api=window["cs2/api"], ui=window["cs2/ui"];
 const binding=api.bindValue("PierBuilder","state","{}");
-// overWater, moorStep, pileHeight and loungers have no value of their own: NaN means that the game did not send it.
-const defaults={overWater:NaN,moorPosts:true,guidePiles:true,pileHeight:NaN,moorStep:NaN,moorHeight:.6,loungers:NaN,loungerLayout:0,loungerStep:2.5,parasols:false,level:0,walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,railCross:false,railParts:false,railBar:false,railBaluster:false,railV:false,openEntry:true,railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,seatSpacing:5,skipChance:25,entryWidth:4,climb:0,posts:true,braceHeight:2.4,braces:true,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureSlot:0,textureColor:true,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
+// overWater, moorStep, pileHeight, turnWide and loungers have no value of their own: NaN means that the game did not send it.
+const defaults={overWater:NaN,moorPosts:true,guidePiles:true,pileHeight:NaN,turnWide:NaN,moorStep:NaN,moorHeight:.6,loungers:NaN,loungerLayout:0,loungerStep:2.5,parasols:false,level:0,walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,railCross:false,railParts:false,railBar:false,railBaluster:false,railV:false,openEntry:true,railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,seatSpacing:5,skipChance:25,entryWidth:4,climb:0,posts:true,braceHeight:2.4,braces:true,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureSlot:0,textureColor:true,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
 const presetTextures=[{name:"Мелкое",preset:true,photo:1,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:2,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:0,grain:3,knots:4,knotSize:3,noise:4,wave:3,sharp:4,scale:1},{name:"Кедр",preset:true,photo:0,grain:2,knots:2,knotSize:3,noise:2,wave:4,sharp:3,scale:1},{name:"Тик",preset:true,photo:0,grain:3,knots:1,knotSize:3,noise:5,wave:2,sharp:3,scale:1},{name:"Ясень",preset:true,photo:0,grain:1,knots:0,knotSize:3,noise:2,wave:5,sharp:4,scale:1}];
 const textureSrc=card=>card.photo===1?"woodFine.jpg":card.photo===2?"woodOak.jpg":"";
 const woodColors=[0xE3BE8A,0xAB7749,0x865332,0x593728,0x9D9485,0x485055,0xC56A3C,0xF0E0C4];
@@ -739,6 +739,7 @@ function Panel(){
    moorStep:[2,3,4,5,6,8,10],
    moorHeight:[.3,.45,.6,.8,1,1.2],
    pileHeight:[.5,1,1.5,2,2.5,3,4],
+   turnWide:[0,1.5,2.5,3,4,5,6,8],
    loungerStep:[1.5,2,2.5,3,4,5,6],
    railStep:railLook(s).baluster?[.20,.25,.30,.35,.40,.45,.50]:[.8,1.2,1.6,2,2.4,3],
    railPostStep:[.8,1.2,1.6,2,2.2,2.4,3],
@@ -1344,6 +1345,11 @@ function Panel(){
      icon("level",16),div("pb-increment",overWater!==null?shownOf(overWater,100,"см"):floats?"вода":shownOf(levelNow,1,"м"))),
    (!floats||overWater!==null)&&div("pb-levelarrows",levelArrow("chevronUp",floats?"Поднять понтон":"Поднять контур",1),levelArrow("chevronDown",floats?"Опустить понтон":"Опустить контур",-1)));
  const edgeTitle=moored?"Швартовка и мебель":"Перила и скамейки";
+ // Only a walkway has boards that turn with it.
+ const turnTitle="Доски по поворотам до",turnHint="Самая большая ширина дорожки, у которой доски поворачивают вместе с ней. 0 — не поворачивают";
+ const turnPart=t.walkway&&Number.isFinite(s.turnWide)&&(compact?div("pb-compactrow",cycle("turnWide",turnTitle,"walkway",s.turnWide,compactSteps.turnWide)):
+   h("div",{onMouseEnter:()=>setHint(turnHint),onMouseLeave:()=>setHint("")},
+     setting(caption("walkway",turnTitle),h(PierSlider,{key:"turnWide",field:"turnWide",rest:4,value:s.turnWide,min:0,max:8,step:.5,scale:1,unit:"м"}))));
  const deckParts=[
    fold(0,"Настил и контур",boardTurn,"",
      !compact&&(overWater!==null?h("div",{onMouseEnter:()=>setHint(waterHint),onMouseLeave:()=>setHint("")},
@@ -1359,6 +1365,7 @@ function Panel(){
      number("gap","Зазор между досками",.01,.10,.01,100,"см"),number("thickness","Толщина",.04,.4,.01,100,"см"),
      setting(caption("tone","Тон древесины"),
        h(PierSlider,{key:"tone",field:"tone",value:s.tone,min:-70,max:50,step:1,scale:1,unit:"%"}))],
+     turnPart,
      div("pb-boardrow",
        boardCube(0,s.color,picked===0),
        boards>1&&boardCube(1,s.color2,picked===1),

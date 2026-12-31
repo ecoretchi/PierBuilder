@@ -1317,6 +1317,16 @@ console.log("PASS rail preview draws without createImageData");
    samples["marina"].on=boats;delete pier.style.pileHeight;
   }
   pier.style.pileHeight=2;assert.deepEqual(press(look(true),"Высота свай"),["pileHeight:2.5"]);delete pier.style.pileHeight;
+  // The widest walkway whose boards turn: only at a walkway, and once the game sends it.
+  {
+   const deck=compact=>{const tree=show(samples["marina"],compact);if(compact)return tree;openFold("Настил и контур");return slots.Game();},title="Доски по поворотам до";
+   const has=compact=>{const tree=deck(compact);return flat(tree).includes(title)||buttons(tree).some(b=>String(b.props.title||"").startsWith(title));};
+   const was=pier.walkway;pier.walkway=true;for(const compact of [false,true])assert.ok(!has(compact),"no setting until the game sends it");
+   pier.style.turnWide=4;for(const compact of [false,true])assert.ok(has(compact),"the setting of a walkway");
+   assert.deepEqual(press(deck(true),title),["turnWide:5"]);
+   pier.walkway=false;for(const compact of [false,true])assert.ok(!has(compact),"a contour has no turns");
+   pier.walkway=was;delete pier.style.turnWide;
+  }
   // A pontoon has no overhang to set.
   const overhang=compact=>{const tree=show(samples["marina"],compact);if(!compact)openFold("Настил и контур");return buttons(compact?tree:slots.Game()).some(b=>String(b.props.title||"").startsWith("Вынос борта"))||flat(compact?tree:slots.Game()).includes("Вынос борта");};
   assert.ok(!overhang(true)&&!overhang(false),"no overhang at a pontoon");

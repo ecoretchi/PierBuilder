@@ -9,7 +9,7 @@ static class TurnBoardsCheck
     static float Area(IList<Vector2> p){float s=0;for(int i=1;i<p.Count-1;i++){var a=p[i]-p[0];var b=p[i+1]-p[0];s+=a.x*b.y-a.y*b.x;}return Math.Abs(s)*.5f;}
     internal static void Run(){
         void Is(bool ok,string what){if(!ok)throw new Exception("Boards at a turn: "+what);}
-        Style Look(bool across,float gap=.04f,float width=.85f)=>new Style{rim=0,gap=gap,width=width,boardTurn=across,openEntry=false,entries=new List<Opening>()};
+        Style Look(bool across,float gap=.04f,float width=.85f)=>new Style{turnWide=TurnBoards.Widest,rim=0,gap=gap,width=width,boardTurn=across,openEntry=false,entries=new List<Opening>()};
         Vector2 Way(float degrees)=>new Vector2(Mathf.Cos(degrees*Mathf.Deg2Rad),Mathf.Sin(degrees*Mathf.Deg2Rad));
         List<Vector2> Line(float start,params float[] legs){
             // length, turn, length, turn, length
@@ -53,7 +53,7 @@ static class TurnBoardsCheck
             }
         }
         var clock=System.Diagnostics.Stopwatch.StartNew();
-        foreach(float wide in new[]{1f,1.5f,2.4f,3f,4f})foreach(bool across in new[]{true,false})foreach(float width in new[]{.2f,.85f,1.5f}){
+        foreach(float wide in new[]{1f,1.5f,2.4f,3f,4f,6f,8f})foreach(bool across in new[]{true,false})foreach(float width in new[]{.2f,.85f,1.5f}){
             foreach(float bend in new[]{1f,3f,5.5f,10f,30f,45f,60f,90f,99f,101f,120f,135f,150f,170f})foreach(int side in new[]{1,-1}){
                 Test(Line(17,14,bend*side,14),wide,across,width,"bend "+bend*side);
                 foreach(float middle in new[]{.6f,2f,4.5f,9f}){
@@ -65,6 +65,13 @@ static class TurnBoardsCheck
         }
         Is(walks>1500&&wedges>1000,"too few walkways "+walks+" "+wedges);
 
+        // The widest walkway is a setting of the contour.
+        {
+            var axis=Line(0,20,40,20);bool Turns(float wide,float most){var look=Look(true);look.turnWide=most;return TurnBoards.Lay(WalkPath.Outline(axis,wide),axis,wide,look)!=null;}
+            Is(Turns(4,4)&&!Turns(4.1f,4)&&Turns(6,6)&&!Turns(2.4f,2)&&!Turns(1,0)&&Turns(8,8),"the widest walkway");
+            Is(new Style().turnWide==4&&TurnBoards.Fit(99)==8&&TurnBoards.Fit(-1)==0&&TurnBoards.Fit(float.NaN)==4&&TurnBoards.Fit(2.6f)==2.5f,"limits of the setting");
+            var saved=new Style{turnWide=99};saved.Ensure();Is(saved.turnWide==8&&saved.Copy().turnWide==8,"a saved setting");
+        }
         // The walkway of the picture: square boards behind the turn, no scraps, the last wedge as wide as it should be.
         {
             var axis=Line(14,12,-42,12);var ring=WalkPath.Outline(axis,2.4f);
@@ -101,7 +108,7 @@ static class TurnBoardsCheck
         {
             var axis=Line(0,12,40,12);var ring=WalkPath.Outline(axis,2.4f);
             Is(TurnBoards.Lay(ring,axis,2.4f,Look(true))!=null,"a walkway with a turn");
-            Is(TurnBoards.Lay(WalkPath.Outline(axis,4.5f),axis,4.5f,Look(true))==null,"a wide walkway");
+            Is(TurnBoards.Lay(WalkPath.Outline(axis,4.5f),axis,4.5f,new Style{boardTurn=true})==null,"a wide walkway");
             Is(TurnBoards.Lay(ring,new List<Vector2>(),2.4f,Look(true))==null&&TurnBoards.Lay(ring,null,0,Look(true))==null,"a contour");
             var straight=new List<Vector2>{new(0,0),new(10,0),new(20,0)};Is(TurnBoards.Lay(WalkPath.Outline(straight,2.4f),straight,2.4f,Look(true))==null,"a straight walkway");
             var moved=new List<Vector2>(ring);moved[1]+=new Vector2(.5f,.5f);Is(TurnBoards.Lay(moved,axis,2.4f,Look(true))==null,"an outline that has left its axis");

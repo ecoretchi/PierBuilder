@@ -147,12 +147,13 @@ namespace PierBuilder
         // What is on the water for the player to see and click: the places of the chosen contour alone,
         // or those of its neighbours would lie over them.
         internal List<Mark> Shown{get{
-            var all=Marks;var section=Chosen;
-            if(shown==null||shownFrom!=all||shownFor!=section){shown=all.FindAll(m=>m.section==section);shownFrom=all;shownFor=section;}
+            // By the id: the editor makes the sections anew on every drawing, and the lines may still hold the former ones.
+            var all=Marks;string id=Chosen?.id;
+            if(shown==null||shownFrom!=all||shownFor!=id){shown=all.FindAll(m=>m.section.id==id);shownFrom=all;shownFor=id;}
             return shown;
         }}
         List<Mark> shown,shownFrom;
-        MarinaSection shownFor;
+        string shownFor;
 
         // The place under the cursor. The caller tells where the cursor meets a level surface.
         internal Berth Under(Func<float,Vector2?> cursor){

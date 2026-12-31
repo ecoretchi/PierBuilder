@@ -102,7 +102,30 @@ static class PontoonRest
             raft.style.loungerLayout=0;raft.points=Rect(0,0,30,3);Is(Lounge.Of(plan,0,null)==null,"none on a narrow one");
             raft.points=Rect(0,0,30,5);raft.style.entries.Add(new Opening{edge=0,t=.5f,width=4});raft.style.openEntry=true;
             var parted=Lounge.Of(plan,0,null);Is(parted.seats.TrueForAll(s=>Math.Abs(s.at.x-15)>2.3f)&&parted.seats.Count<row,"a lounger before an entrance");
-            raft.floats=false;Is(Lounge.Of(plan,0,null)==null,"loungers on a pier");
+            raft.floats=false;Is(Lounge.Of(plan,0,null).seats.Count==parted.seats.Count,"the same loungers on a pier without benches");
+        }
+        // On a pier they leave a way to the benches at its sides, and the benches stay where they are.
+        {
+            int beside=0;
+            foreach(var shape in new[]{Rect(0,0,30,5),Rect(0,0,30,6.5f),Rect(0,0,30,8),Rect(0,0,9,40),Rect(0,0,60,24),shapes[4]})foreach(int seating in new[]{0,1,4,15})foreach(int layout in new[]{0,1,2})foreach(bool shade in new[]{false,true}){
+                var pier=Raft(shape);pier.floats=false;pier.style.seating=seating;var plan=new Plan{height=502,parts=new List<Part>{pier}};plan.Ensure();
+                List<Vector2> Benches(){var at=new List<Vector2>();Furnish.Layout(pier.style.Border(pier.points),pier.style,(c,u,w,d,b,y)=>{},bench=>{},(m,q,f)=>{at.Add(q);return true;});return at;}
+                var before=Benches();int paid=ParkQuote.Calculate(plan,pier.style).furnitureCost;
+                pier.style.loungers=7;pier.style.loungerLayout=layout;pier.style.parasols=shade;
+                var rest=Lounge.Of(plan,0,null);string at="pier "+shape[2]+" "+seating+" "+layout;
+                var after=Benches();Is(before.Count==after.Count&&before.TrueForAll(q=>after.Contains(q)),"the benches moved "+at);
+                if(seating==0)Is(rest!=null,"no loungers without benches "+at);
+                if(shape[2].y==8&&seating==1)Is(rest!=null&&before.Count>3,"loungers between benches "+at);
+                Is(ParkQuote.Calculate(plan,pier.style).furnitureCost==paid+(rest==null?0:rest.seats.Count*80+rest.shades.Count*60),"price on a pier "+at);
+                var zones=ZoneLayout.Create(plan,true,null);Is(zones!=null&&zones.walks.Count>=1,"the walk of a pier "+at);
+                if(rest==null)continue;
+                beside+=rest.seats.Count;
+                foreach(var s in rest.seats){
+                    Is(!zones.walks.Exists(w=>Picking.Contains(w,s.at))&&!zones.parks.Exists(w=>Picking.Contains(w,s.at)),"a lounger inside a zone "+at);
+                    foreach(var q in before)Is((q-s.at).magnitude>2.2f,"a lounger at a bench "+at);
+                }
+            }
+            Is(beside>500,"few loungers on piers "+beside);
         }
         foreach(float wide in new[]{5f,8f}){
             // A walkway: rows follow its bends, and the line people walk along goes around them.
@@ -196,6 +219,23 @@ static class PontoonRest
                 if(f.truss)Is(!aim.movable&&!aim.displaced&&f.Lower==1,at+"a gangway moved");
                 else Is(aim.movable&&(shift<1||!aim.displaced),at+"steps stay where they were put");
             }
+        }
+        // The editor fills the scene anew on every drawing while the layout stands: the chosen contour keeps its places on the screen.
+        {
+            var plan=Pair(0,14,Way.Steps);foreach(var part in plan.parts){part.boats.on=part.boats.started=true;part.boats.types.Add(Hull(7,2.5f));}
+            plan.parts[0].id="pier";
+            var scene=new MarinaScene{depth=_=>5};void Draw()=>MarinaSite.Fill(scene,plan.parts,plan.Level,null,null,_=>500);
+            Draw();var stock=BoatCatalog.Build(null);var panel=new MarinaPanel(scene,()=>stock);
+            foreach(var id in new[]{"pier","raft","pier"}){
+                panel.Follow(id);int before=panel.Shown.Count;Is(before>3&&panel.Shown.TrueForAll(m=>m.section.id==id),"places of the chosen contour "+id+" "+before);
+                for(int k=0;k<3;k++){
+                    Draw();Is(panel.Shown.Count==before,"places gone after drawing again "+id+" "+panel.Shown.Count);
+                    var mark=panel.Shown.Find(m=>m.berth!=null);var middle=(mark.points[0]+mark.points[2])*.5f;
+                    Is(panel.Under(_=>middle)==mark.berth,"a place that cannot be clicked "+id);
+                }
+                Is(ReferenceEquals(panel.Shown,panel.Shown),"kept between frames");
+            }
+            panel.Follow("");Is(panel.Shown.Count==0,"places without a chosen contour");
         }
         // It rocks so little that nobody standing on it is left in the air, and a big one less than a small one.
         foreach(float reach in new[]{2f,10f,40f,150f})for(float t=0;t<60;t+=.13f){

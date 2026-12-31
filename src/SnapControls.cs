@@ -63,10 +63,41 @@ namespace PierBuilder
             }
             return SnapContour(q);
         }
+        // A point held by an edge keeps its angle too: it stands where the two meet and does not slide along the edge.
+        // Match(raw) has been asked before, and its answer is still there when nothing is found.
+        bool HoldAngle(List<Vector2> nodes,int index,Vector2 raw,Vector2 site0,bool onContour,out Vector2 q){
+            q=raw;
+            bool onSite=site.Label!=null&&site.Axis.sqrMagnitude>.0001f;
+            if(!onSite&&(site.Label!=null||!onContour))return false;
+            bool fresh=index>=nodes.Count;
+            var angles=Snap.Angles(nodes,index,raw,right,angle45,fresh?startAxis:default,fresh?startAxis2:default);
+            if(angles.Count==0)return false;
+            var axis=site.Axis;float best=float.MaxValue;int corner=-1;
+            List<List<Vector2>> rings=null;
+            if(!onSite){rings=new List<List<Vector2>>();foreach(var part in shapes)if(part.points!=nodes)rings.Add(part.points);}
+            bool Edge(Vector2 near,out Vector2 at,out Vector2 way){at=Match(near);way=site.Axis;return site.Label!=null;}
+            foreach(var (from,dir) in angles){
+                Vector2 hit;
+                if(onSite?!Snap.Meet(nodes[from],dir,raw,site0,axis,Edge,out hit):!PathAim.Meet(rings,nodes[from],dir,raw,Snap.Reach(nodes[from],dir,raw),out hit))continue;
+                float d=(hit-raw).sqrMagnitude;
+                if(d<best){best=d;q=hit;corner=from;}
+            }
+            if(onSite)Match(corner<0?raw:q);
+            if(corner<0)return false;
+            along=across=diagB=-1;diagA=corner;
+            return true;
+        }
+        // Another contour is close enough to hold the point by its edge. Its corners hold by themselves.
+        bool OnContourEdge(List<Vector2> own,Vector2 raw){
+            var rings=new List<List<Vector2>>();
+            foreach(var part in shapes)if(part.points!=own)rings.Add(part.points);
+            return PathAim.Edge(rings,raw,ContourSnap,out var at,out _)&&!rings.Exists(ring=>ring.Contains(at));
+        }
         Vector2 MoveNode(int index,Vector2 raw,List<Vector2> ring=null){
             var nodes=ring??draft.points;
             diagA=diagB=-1;
             Vector2 found=Match(raw);
+            if(!grid&&HoldAngle(nodes,index,raw,found,OnContourEdge(nodes,raw),out var held))return held;
             if(!grid&&site.Label!=null)return found;
             var followed=Snap.Follow(nodes,index,raw,out int edgeA,out int edgeB,out bool caught);
             if(edgeA>=0||edgeB>=0){diagA=edgeA;diagB=edgeB;}

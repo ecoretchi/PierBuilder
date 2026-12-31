@@ -39,6 +39,8 @@ namespace PierBuilder
         public float moorStep=Afloat.PostStep,moorHeight=Afloat.PostHeight,loungerStep=Lounge.Rest;
         // Of the guide piles, over the deck.
         public float pileHeight=Afloat.PileTall;
+        // The widest walkway whose boards turn with it, 0 for none.
+        public float turnWide=TurnBoards.Narrow;
         // Set by the plan for a pontoon and never saved: it has no piles under its deck, so the rim means nothing there.
         internal bool afloat;
         // 1, 2 and 4 for the three models. The layout: 0 one row, 1 two rows, 2 like a chessboard.
@@ -77,7 +79,7 @@ namespace PierBuilder
             openEntry=entries.Count>0;
             if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
             level=FitLevel(level);overWater=Afloat.Fit(overWater);
-            moorStep=Afloat.FitStep(moorStep);moorHeight=Afloat.FitHeight(moorHeight);pileHeight=Afloat.FitPile(pileHeight);
+            moorStep=Afloat.FitStep(moorStep);moorHeight=Afloat.FitHeight(moorHeight);pileHeight=Afloat.FitPile(pileHeight);turnWide=TurnBoards.Fit(turnWide);
             loungers&=7;loungerLayout=Math.Max(0,Math.Min(2,loungerLayout));loungerStep=Lounge.Fit(loungerStep);
             if(string.IsNullOrEmpty(railFence))railFence=RailPath.DefaultFence;
             if(RailPath.BalusterFence(railFence)||RailPath.DiagonalFence(railFence)||(!railParts&&railFence==RailPath.CustomFence)){

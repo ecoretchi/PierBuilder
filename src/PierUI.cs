@@ -62,6 +62,10 @@ namespace PierBuilder
             public bool adding,doorsMany;public DoorMark[] doors;
             public bool pathMode;
             public float pathWidth;
+            // The chosen contour is a walkway, or one is being drawn.
+            public bool walkway;
+            // Loungers can stand on a pier too, so the panel shows their section.
+            public bool pierFurniture=true;
             public WoodPair[] styles;
             public string[] woodNames;
             public bool makingStyle;
@@ -252,7 +256,7 @@ namespace PierBuilder
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
                 area=selected?.Area??quote.area,height=clearLow,heightTop=clearHigh,
                 status=Status,alarm=Hints.Alarm(Status),surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
-                deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding||pathMode&&drawFloat,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,
+                deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding||pathMode&&drawFloat,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,walkway=pathMode||activeContour>=0&&activeContour<shapes.Count&&shapes[activeContour].axis?.Count>1,
                 textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide,
                 marina=selected==null?MarinaNow()?.State():null
             });
@@ -533,6 +537,7 @@ namespace PierBuilder
                     if(style.randomShades)style.shadeSeed=System.Environment.TickCount;
                     break;
                 case "boardTurn":style.boardTurn=!style.boardTurn;break;
+                case "turnWide":style.turnWide=TurnBoards.Fit(v);break;
                 case "textureTurn":style.textureTurn=!style.textureTurn;break;
                 case "postTextureTurn":style.Ensure();style.postTextureTurn=!style.postTextureTurn;break;
                 case "textureGrain":

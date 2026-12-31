@@ -54,7 +54,7 @@ namespace PierBuilder
                 Math.Max(1,(int)Math.Round(l0)),Math.Max(1,(int)Math.Round(l1)),
                 (float)w0,(float)w1,(int)Math.Round(r0),(int)Math.Round(r1),(int)Math.Round(c0),(int)Math.Round(c1));
         }
-        // Loungers and umbrellas of a pontoon.
+        // Loungers and umbrellas.
         static int Rest(Plan plan,int part){var rest=Lounge.Of(plan,part,null);return rest==null?0:rest.seats.Count*80+rest.shades.Count*60;}
         // Floats cost as much as piles, whatever the style says about posts.
         public static ParkQuote Calculate(List<Vector2> points,Style s,bool floats=false,int rest=0,float step=0){
@@ -74,7 +74,7 @@ namespace PierBuilder
                 furniture=0;seats=0;
                 Furnish.Layout(border,s,(a,b,c,d,e,f)=>{},bench=>{furniture+=bench?120:50;seats++;});
             }
-            if(floats){furniture=rest;seats=0;}
+            if(floats){furniture=rest;seats=0;}else furniture+=rest;
             // The posts along a pontoon cost far less than rails.
             float edge=floats?s.moorPosts?perimeter/Math.Max(2,step>0?step:s.moorStep)*30:0:s.rail?perimeter*12:0;
             int cost=(int)Math.Ceiling((1000+area*(s.posts||floats?30:22)+edge

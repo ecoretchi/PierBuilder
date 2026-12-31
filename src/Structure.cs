@@ -83,8 +83,11 @@ namespace PierBuilder
             if(part.floats){
                 text.Append('~');foreach(var ring in Beside(plan,index))Ring(ring);
                 foreach(var (at,half) in MarinaSite.Places(plan,index,links))text.Append(at.x.ToString("R")).Append(',').Append(at.y.ToString("R")).Append(' ').Append(half.ToString("R")).Append(';');
-                // The entrances of the others keep loungers away.
-                if(part.style.loungers!=0)for(int i=0;i<plan.parts.Count;i++)if(i!=index)foreach(var entry in plan.parts[i].style.entries??new List<Opening>())
+            }
+            // The entrances of the others keep loungers away, and a single row turns its back to the other decks.
+            if(part.style.loungers!=0)for(int i=0;i<plan.parts.Count;i++)if(i!=index){
+                Ring(plan.parts[i].points);
+                foreach(var entry in plan.parts[i].style.entries??new List<Opening>())
                     text.Append(i).Append('@').Append(entry.edge).Append(' ').Append(entry.t.ToString("R")).Append(' ').Append(entry.width.ToString("R")).Append(';');
             }
             for(int i=0;i<rings.Count;i++)if(i!=index&&rings[i].Count>0){
@@ -251,7 +254,7 @@ namespace PierBuilder
                             Cylinder(q,h+style.moorHeight,Afloat.PostRadius,style.moorHeight+style.thickness*.5f,10,brace);
                             Fitting(Collar(q,Afloat.PostRadius+.02f,style.moorHeight+.04f),h,Metal);
                         }
-                        Relax(Lounge.Of(plan,partIndex,links),native,Piece);
+                        // Loungers come after the benches, whose numbers in a save stay the same.
                     }
                     var furnish=style;
                     // The edge of a pontoon belongs to the posts and its middle to the loungers.
@@ -264,6 +267,7 @@ namespace PierBuilder
                         bench=>{Seats++;if(bench)Benches++;},native,
                         (c,u,w,d,b,y)=>Piece(c,u,w,d,b,y,tint+1),cuts,
                         (from,to,y0,y1)=>RailBeam(from,to,h+y0,h+y1,.055f,.055f,tint+1),Passage.Zones(links,partIndex),Passage.Cuts(rings,partIndex,border,links));
+                    Relax(Lounge.Of(plan,partIndex,links),native,Piece);
                 }
                 Pour(view.mesh);
                 view.floats=part.floats;

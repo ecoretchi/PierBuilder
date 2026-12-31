@@ -35,6 +35,8 @@ namespace PierBuilder
         OverlayRenderSystem.Buffer buffer;
         readonly Vector3 camera;
         static readonly Color White=new Color(1,1,1,.83f);
+        // Around a built pier, so the deck under it stays visible.
+        static readonly Color Outline=new Color(1,1,1,.4f);
         static readonly Color Blue=new Color(.69f,.86f,1,.95f);
         static readonly Color Green=new Color(.28f,.92f,.38f,.95f);
         static readonly Color Red=new Color(1,.28f,.19f,.95f);
@@ -124,9 +126,9 @@ namespace PierBuilder
         }
         internal void Draw(PierTool t){
             var selected=t.Selected;var hovered=t.Hovered;
-            if(selected!=null)for(int i=0;i<selected.Borders.Count;i++)Border(selected.Borders[i],selected.Plan.Level(i),t.Removing?Red:White,3);
+            if(selected!=null)for(int i=0;i<selected.Borders.Count;i++)Border(selected.Borders[i],selected.Plan.Level(i),t.Removing?Red:Outline,3);
             if(hovered!=null&&hovered!=selected)
-                for(int i=0;i<hovered.Borders.Count;i++)Border(hovered.Borders[i],hovered.Plan.Level(i),t.Removing?Red:selected==null?White:Blue,3);
+                for(int i=0;i<hovered.Borders.Count;i++)Border(hovered.Borders[i],hovered.Plan.Level(i),t.Removing?Red:selected==null?Outline:Blue,3);
             if(!t.Active||selected!=null)return;
             if(t.zonePreview!=null)
                 for(int i=0;i<t.zonePreview.boundaries.Count;i++)

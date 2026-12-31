@@ -65,6 +65,12 @@ namespace PierBuilder
             along=across=diagA=diagB=-1;
             return to;
         }
+        // The angle and the edge under the cursor together. A corner under the cursor wins over both.
+        bool HoldDrawn(Vector2 raw,Vector2 candidate,Vector2 pos,ref Vector2 q){
+            int corner=PointUnder(pos,out int ring,out _,out _);
+            if(corner>=0||!HoldAngle(draft.points,Count,raw,candidate,ring>=0||OnContourEdge(draft.points,raw),out var held))return false;
+            q=held;return true;
+        }
         void PointInput(Mouse mouse,Vector2 pos){
             if(dirty)last=null;
             if(mouse.rightButton.wasPressedThisFrame){
@@ -95,8 +101,9 @@ namespace PierBuilder
                     var screen=cam.WorldToScreenPoint(First);
                     if(Count>=3 && screen.z>0 && ((Vector2)screen-pos).magnitude<=(magnet?14:5))raw=p[0];
                     q=Snap.Resolve(p,raw,right,grid,magnet,out closing,lengthStep,angle45,Count==1?startAxis:default,Count==1?startAxis2:default);
+                    Vector2 candidate=raw;
                     if(!closing&&!grid){
-                        var candidate=Match(raw);
+                        candidate=Match(raw);
                         if(site.Label!=null)q=candidate;
                     }
                     if(!closing)q=SnapContour(q);
@@ -110,7 +117,7 @@ namespace PierBuilder
                         q=Snap.Resolve(p,raw,false,grid,magnet,out closing,lengthStep,true);
                         diagA=Count-1;along=across=-1;
                     }
-                    if(!closing)q=HoldOn(SnapContour(q),pos);
+                    if(!closing&&!(!grid&&HoldDrawn(raw,candidate,pos,ref q)))q=HoldOn(SnapContour(q),pos);
                     if(Count>=3&&((raw-p[0]).sqrMagnitude<=ContourSnap*ContourSnap||(q-p[0]).sqrMagnitude<.09f)){closing=true;q=p[0];}
                     if((q-p[0]).sqrMagnitude>65536){Status="Предел от начала — 256 м";return;}
                 }

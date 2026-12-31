@@ -126,6 +126,40 @@ namespace PierBuilder
             }
             return false;
         }
+        // The set angles the cursor is at, seen from the two neighbours of a point. index==p.Count is a point not placed yet.
+        internal static List<(int corner,Vector2 dir)> Angles(List<Vector2> p,int index,Vector2 cursor,bool right,bool diagonal,Vector2 basis=default,Vector2 basis2=default){
+            var found=new List<(int,Vector2)>();int n=p.Count;bool fresh=index>=n;
+            void Add(int corner,Vector2 way,float reach,bool both){
+                var delta=cursor-p[corner];float length=delta.magnitude;
+                if(length<.3f||way.sqrMagnitude<.0001f)return;
+                var dir=delta/length;
+                if(!(right&&Square(way,delta,ref dir,ref length))&&!(diagonal&&Diagonal(way,delta,out dir)))return;
+                // Straight back over the edge before is no place for a point.
+                if(!both&&Vector2.Dot(dir,way.normalized)<-.999f)return;
+                if(Aside(p[corner],dir,cursor)<=reach)found.Add((corner,dir));
+            }
+            if(n==0)return found;
+            if(n==1){if(fresh){Add(0,basis,float.MaxValue,true);Add(0,basis2,float.MaxValue,true);}return found;}
+            int prev=(index+n-1)%n;Add(prev,p[prev]-p[(prev+n-1)%n],float.MaxValue,false);
+            // The other neighbour holds only close to its line, or no place would be left between the two.
+            if(n>=3){int next=fresh?0:(index+1)%n;Add(next,p[next]-p[(next+1)%n],1.6f,false);}
+            return found;
+        }
+        static float Aside(Vector2 from,Vector2 dir,Vector2 q)=>Math.Abs(dir.x*(q.y-from.y)-dir.y*(q.x-from.x));
+        // How far from the cursor the line of an angle may meet an edge.
+        internal static float Reach(Vector2 from,Vector2 dir,Vector2 cursor)=>PathAim.Reach+2*Aside(from,dir,cursor);
+        // Where the line of an angle meets an edge that may be curved: edge gives the nearest place on it and its direction there.
+        internal delegate bool Nearest(Vector2 q,out Vector2 at,out Vector2 axis);
+        internal static bool Meet(Vector2 from,Vector2 dir,Vector2 cursor,Vector2 at,Vector2 axis,Nearest edge,out Vector2 hit){
+            hit=cursor;float reach=Reach(from,dir,cursor);
+            for(int i=0;i<4;i++){
+                if(axis.sqrMagnitude<.0001f||!Cross(from,dir,at,axis.normalized,out hit))return false;
+                if(Vector2.Dot(hit-from,dir)<.3f||(hit-cursor).magnitude>reach)return false;
+                if(!edge(hit,out at,out axis))return false;
+                if((at-hit).sqrMagnitude<.0001f)return true;
+            }
+            return (at-hit).sqrMagnitude<.0025f;
+        }
         internal static Vector2 Resolve(List<Vector2> p,Vector2 cursor,bool right,bool grid,bool magnet,out bool close,int step=8,bool diagonal=false,Vector2 basis=default,Vector2 basis2=default)
         {
             int n=p.Count;

@@ -46,6 +46,30 @@ Console.WriteLine("PASS 45 degree guides from neighboring corners");
 var edgeRing=new List<Vector2>{new(0,4),new(2,2),new(6,2),new(8,0)};
 var guided=Snap.Follow(edgeRing,2,new Vector2(4.1f,.05f),out fromA,out fromB,out bool caughtEdge);
 if(!caughtEdge||fromA!=1||fromB>=0||Math.Abs(guided.x+guided.y-4)>.05f)throw new Exception("Neighbor edge guide");
+{
+    // A point on an edge keeps its angle: straight, slanted and curved edges, a new point and a moved one.
+    void Holds(bool ok,string what){if(!ok)throw new Exception("Angle on an edge: "+what);}
+    Snap.Nearest Straight(Vector2 a,Vector2 way)=>(Vector2 q,out Vector2 at,out Vector2 axis)=>{axis=way.normalized;at=a+axis*Vector2.Dot(q-a,axis);return true;};
+    Snap.Nearest Round(Vector2 o,float r)=>(Vector2 q,out Vector2 at,out Vector2 axis)=>{var d=(q-o).normalized;at=o+d*r;axis=new Vector2(-d.y,d.x);return true;};
+    var drawn=new List<Vector2>{new(20,20),new(0,20),new(0,0)};
+    foreach(var (edge,name) in new[]{(Straight(new(20,0),new(0,1)),"straight"),(Straight(new(20,0),new(.4f,1)),"slanted"),(Round(new(60,5),40),"curved")})
+    foreach(float off in new[]{-2.5f,-1,-.2f,.3f,1.2f,2.5f}){
+        edge(new Vector2(20,off),out var near,out _);var raw=near+new Vector2(.4f,0);edge(raw,out near,out var way);
+        var angles=Snap.Angles(drawn,3,raw,true,true);Holds(angles.Exists(o=>o.corner==2),name+" sees the angle "+off);
+        var (from,dir)=angles.Find(o=>o.corner==2);
+        Holds(Snap.Meet(drawn[from],dir,raw,near,way,edge,out var hit)&&Math.Abs(hit.y)<.001f,name+" keeps the angle "+off+" "+hit);
+        edge(hit,out var on,out _);Holds((on-hit).magnitude<.05f,name+" stays on the edge "+off);
+    }
+    Holds(Snap.Angles(drawn,3,new(17,8),true,true).Count==0,"free between the angles");
+    Holds(Snap.Angles(drawn,3,new(20,0),false,false).Count==0,"nothing when both are off");
+    Holds(Snap.Angles(drawn,3,new(20.5f,9),true,false).Exists(o=>o.corner==0),"the first point holds its angle too");
+    var ringed=new List<Vector2>{new(20,20),new(0,20),new(0,0),new(20,3)};
+    Holds(Snap.Angles(ringed,3,new(20,1),true,true).Exists(o=>o.corner==2&&Math.Abs(o.dir.y)<.001f),"a moved point");
+    // The edge ends before the angle, or runs along it: the point stays where the edge holds it.
+    Snap.Nearest shortEdge=(Vector2 q,out Vector2 at,out Vector2 axis)=>{axis=new(0,1);at=new(20,Math.Max(1,q.y));return true;};
+    Holds(!Snap.Meet(new(0,0),new(1,0),new(20,1.4f),new(20,1.4f),new(0,1),shortEdge,out _),"past the end of the edge");
+    Holds(!Snap.Meet(new(0,0),new(1,0),new(20,.5f),new(20,.5f),new(1,0),Straight(new(0,.5f),new(1,0)),out _),"along the edge");
+}
 var away=Snap.Follow(edgeRing,2,new Vector2(5,3),out fromA,out fromB,out caughtEdge);
 if(caughtEdge||Math.Abs(away.x-5)>.001f)throw new Exception("Far from edge guide");
 var drop=new Style{entries=new List<Opening>{new Opening{edge=1,t=.5f},new Opening{edge=3,t=.25f}}};

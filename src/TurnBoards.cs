@@ -16,7 +16,9 @@ namespace PierBuilder
             // row picks the colour, seed the place in the texture.
             internal int row,seed;
         }
-        internal const float Narrow=4,Whole=1.5f;
+        internal const float Narrow=4,Widest=8,Whole=1.5f;
+        // The setting goes by half a metre, up to the widest walkway there is.
+        internal static float Fit(float wide)=>float.IsNaN(wide)||float.IsInfinity(wide)?Narrow:Mathf.Clamp((float)Math.Round(wide*2)*.5f,0,Widest);
         // Degrees: a smaller turn is as good as straight, a sharper one would make a long thin wedge.
         internal const float Slight=5,Sharp=100;
         // The outline is that of the axis, but for its ends, which may be cut along a contour.
@@ -25,7 +27,7 @@ namespace PierBuilder
         // Null when the boards should lie the way they do everywhere else.
         internal static List<Board> Of(Part part)=>part.style==null?null:Lay(part.points,part.axis,part.pathWidth,part.style);
         internal static List<Board> Lay(List<Vector2> ring,List<Vector2> axis,float wide,Style style){
-            if(axis==null||ring==null||wide<=0||wide>Narrow+.001f)return null;
+            if(axis==null||ring==null||wide<=0||wide>style.turnWide+.001f)return null;
             var line=new List<Vector2>();
             foreach(var q in axis)if(line.Count==0||(q-line[line.Count-1]).sqrMagnitude>.01f)line.Add(q);
             int n=line.Count;

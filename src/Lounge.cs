@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace PierBuilder
 {
-    // Sun loungers along the middle of a pontoon. What is drawn, what is built and where people walk all ask here,
+    // Sun loungers along the middle of a pontoon or a pier. What is drawn, what is built and where people walk all ask here,
     // that is why they agree. Nothing here knows of the game.
     internal sealed class Lounge
     {
@@ -46,19 +46,20 @@ namespace PierBuilder
         // links: the passages of the plan, null while they are not known.
         internal static Lounge Of(Plan plan,int index,List<Link> links){
             var part=plan.parts[index];var style=part.style;
-            if(!part.floats||style.loungers==0||part.points.Count<3)return null;
+            if(style.loungers==0||part.points.Count<3)return null;
             style.Ensure(part.points.Count);
             if(style.Error(part.points)!=null)return null;
             var ring=style.Border(part.points);
             bool path=part.axis!=null&&part.axis.Count>1&&part.pathWidth>0;
             var keep=Keep(plan,index,ring,links,path?part.pathWidth:Rest);
+            var benches=part.floats?new List<List<Vector2>>():Benches(plan,index,ring,links);
             var lines=path?new List<List<Vector2>>{Clean(part.axis)}:Middles(ring);
             Lounge best=null;
             foreach(bool pair in style.loungerLayout==0?new[]{false}:new[]{true,false}){
                 foreach(var one in lines){
                     if(one.Count<2)continue;
                     var next=new Lounge(one);
-                    next.Fill(plan,index,ring,keep,pair);
+                    next.Fill(plan,index,ring,keep,benches,pair);
                     if(next.seats.Count>(best?.seats.Count??0))best=next;
                 }
                 if(best!=null)break;
@@ -72,6 +73,23 @@ namespace PierBuilder
             var clean=new List<Vector2>();
             foreach(var q in axis)if(clean.Count==0||(q-clean[clean.Count-1]).magnitude>.1f)clean.Add(q);
             return clean;
+        }
+        // The strips along the sides of a pier where its benches stand, as deep as people keep off them.
+        static List<List<Vector2>> Benches(Plan plan,int index,List<Vector2> ring,List<Link> links){
+            var strips=new List<List<Vector2>>();var style=plan.parts[index].style;
+            if(style.seating==0)return strips;
+            var shared=Passage.Openings(plan.Rings(index),index,ring,links);
+            var stretches=Seating.Stretches(ring,style,shared);
+            if(stretches==null){
+                stretches=new List<Vector2>[ring.Count];
+                for(int i=0;i<ring.Count;i++)stretches[i]=new List<Vector2>{new Vector2(0,(ring[(i+1)%ring.Count]-ring[i]).magnitude)};
+            }
+            float turn=Flight.Turn(ring)>0?1:-1;
+            foreach(var line in Seating.Lines(ring,style,stretches,shared))for(int i=1;i<line.Count;i++){
+                var u=(line[i]-line[i-1]).normalized;var deep=new Vector2(-u.y,u.x)*(turn*Seating.Taken);
+                if((line[i]-line[i-1]).magnitude>.01f)strips.Add(new List<Vector2>{line[i-1],line[i],line[i]+deep,line[i-1]+deep});
+            }
+            return strips;
         }
         // Floor before the entrances and the passages.
         static List<List<Vector2>> Keep(Plan plan,int index,List<Vector2> ring,List<Link> links,float deep){
@@ -132,7 +150,7 @@ namespace PierBuilder
             var n=new Vector2(-u.y,u.x)*across;u*=along;
             return new List<Vector2>{p-u-n,p-u+n,p+u+n,p+u-n};
         }
-        void Fill(Plan plan,int index,List<Vector2> ring,List<List<Vector2>> keep,bool pair){
+        void Fill(Plan plan,int index,List<Vector2> ring,List<List<Vector2>> keep,List<List<Vector2>> benches,bool pair){
             var style=plan.parts[index].style;
             half=pair?Long+Heads*.5f:Long*.5f;
             bool Free(float s){
@@ -141,7 +159,7 @@ namespace PierBuilder
                     At(Math.Max(0,s-Wide),out _,out var before);At(Math.Min(Length,s+Wide),out _,out var after);
                     if(Vector2.Dot(before,after)<Bend)return false;
                 }
-                return Join.Covers(ring,Piece(p,u,Slim,half+Aisle))&&!Passage.Meets(Piece(p,u,Slim,half+Slim).ToArray(),keep);
+                return Join.Covers(ring,Piece(p,u,Slim,half+Aisle))&&!Passage.Meets(Piece(p,u,Slim,half+Aisle).ToArray(),benches)&&!Passage.Meets(Piece(p,u,Slim,half+Slim).ToArray(),keep);
             }
             // One row looks away from the decks beside it.
             At(Length*.5f,out var middle,out var way);
