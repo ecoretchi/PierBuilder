@@ -41,3 +41,5 @@ Bump the project version, verify the ModId, then run:
 The script selects `NewVersion` when the stored ModId is nonempty, and `Publish` otherwise. If an upload fails, check whether Paradox has already created the listing before attempting a second first upload.
 
 When testing a subscribed release, disable or move aside the local development copy of PierBuilder first to avoid loading it instead of the downloaded version. Normal local builds and installs do not upload to Paradox Mods.
+
+The panel pictures `06` to `09` are taken from the live panel in English: `node tools/ReadmeShots.mjs en`. Run it again after the panel changes.

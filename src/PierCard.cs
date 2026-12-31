@@ -58,7 +58,7 @@ namespace PierBuilder
                 if(pier.Id!=id||!Nameable(pier))continue;
                 text=(text??"").Replace("\r","").Replace("\n","").Trim();
                 if(text.Length>64)text=text.Substring(0,64);
-                Names.SetCustomName(surfaces[id],text=="Пирс № "+id?"":text);
+                Names.SetCustomName(surfaces[id],text=="Пирс № "+id||text==Words.Of("Пирс № "+id)?"":text);
                 return;
             }
         }

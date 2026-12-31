@@ -109,7 +109,7 @@ namespace PierBuilder
                 }
             }
             string name=NameOf(item);
-            if(name.Length==0)name="Пирс № "+item.Id;
+            if(name.Length==0)name=Words.Of("Пирс № "+item.Id);
             if(!Names.TryGetCustomName(gate,out var old)||old!=name)Names.SetCustomName(gate,name);
         }
         // The game can still select it, for one by a click on where a visitor is going. Then the card of the pier opens, not the game's panel.

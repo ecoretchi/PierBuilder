@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {inflateSync} from "node:zlib";
+import {readFileSync} from "node:fs";
 let state={},page=0,events=[];
 const panelHooks=[];let panelHook=0;
 const resetPanel=()=>{panelHooks.length=0;panelHook=0;};
@@ -9,11 +10,31 @@ globalThis.window={React:{Component:class {},
  useState:panelState,
  useRef:value=>({current:value}),
  useEffect:()=>{}
-},"cs2/api":{bindValue:()=>1,useValue:()=>JSON.stringify(state),trigger:(group,key,val)=>events.push(val)},"cs2/ui":{FloatingButton:"floating"}};
+},"cs2/api":{bindValue:(group,name)=>name,useValue:()=>JSON.stringify(state),trigger:(group,key,val)=>events.push(val)},"cs2/ui":{FloatingButton:"floating"}};
 const mod=await import("../UI/PierBuilder.mjs");
 const {knotCenter,warpKnotGrain,woodKnot}=await import("../UI/PierBuilderKnotGrain.mjs");
 const slots={};
-mod.default({append:(name,component)=>slots[name]=()=>{panelHook=0;return component().children[0].tag()}});
+// Everything the tests show is shown in English as well, and nothing of it may stay Russian but the names given below.
+const english=JSON.stringify({words:JSON.parse(readFileSync(new URL("../lang/en.json",import.meta.url),"utf8"))}),shownBefore=new Set(),untold=new Set();
+const inEnglish=draw=>{
+ const api=window["cs2/api"],own=api.useValue,key=JSON.stringify([state,panelHooks]);
+ if(shownBefore.has(key))return;
+ shownBefore.add(key);
+ api.useValue=name=>name==="words"?english:own(name);
+ const look=node=>{
+  if(typeof node==="string"){if(/[А-Яа-яЁё]/.test(node))untold.add(node);return;}
+  if(Array.isArray(node))return node.forEach(look);
+  if(!node||typeof node!=="object")return;
+  if(typeof node.tag==="string")for(const name of ["title","placeholder"])look(node.props?.[name]);
+  look(node.children);
+ };
+ try{look(draw())}finally{api.useValue=own;mod.language.speak("{}")}
+};
+mod.default({append:(name,component)=>slots[name]=()=>{
+ const draw=()=>{panelHook=0;return component().children[0].tag()},view=draw();
+ if(name==="Game"&&view)inEnglish(draw);
+ return view;
+}});
 assert.equal(slots.GameTopLeft(),null);assert.equal(slots.Game(),null);
 state={ready:true,active:true,count:0,style:{posts:true,tone:0,width:.3,rim:.3,gap:.01,thickness:.2,diameter:.3,spacing:5,color:1,rail:true,railHeight:1,openEntry:true,entryWidth:4,seating:1,seatSpacing:4}};
 const buttons=n=>!n?.children?[]:[...(n.tag==="button"?[n]:[]),...n.children.flatMap(buttons)];
@@ -45,7 +66,7 @@ for(const broken of [undefined,null,{}, {width:null, gap:"?",color:null}]){
 window["cs2/api"].useValue=()=>"{";
 assert.equal(slots.Game(),null);
 console.log("PASS missing style, null style, partial data and malformed JSON");
-import {existsSync,readFileSync} from "node:fs";
+import {existsSync} from "node:fs";
 window["cs2/api"].useValue=()=>JSON.stringify(state);
 const sources=new Set();
 function check(node){
@@ -1431,3 +1452,7 @@ console.log("PASS rail preview draws without createImageData");
  resetPanel();
  console.log("PASS marina settings: "+seen+" views of the shared states, both panels, empty states, ordinary piers untouched");
 }
+const givenNames=/Стиль \d|Причал|Старый причал|^Понтон лежит на суше$/;
+assert.ok(shownBefore.size>200,"views in English "+shownBefore.size);
+assert.deepEqual([...untold].filter(text=>!givenNames.test(text)),[],"Russian left in the English panel");
+console.log("PASS "+shownBefore.size+" views of the panel in English");

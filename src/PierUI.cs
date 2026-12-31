@@ -8,7 +8,7 @@ namespace PierBuilder
 {
     public partial class PierUI : UISystemBase
     {
-        ValueBinding<string> binding;
+        ValueBinding<string> binding,words;
         string previous;
         // The whole state is written anew each time, prices and all, so ten times a second is enough. A command shows at once.
         const float Rest=.1f;
@@ -16,6 +16,8 @@ namespace PierBuilder
         protected override void OnCreate(){
             base.OnCreate();
             AddBinding(binding=new ValueBinding<string>("PierBuilder","state","{}"));
+            Language.Follow();
+            AddBinding(words=new ValueBinding<string>("PierBuilder","words",Language.Json));
             AddBinding(new TriggerBinding<string>("PierBuilder","action",Dispatch));
         }
         void Dispatch(string action){
@@ -28,6 +30,7 @@ namespace PierBuilder
             WoodTexture.Finish();
             if(UnityEngine.Time.unscaledTime<next)return;
             next=UnityEngine.Time.unscaledTime+Rest;
+            if(Language.Follow())words.Update(Language.Json);
             var t=PierTool.Instance;
             string json=t!=null && t.Ready?t.State():"{}";
             if(json!=previous){binding.Update(json);previous=json;}

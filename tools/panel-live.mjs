@@ -59,9 +59,18 @@ function marinaCommand(m,name,value){
   else if(name==="size"){const all=m.boats.filter(item=>item.size===value),on=!all.some(item=>item.picked);for(const item of all)item.picked=on;}
   for(const size of m.sizes)size.picked=m.boats.filter(item=>item.size===size.id&&item.picked).length;
 }
+// The language of the panel: ?lang=en takes lang/en.json, as the game does. The choice stays in the address.
+const tongue=new URLSearchParams(location.search).get("lang")||"ru";
+const dictionary=tongue==="ru"?null:await fetch("/lang/"+tongue+".json",{cache:"no-store"}).then(answer=>answer.ok?answer.json():null).catch(()=>null);
+const words=dictionary?JSON.stringify({words:dictionary}):"{}";
+const tongues=document.getElementById("lang");
+if(tongues){
+  tongues.value=dictionary?tongue:"ru";
+  tongues.onchange=()=>{const at=new URL(location.href);at.searchParams.set("lang",tongues.value);location.href=at.href;};
+}
 window["cs2/api"]={
-  bindValue:()=>1,
-  useValue:()=>JSON.stringify(state),
+  bindValue:(group,name)=>name,
+  useValue:name=>name==="words"?words:JSON.stringify(state),
   trigger:(group,key,command)=>{
     if(key!=="action"||command==="over"||command==="out")return;
     const parts=String(command).split(":");

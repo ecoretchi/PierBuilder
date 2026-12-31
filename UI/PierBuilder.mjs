@@ -2,12 +2,68 @@
  * Cities: Skylines II UI Module
  * Id: PierBuilder
  * Author: PierBuilder
- * Version: 0.9.7
+ * Version: 0.9.8
  * Dependencies:
  */
 import {warpKnotGrain,woodKnot,woodNoise} from "./PierBuilderKnotGrain.mjs";
-const R=window.React, h=R.createElement, api=window["cs2/api"], ui=window["cs2/ui"];
-const binding=api.bindValue("PierBuilder","state","{}");
+const R=window.React, api=window["cs2/api"], ui=window["cs2/ui"];
+const binding=api.bindValue("PierBuilder","state","{}"),wordsBinding=api.bindValue("PierBuilder","words","{}");
+// The panel is written in Russian. `h` translates a text where it is shown, so titles that serve as keys, saved names and commands stay the same.
+// The dictionary is lang/<language>.json, sent by the game; without it the panel is Russian. The other side is src/Words.cs, Tests/words.json keeps the two alike.
+const russian=/[А-Яа-яЁё]/;
+let spoken={raw:null,exact:null,forms:[],known:new Map()};
+const speak=raw=>{
+ if(raw===spoken.raw)return;
+ let words=null;
+ try{words=(typeof raw==="string"?JSON.parse(raw):raw)?.words}catch{}
+ const exact=words&&typeof words==="object"?new Map(Object.entries(words)):null;
+ const forms=[...exact||[]].filter(([ask])=>/\{\d#?\}/.test(ask)).map(([ask,say])=>{
+  // {0#} takes only what begins with a digit, so that "Вход {0#}" leaves a name like "Вход в порт" alone.
+  const parts=ask.split(/\{\d#?\}/),holes=ask.match(/\{\d#?\}/g);
+  return {ask:new RegExp("^"+parts.map((part,i)=>part.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+(!holes[i]?"":holes[i].endsWith("#}")?"(-?\\d[^]*?)":"([^]+?)")).join("")+"$"),say,weight:parts.join("").length};
+ }).sort((a,b)=>b.weight-a.weight);
+ spoken={raw,exact,forms,known:new Map()};
+};
+const say=text=>{
+ if(!spoken.exact||typeof text!=="string"||!russian.test(text))return text;
+ const before=spoken.known.get(text);
+ if(before!==undefined)return before;
+ const said=findWords(text)??text;
+ if(spoken.known.size>2000)spoken.known.clear();
+ spoken.known.set(text,said);
+ return said;
+};
+const fillWords=text=>{
+ for(const form of spoken.forms){
+  const match=form.ask.exec(text);
+  if(match)return form.say.replace(/\{(\d)\}/g,(_,i)=>{const part=match[Number(i)+1];return russian.test(part)?say(part):part.replace(/(\d),(\d)/g,"$1.$2")});
+ }
+ return null;
+};
+const findWords=text=>{
+ const whole=spoken.exact.get(text);
+ if(whole!==undefined)return whole;
+ const bare=text.trim();
+ if(bare.length<text.length){const at=text.indexOf(bare);return text.slice(0,at)+say(bare)+text.slice(at+bare.length)}
+ if(text.includes(" · "))return text.split(" · ").map(say).join(" · ");
+ const found=fillWords(text);
+ if(found!==null)return found;
+ // In the middle of a sentence the same words begin with a small letter.
+ const big=text.charAt(0).toUpperCase()+text.slice(1);
+ if(big===text)return null;
+ const other=spoken.exact.get(big)??fillWords(big);
+ return other===null?null:other.charAt(0).toLowerCase()+other.slice(1);
+};
+// A number with the decimal sign of the language.
+const dec=value=>spoken.exact?String(value):String(value).replace(".",",");
+const told=node=>typeof node==="string"?say(node):Array.isArray(node)&&node.some(item=>typeof item==="string")?node.map(told):node;
+const h=(tag,props,...children)=>{
+ if(!spoken.exact)return R.createElement(tag,props,...children);
+ if(typeof tag==="string"&&props)for(const key of ["title","placeholder"])if(props[key])props={...props,[key]:say(props[key])};
+ return R.createElement(tag,props,...children.map(told));
+};
+// For the tests.
+export const language={speak,say};
 // overWater, moorStep, pileHeight and loungers have no value of their own: NaN means that the game did not send it.
 const defaults={overWater:NaN,moorPosts:true,guidePiles:true,pileHeight:NaN,moorStep:NaN,moorHeight:.6,loungers:NaN,loungerLayout:0,loungerStep:2.5,loungerRows:1,loungerTurn:0,loungerNoise:0,loungerShift:0,loungerGap:0,loungerEdge:false,parasols:false,parasolKinds:0,level:0,walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,railCross:false,railParts:false,railBar:false,railBaluster:false,railV:false,openEntry:true,railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,seatSpacing:5,skipChance:25,entryWidth:4,climb:0,posts:true,braceHeight:2.4,braces:true,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureSlot:0,textureColor:true,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
 const presetTextures=[{name:"Мелкое",preset:true,photo:1,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:2,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:0,grain:3,knots:4,knotSize:3,noise:4,wave:3,sharp:4,scale:1},{name:"Кедр",preset:true,photo:0,grain:2,knots:2,knotSize:3,noise:2,wave:4,sharp:3,scale:1},{name:"Тик",preset:true,photo:0,grain:3,knots:1,knotSize:3,noise:5,wave:2,sharp:3,scale:1},{name:"Ясень",preset:true,photo:0,grain:1,knots:0,knotSize:3,noise:2,wave:5,sharp:4,scale:1}];
@@ -339,6 +395,7 @@ const fallbackRails=[
 ];
 function useState(){
  const raw=api.useValue(binding);
+ speak(api.useValue(wordsBinding));
  try {
    const state=typeof raw==="string"?JSON.parse(raw):raw;
    if(!state || !state.ready)return {};
@@ -403,7 +460,7 @@ function railQuery(value){return typeof value==="string"?value.trim().toLowerCas
 function railMatches(item,query){
  const q=railQuery(query);
  if(!q)return true;
- return String(item.label||"").toLowerCase().includes(q)||String(item.id||"").toLowerCase().includes(q);
+ return say(String(item.label||"")).toLowerCase().includes(q)||String(item.id||"").toLowerCase().includes(q);
 }
 function customRail(id){return id==="custom"||id==="customBaluster"||id==="customDiagonal"}
 function railPicker(types,selected,style,setHint,query,setQuery,offset,setOffset,drag,open,setOpen,onCustom,box,room){
@@ -515,7 +572,7 @@ function FoldScroll({open,children}){
   if(Math.abs(full-size.full)>.5||Math.abs(room-size.room)>.5)setSize({full,room});
   if(settled!==true||!aim.current)return;
   const heads=[...node.children].filter(item=>String(item.className).includes("pb-foldhead"));
-  const i=heads.findIndex(item=>item.querySelector(".pb-fold")?.title===aim.current),place=item=>(item.getBoundingClientRect().top-box.top)/scale;
+  const i=heads.findIndex(item=>item.querySelector(".pb-fold")?.title===say(aim.current)),place=item=>(item.getBoundingClientRect().top-box.top)/scale;
   aim.current="";
   if(i<0)return;
   const from=place(heads[i]),to=heads[i+1]?place(heads[i+1]):full;
@@ -563,7 +620,7 @@ function loungeMap(s,walkway){
  const turn=s.loungerTurn||0,noise=(s.loungerNoise||0)/10,drift=(s.loungerShift||0)/10,step=Math.max(1.25,s.loungerStep||2.5);
  const models=[0,1,2].filter(i=>s.loungers&1<<i),kinds=[0,1,2].filter(i=>s.parasolKinds&1<<i);
  const space=s.loungerGap||0,edge=!!s.loungerEdge;
- const key=[s.loungerLayout,space,edge,rows,turn,noise,drift,step,models,kinds,walkway].join("|");
+ const key=[!!spoken.exact,s.loungerLayout,space,edge,rows,turn,noise,drift,step,models,kinds,walkway].join("|");
  if(loungeDrawn.key===key)return loungeDrawn.view;
  const [w,d]=loungeRoom,rad=turn*Math.PI/180,line=walkway?0:rad,c=Math.cos(line),n=Math.sin(line);
  const across=w*Math.abs(n)+d*Math.abs(c),along=w*Math.abs(c)+d*Math.abs(n);
@@ -698,7 +755,7 @@ function gameTitleField(){
 function PierTitle({id,name}){
  const [draft,setDraft]=R.useState(null);
  const own=gameTitleField();
- const props={value:draft??name,maxLength:64,title:"Переименовать",onChange:e=>setDraft(e.target.value),
+ const props={value:draft??name,maxLength:64,title:say("Переименовать"),onChange:e=>setDraft(e.target.value),
    onBlur:()=>{if(draft!==null&&draft.trim()!==name)send("pierName:"+id+":"+draft.trim());setDraft(null)}};
  return h("div",{className:"pb-titlename",onMouseDown:e=>e.stopPropagation()},own
    ? h(own.Field,{...props,theme:own.theme,disableHint:true})
@@ -807,7 +864,7 @@ function Panel(){
    const face=shown??shownOf(value,scale,unit==="см"||glyph==="tone"?"":unit);
    let level=list[0];
    for(const step of list)if(step<=Number(value)+1e-4)level=step;
-   return h("button",{className:"pb5-button pb-liftstep pb-compactstep",title:title+" "+label+" · нажмите для смены",
+   return h("button",{className:"pb5-button pb-liftstep pb-compactstep",title:say(title)+" "+say(label)+" · нажмите для смены",
      onClick:()=>send(key+":"+nextOf(steps,value)),
      onMouseEnter:()=>setHint(title+" · нажмите для смены"),onMouseLeave:()=>setHint("")},
      glyph&&icon(glyph,16),h("div",{className:"pb-bars"},...stepBars(level,list)),div("pb-increment",face));
@@ -831,7 +888,7 @@ function Panel(){
    div("pb-title",t.deleteContour?"Удалить контур № "+t.deleteContour+"?":closed&&t.name?"Удалить «"+t.name+"»?":closed||edit?"Удалить пирс"+(closed?" № "+t.selected:"")+"?":"Очистить контур?"),
    div("pb-description",t.deleteContour?(edit&&t.contours?.length===1?"Это последний контур. Нарисуйте новый или отмените редактирование.":edit?"Изменение вступит в силу после нажатия «Применить».":"Будет удалён только выбранный контур."):closed||edit?"Настил, опоры, пешеходная зона и вход будут удалены.":"Все точки нового пирса будут удалены."),
    div("pb-footer",btn("Отмена","cancelRemove",true,"back"),btn("Удалить","confirm",false,"trash")));
- const meters=cm=>String(cm/100).replace(".",",")+" м";
+ const meters=cm=>dec(cm/100)+" м";
  const liftStep=t.liftStep||50;
  const liftTitle="Шаг подъёма "+meters(liftStep)+" · нажмите для смены";
  const lengthStep=Math.max(1,Math.min(6,t.lengthStep||1));
@@ -857,7 +914,7 @@ function Panel(){
     div("pb-toolright",
       div("pb-strip",btn("Сброс настроек","reset",false,"reset"),h("button",{className:"pb5-button pb-shut",title:"Закрыть панель",onClick:()=>send("toggle")},closeMark()))));
  if(closed){
-  const comma=v=>String(v).replace(".",",");
+  const comma=dec;
   const known=v=>Number.isFinite(v)&&v>=0;
   const percent=v=>known(v)?v+" %":"—";
   const fact=(name,value)=>div("pb-fact",h("div",null,name),h("div",null,value));
@@ -867,7 +924,7 @@ function Panel(){
   const tourists=head("Привлекательность для туристов",s.park?t.attraction||0:0);
   return h("div",{className:"pb-window pb-info",style:{left:locationRem.x+"rem",top:locationRem.y+"rem"},
      onMouseEnter:hover.onMouseEnter,onMouseLeave:()=>{if(!dragging)send("out")}},
-    h("div",{className:"pb-title",onMouseDown:moveWindow},s.park&&h("img",{className:"pb-titlepic",src:asset("tree-accent")}),t.nameable?h(PierTitle,{key:t.selected,id:t.selected,name:label}):label),
+    h("div",{className:"pb-title",onMouseDown:moveWindow},s.park&&h("img",{className:"pb-titlepic",src:asset("tree-accent")}),t.nameable?h(PierTitle,{key:t.selected,id:t.selected,name:t.name||say(label)}):label),
     h("button",{className:"pb-close",title:"Закрыть",onClick:()=>send("toggle")},closeMark()),
     div("pb-infobody",
       s.park?[
@@ -897,8 +954,8 @@ function Panel(){
           h("button",{className:"pb5-button pb-infodrop",onClick:()=>send("remove")},icon("trash"),"Удалить")))),
     h("div",{className:"pb-infofoot",onMouseDown:moveWindow},h("button",{className:"pb-focus",title:"Показать на карте",onMouseDown:e=>e.stopPropagation(),onClick:()=>send("focus")},h("img",{src:asset("cardFocus")})),s.park&&h("button",{className:"pb-focus pb-routes"+(t.routes?" pb-routeson":""),title:"Маршруты к пирсу: пешком зелёные, машины голубые, велосипеды жёлтые",onMouseDown:e=>e.stopPropagation(),onClick:()=>send("routes")},h("img",{src:asset(t.routes?"routes-accent":"routes")}))));
  }
- const reach=m=>(m||0)>=1000?((m||0)/1000).toFixed(1).replace(".",",")+" км":Math.round(m||0)+" м";
- const num=v=>String(v??0).replace(".",",");
+ const reach=m=>(m||0)>=1000?dec(((m||0)/1000).toFixed(1))+" км":Math.round(m||0)+" м";
+ const num=v=>dec(v??0);
  const span=(min,max,value,fallbackMin,fallbackMax)=>[Math.min(fallbackMin,min||fallbackMin,value||fallbackMin),Math.max(fallbackMax,max||fallbackMax,value||fallbackMax)];
  const tourism=span(t.attractionMin,t.attractionMax,t.attraction,1,Math.max(1,t.attractionSuggested||t.attraction||1));
  const leisure=span(t.leisureMin,t.leisureMax,t.leisure,1,Math.max(1,t.leisureSuggested||t.leisure||1));
@@ -978,7 +1035,8 @@ function Panel(){
  const savedLabel=item=>item.name||boardLabel(item);
  const stop=e=>{if(e&&e.stopPropagation)e.stopPropagation()};
  const commitName=(kind,index,label)=>{
-   const value=typeof nameDraft==="string"?nameDraft:label;
+   // A default name that was not touched keeps following the language.
+   const value=typeof nameDraft==="string"&&nameDraft!==say(label)?nameDraft:label;
    send((kind==="wood"?"woodName:":"styleName:")+index+":"+value);
    setNameDraft(null);
  };
@@ -991,10 +1049,10 @@ function Panel(){
        onMouseEnter:()=>setHint("Удалить "+label),onMouseLeave:()=>setHint("")},
        h("img",{src:asset("trash"),className:"pb-styleeditpic"})),
      !editing&&h("button",{title:"Переименовать "+label,className:"pb-styleedit",
-       onMouseDown:stop,onClick:e=>{stop(e);setNameDraft(label);send("nameEdit:"+kind+":"+index)},
+       onMouseDown:stop,onClick:e=>{stop(e);setNameDraft(say(label));send("nameEdit:"+kind+":"+index)},
        onMouseEnter:()=>setHint("Переименовать "+label),onMouseLeave:()=>setHint("")},
        h("img",{src:asset("edit"),className:"pb-styleeditpic"})),
-     editing&&h("input",{ref:nameFocus,className:"pb-stylenameinput",value:typeof nameDraft==="string"?nameDraft:label,title:"Название пресета",autoFocus:true,
+     editing&&h("input",{ref:nameFocus,className:"pb-stylenameinput",value:typeof nameDraft==="string"?nameDraft:say(label),title:"Название пресета",autoFocus:true,
        onMouseDown:stop,onClick:stop,
        onChange:e=>setNameDraft(e&&e.target?e.target.value:""),
        onInput:e=>setNameDraft(e&&e.target?e.target.value:""),
@@ -1085,7 +1143,7 @@ function Panel(){
  const railView=ownRails?h("div",{className:"pb-railmap","data-color":railInk},railPic&&h("img",{src:railPic,alt:""}),div("pb-styleshade"),div("pb-stylename","Перила")):null;
  // The entrances of the chosen contour. Their settings open under the pictures and change this one entrance alone.
  const doorKinds={stairs:["Ступени","doorStairs"],ramp:["Пандус","doorRamp"],ladder:["Вертикальная лестница","doorLadder"],flat:["Ровный проход","doorFlat"],none:["Перехода нет","doorNone"]};
- const doorRise=v=>String(Math.round(v*10)/10).replace(".",",")+" м";
+ const doorRise=v=>dec(Math.round(v*10)/10)+" м";
  const doorFact=item=>{
    const known=item.kind!=="none"&&doorKinds[item.kind];
    return (known||doorKinds.none)[0]+(known&&item.rise>.15?" · перепад "+doorRise(item.rise):"");
@@ -1206,7 +1264,7 @@ function Panel(){
      div("pb-berths",total("Сколько судов помещается у пирса","мест",m.capacity),
        total("Сколько мест занято при этой заполненности","заполнено",m.filled),
        total("У скольких занятых мест модель судна доступна","видно",m.visible)),
-     m.blocked.length>0&&div("pb-note","Закрыто мест "+m.blocked.reduce((sum,item)=>sum+item.count,0)+" из "+m.places+": "+m.blocked.map(item=>berthBlocks[item.id]+" — "+item.count).join(", ")+"."),
+     m.blocked.length>0&&div("pb-note","Закрыто мест "+m.blocked.reduce((sum,item)=>sum+item.count,0)+" из "+m.places+": "+m.blocked.map(item=>say(berthBlocks[item.id])+" — "+item.count).join(", ")+"."),
      ...marinaWarnings()];
  };
  const summary=compact?null:div("pb-column pb-side pb-summary",
@@ -1229,13 +1287,13 @@ function Panel(){
      renaming.done=true;
      setRenaming(null);
      const label=input.value.trim();
-     if(cancel||!label||label===card.name)return;
-     if(textures.some((other,i)=>i!==slot&&other.name.toLowerCase()===label.toLowerCase())){
+     if(cancel||!label||label===card.name||label===say(card.name))return;
+     if(textures.some((other,i)=>i!==slot&&[other.name,say(other.name)].some(name=>name.toLowerCase()===label.toLowerCase()))){
        setHint("Такое имя уже занято");return;
      }
      send("renameTexture:"+slot+":"+label);
    }
-   return h("input",{className:"pb-texturename",ref:textureFocus,defaultValue:card.name,maxLength:32,autoFocus:true,
+   return h("input",{className:"pb-texturename",ref:textureFocus,defaultValue:say(card.name),maxLength:32,autoFocus:true,
      title:"Название текстуры",onBlur:e=>finish(e.target,false),onKeyDown:e=>{
        e.stopPropagation();
        if(e.key==="Enter"||e.key==="Escape"){e.preventDefault();finish(e.target,e.key==="Escape")}
@@ -1368,7 +1426,7 @@ function Panel(){
    const turn=(command,title,on,glyph,mini)=>h("button",{className:"pb-setting pb-switchrow"+(mini?" pb-turnmini":""),title,onClick:()=>send(to+command),
     ...(mini?{onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")}:{})},
      mini?icon(glyph,16):caption(glyph,title),div("pb-switch"+(on?" pb-on":""),div("pb-ball")));
-   const metres=v=>Number.isFinite(v)?(Math.round(v*10)/10).toString().replace(".",",")+" м":"?";
+   const metres=v=>Number.isFinite(v)?dec(Math.round(v*10)/10)+" м":"?";
    const head=[turn("on","Суда у пирса",m.on,"boat")];
    if(!m.on)return [...head,div("pb-note",(floats?"Понтон":"Пирс")+" без судов. Выбор судов и настройки сохраняются.")];
    const sideHint="Лево и право — по ходу от начала пирса к концу";
@@ -1377,7 +1435,7 @@ function Panel(){
      pick("lie:"+id,name+" к пирсу",m.alongside===along,compact?null:name,along?"lieAlong":"lieEnd"));
    const sizes=boatSizes.map(([id,name,range,glyph])=>{
      const size=m.sizes.find(item=>item.id===id)||{},all=size.count||0,on=size.picked||0;
-     return pick("size:"+id,name+" · "+range+(all?" · выбрано "+on+" из "+all:" · таких моделей нет"),on>0,compact?null:name+" "+(on>0?on+"/":"")+all,compact?glyph:null,!all);
+     return pick("size:"+id,name+" · "+range+(all?" · выбрано "+on+" из "+all:" · таких моделей нет"),on>0,compact?null:say(name)+" "+(on>0?on+"/":"")+all,compact?glyph:null,!all);
    });
    // The compact cards carry no words: the picture tells the size, the hint tells the rest.
   const cards=m.boats.map(boat=>{

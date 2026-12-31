@@ -65,6 +65,7 @@ try {
     Invoke-Checked 'dotnet' @('build', $project, '-c', 'Release')
     Invoke-Checked 'dotnet' @('run', '--project', (Join-Path $root 'Tests'))
     Invoke-Checked 'node' @('Tests/UI.mjs')
+    Invoke-Checked 'node' @('Tests/Words.mjs')
 
     # Fresh staging on every run: never publish stale files or backups.
     $stage = Join-Path $root ('bin\paradox\{0}-{1}-{2}' -f $version, (Get-Date -Format 'yyyyMMdd-HHmmss'), ([guid]::NewGuid().ToString('N').Substring(0,8)))
