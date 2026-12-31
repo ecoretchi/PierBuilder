@@ -510,12 +510,16 @@ namespace PierBuilder
                 case "overWater":if(!Floating)return;style.overWater=Afloat.Fit(v);nextGateCheck=0;break;
                 case "moorPosts":style.moorPosts=!style.moorPosts;break;
                 case "guidePiles":style.guidePiles=!style.guidePiles;break;
-                case "parasols":style.parasols=!style.parasols;break;
+                case "parasols":if(v==1||v==2||v==4){style.Ensure();style.parasolKinds^=(int)v;style.parasols=style.parasolKinds!=0;}break;
                 case "moorStep":style.moorStep=Afloat.FitStep(v);break;
                 case "moorHeight":style.moorHeight=Afloat.FitHeight(v);break;
                 case "pileHeight":style.pileHeight=Afloat.FitPile(v);break;
                 case "loungers":if(v==1||v==2||v==4)style.loungers^=(int)v;break;
-                case "loungerLayout":style.loungerLayout=Mathf.Clamp(Mathf.RoundToInt(v),0,2);break;
+                case "loungerLayout":style.loungerLayout=v>=1?2:0;style.Ensure();break;
+                case "loungerRows":style.loungerRows=Mathf.Clamp(Mathf.RoundToInt(v),style.loungerLayout==2?2:1,Lounge.Rows);break;
+                case "loungerTurn":style.loungerTurn=Lounge.FitTurn(v);break;
+                case "loungerNoise":style.loungerNoise=Mathf.Clamp(Mathf.RoundToInt(v),0,Lounge.Noise);break;
+                case "loungerReset":style.loungerTurn=style.loungerNoise=0;style.loungerRows=style.loungerLayout==2?2:1;style.loungerStep=Lounge.Rest;break;
                 case "loungerStep":style.loungerStep=Lounge.Fit(v);break;
                 case "rim":if(Floating)return;style.rim=Mathf.Clamp(v,0,1.5f);break;
                 case "thickness":style.thickness=Mathf.Clamp(v,.04f,.4f);break;

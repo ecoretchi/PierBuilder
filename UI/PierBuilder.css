@@ -199,6 +199,10 @@
 .pb-levelarrow:hover { background-color:rgba(77,201,250,.45); }
 .pb-levelarrow img { margin:0!important; }
 .pb-deck .pb-bars > div { margin-right:0!important; }
+/* Seven buttons side by side: a walkway on piles has the overhang and the turning boards. */
+.pb-deck .pb-tightrow .pb-bars > div { width:2rem!important; }
+.pb-deck .pb-tightrow .pb-compactstep { padding:0 2rem; }
+.pb-turnbox .pb-increment { min-width:23rem; color:#bdeaff; }
 .pb-deck .pb-boardrow { margin:6rem 0 4rem; }
 .pb-deck .pb-switchrow { margin-top:2rem; }
 .pb-shaderow { margin:2rem 0; }
@@ -406,6 +410,20 @@
 .pb-railmap .pb-stylename { right:7rem; bottom:4rem; }
 .pb-totalhead { margin-top:8rem; }
 .pb-texturewin { position:relative; }
+.pb-loungetab { margin:2rem 0; }
+.pb-loungetab > div { position:relative; }
+.pb-loungetab > .pb-textureedge { position:absolute; }
+.pb-loungerow { justify-content:space-between; }
+.pb-loungewin .pb-sideacts .pb-seats { margin:0 6rem 0 0; }
+.pb-loungemap { position:relative; width:332rem; height:204rem; margin:4rem 0 0; border-radius:4rem; overflow:hidden; background-color:#0d2a44; }
+.pb-loungeseat { position:absolute; border-radius:1rem; background-color:#cfe6f2; }
+.pb-loungeseat > div { position:absolute; left:0; right:0; bottom:0; height:30%; background-color:#7fa9c0; }
+.pb-loungeseat1 { background-color:#e9d9b8; }
+.pb-loungeseat2 { background-color:#f4f7f9; }
+.pb-loungeshade { position:absolute; border-radius:50%; border:1rem solid #67dcff; background-color:rgba(103,220,255,.28); }
+.pb-loungeshade1 { border-color:#ffc56b; background-color:rgba(255,197,107,.28); }
+.pb-loungeshade2 { border-color:#ff9d8f; background-color:rgba(255,157,143,.28); }
+.pb-loungenote { position:absolute; left:6rem; bottom:4rem; padding:1rem 5rem; border-radius:3rem; background-color:rgba(13,42,68,.85); color:#c4dce8; font-size:12rem; }
 .pb-sidehead { display:flex; flex-direction:row; align-items:center; justify-content:space-between; min-height:26rem; margin-bottom:4rem; }
 .pb-sidehead .pb-texturename, .pb-sidehead .pb-texturename:focus { flex:1; min-width:0; min-height:26rem; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-align:left; color:#ebeff4; font-size:14rem; font-weight:bold; padding:0; margin:0; border:0; outline:none; box-shadow:none; background:transparent; }
 .pb-sidehead button.pb-texturename:hover { color:#51ceff; }

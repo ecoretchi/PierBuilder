@@ -1320,10 +1320,13 @@ console.log("PASS rail preview draws without createImageData");
   // The widest walkway whose boards turn: only at a walkway, and once the game sends it.
   {
    const deck=compact=>{const tree=show(samples["marina"],compact);if(compact)return tree;openFold("Настил и контур");return slots.Game();},title="Доски по поворотам до";
-   const has=compact=>{const tree=deck(compact);return flat(tree).includes(title)||buttons(tree).some(b=>String(b.props.title||"").startsWith(title));};
+   const has=compact=>{const tree=deck(compact);return flat(tree).includes(title)||buttons(tree).some(b=>String(b.props.title||"").startsWith("Поворачивать доски"));};
    const was=pier.walkway;pier.walkway=true;for(const compact of [false,true])assert.ok(!has(compact),"no setting until the game sends it");
    pier.style.turnWide=4;for(const compact of [false,true])assert.ok(has(compact),"the setting of a walkway");
-   assert.deepEqual(press(deck(true),title),["turnWide:5"]);
+   const wider="Поворачивать доски у дорожек шире",less="Поворачивать доски у дорожек уже";
+   for(const compact of [false,true]){const all=JSON.stringify(deck(compact));assert.ok(all.indexOf(title)>0&&all.indexOf(title)<all.indexOf("Тон древесины"),"before the tone of the wood");}
+   assert.deepEqual(press(deck(true),wider),["turnWide:4.5"]);assert.deepEqual(press(deck(true),less),["turnWide:3.5"]);
+   pier.style.turnWide=14;assert.deepEqual(press(deck(true),wider),[],"not past 14 m");pier.style.turnWide=0;assert.deepEqual(press(deck(true),less),[],"not below 0");pier.style.turnWide=4;
    pier.walkway=false;for(const compact of [false,true])assert.ok(!has(compact),"a contour has no turns");
    pier.walkway=was;delete pier.style.turnWide;
   }
@@ -1335,13 +1338,21 @@ console.log("PASS rail preview draws without createImageData");
   for(const c of pier.contours)c.on=c.kind==="pontoon";
   // Loungers instead of the benches, again only once the game knows them.
   assert.ok(buttons(look(false)).some(b=>b.props.title==="Табуреты"),"benches until the game sends the loungers");
-  Object.assign(pier.style,{loungers:1,loungerLayout:2,loungerStep:2.5,parasols:false});
+  Object.assign(pier.style,{loungers:1,loungerLayout:2,loungerStep:2.5,loungerRows:12,loungerTurn:30,loungerNoise:3,parasols:true,parasolKinds:2});
   for(const compact of [false,true]){
    const tree=look(compact),named=t=>buttons(tree).find(b=>String(b.props.title).startsWith(t)),on=t=>named(t).props.className.includes("pb5-active");
    assert.ok(!named("Табуреты")&&!buttons(tree).some(b=>String(b.props.title).includes("GardenBench")),"no benches on a pontoon");
-   assert.ok(on("С подлокотниками")&&!on("Складной")&&on("В шахматном порядке")&&!on("Один ряд"));
-   assert.deepEqual([press(tree,"С подушкой"),press(tree,"Два ряда")],[["loungers:4"],["loungerLayout:1"]]);
-   const n=events.length;buttons(tree).find(b=>flat(b).includes("Зонты")||b.props.title==="Зонты").props.onClick();assert.deepEqual(events.slice(n),["parasols"]);
+   assert.ok(on("С подлокотниками")&&!on("Складной")&&on("Шахматный порядок")&&!on("Линия")&&!named("Два ряда"));
+   assert.deepEqual(press(tree,"С подушкой"),["loungers:4"]);
+   assert.ok(on("Зонт 02")&&!on("Зонт 01")&&!on("Зонт 03"),"the kinds of umbrellas");assert.deepEqual([press(tree,"Зонт 01"),press(tree,"Зонт 03")],[["parasols:1"],["parasols:4"]]);
+   // The window of the arrangement opens with a click on it, in the third column.
+   const win=()=>JSON.stringify(slots.Game()).includes("pb-loungewin");
+   assert.ok(!win());assert.deepEqual(press(slots.Game(),"Шахматный порядок"),[]);assert.ok(win(),"the window");
+   const text=flat(slots.Game());for(const word of ["Расстановка шезлонгов","Ряды","Плотность","Угол","Шум","Показано 4 из 12 рядов"])assert.ok(text.includes(word),word);
+   assert.ok(!text.includes("Итог")||compact,"the totals give way");
+   assert.deepEqual(press(slots.Game(),"Сбросить расстановку"),["loungerReset"]);
+   assert.deepEqual(press(slots.Game(),"Линия"),["loungerLayout:0"]);assert.ok(win(),"another arrangement keeps it");
+   const cross=slots.Game();buttons(cross).filter(b=>b.props.title==="Закрыть").at(-1).props.onClick();assert.ok(!win(),"closed");
   }
   for(const c of pier.contours)c.on=c.kind==="piles";
   assert.ok(buttons(show(samples["marina"],true)).some(b=>b.props.title==="Табуреты"),"a contour on piles keeps its benches");
@@ -1350,7 +1361,7 @@ console.log("PASS rail preview draws without createImageData");
   const named=(tree,title)=>buttons(tree).find(b=>String(b.props.title||"").startsWith(title));
   assert.ok(!named(show(samples["marina"],true),"Складной")&&!named(show(samples["marina"],false),"Мебель"),"no furniture until the game takes it");
   pier.pierFurniture=true;
-  {const tree=show(samples["marina"],true);assert.ok(named(tree,"Табуреты")&&named(tree,"Складной")&&named(tree,"Зонты"),"benches and loungers together");}
+  {const tree=show(samples["marina"],true);assert.ok(named(tree,"Табуреты")&&named(tree,"Складной")&&named(tree,"Зонт 01"),"benches and loungers together");}
   show(samples["marina"],false);openFold("Мебель");
   {const tree=slots.Game();assert.ok(named(tree,"Складной")&&!named(tree,"Табуреты"));assert.deepEqual(press(tree,"Складной"),["loungers:2"]);}
   openFold("Перила и скамейки");assert.ok(named(slots.Game(),"Табуреты")&&!named(slots.Game(),"Складной"),"the benches stay with the rails");

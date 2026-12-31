@@ -38,7 +38,10 @@ static class PontoonRest
             look.entries.Clear();look.openEntry=false;look.moorStep=2;int dense=Afloat.Posts(ring,look,null,null).Count;look.moorStep=10;Is(dense>Afloat.Posts(ring,look,null,null).Count*3,"the step of the posts");
         }
         var saved=new Style{moorStep=99,moorHeight=.01f,loungerStep=0,loungers=255,loungerLayout=7};saved.Ensure();
-        Is(Near(saved.moorStep,10)&&Near(saved.moorHeight,.3f)&&Near(saved.loungerStep,2.5f)&&saved.loungers==7&&saved.loungerLayout==2,"limits");
+        Is(Near(saved.moorStep,10)&&Near(saved.moorHeight,.3f)&&Near(saved.loungerStep,2.5f)&&saved.loungers==7&&saved.loungerLayout==0&&saved.loungerRows==2,"limits");
+        // Older saves: two rows were a layout of their own, and an umbrella had no kind.
+        foreach(var (was,now,rows) in new[]{(0,0,1),(1,0,2),(2,2,2)}){var old=new Style{loungerLayout=was,parasols=was>0};old.Ensure();old.Ensure();Is(old.loungerLayout==now&&old.loungerRows==rows&&old.parasolKinds==(was>0?1:0),"an old layout "+was);}
+        {var wild=new Style{loungerRows=99,loungerTurn=-90,loungerNoise=99,loungerStep=.2f,parasolKinds=6};wild.Ensure();Is(wild.loungerRows==20&&wild.loungerTurn==270&&wild.loungerNoise==10&&Near(wild.loungerStep,1.25f)&&wild.parasolKinds==0&&Lounge.FitTurn(361)==0&&Near(Lounge.Fit(1.8f),1.75f),"limits of the rows");}
         Is(new Style().moorPosts&&new Style().guidePiles&&new Style().loungers==0&&!new Style().parasols,"at first");
         Is(Near(new Style().pileHeight,2)&&Near(Afloat.FitPile(1.23f),1.2f)&&Near(Afloat.FitPile(9),4)&&Near(Afloat.FitPile(.1f),.5f)&&Near(Afloat.FitPile(float.NaN),2),"the height of the piles");
         // The rim belongs to piles under a deck: on a narrow pontoon it neither shrinks nor stops anything.
@@ -98,11 +101,64 @@ static class PontoonRest
         }
         {
             var raft=Raft(Rect(0,0,30,5));raft.style.loungers=1;var plan=new Plan{height=502,parts=new List<Part>{raft}};
-            int row=Lounge.Of(plan,0,null).seats.Count;raft.style.loungerLayout=1;Is(Lounge.Of(plan,0,null).seats.Count==row,"one row where two have no room");
-            raft.style.loungerLayout=0;raft.points=Rect(0,0,30,3);Is(Lounge.Of(plan,0,null)==null,"none on a narrow one");
+            int row=Lounge.Of(plan,0,null).seats.Count;raft.style.loungerRows=2;Is(Lounge.Of(plan,0,null).seats.Count==row,"one row where two have no room");
+            raft.style.loungerRows=1;raft.points=Rect(0,0,30,3);Is(Lounge.Of(plan,0,null)==null,"none on a narrow one");
             raft.points=Rect(0,0,30,5);raft.style.entries.Add(new Opening{edge=0,t=.5f,width=4});raft.style.openEntry=true;
             var parted=Lounge.Of(plan,0,null);Is(parted.seats.TrueForAll(s=>Math.Abs(s.at.x-15)>2.3f)&&parted.seats.Count<row,"a lounger before an entrance");
             raft.floats=false;Is(Lounge.Of(plan,0,null).seats.Count==parted.seats.Count,"the same loungers on a pier without benches");
+        }
+        // Rows from edge to edge, turned and uneven: always on the deck, apart, with a way between the rows, and the same every time.
+        {
+            Vector2[] Bed(Lounge.Seat s){var side=new Vector2(-s.facing.y,s.facing.x)*.375f;return new[]{s.at-side-s.facing,s.at+side-s.facing,s.at+side+s.facing,s.at-side+s.facing};}
+            List<float> Lines(Lounge rest){var ys=new List<float>();foreach(var s in rest.seats)if(!ys.Exists(y=>Math.Abs(y-s.at.y)<.01f))ys.Add(s.at.y);ys.Sort();return ys;}
+            var big=Rect(0,0,60,40);var raft=Raft(big);var style=raft.style;style.loungers=7;var plan=new Plan{height=502,parts=new List<Part>{raft}};
+            foreach(int layout in new[]{0,2})foreach(int rows in new[]{3,5,12,20}){
+                style.loungerLayout=layout;style.loungerRows=rows;var rest=Lounge.Of(plan,0,null);var ys=Lines(rest);
+                Is(ys.Count==Math.Min(rows,12)&&ys[0]<2.3f&&ys[ys.Count-1]>37.7f,"rows from edge to edge "+rows+" "+ys.Count);
+                for(int i=1;i<ys.Count;i++)Is(ys[i]-ys[i-1]>3.19f&&Near(ys[i]-ys[i-1],ys[1]-ys[0]),"the way between rows "+rows);
+                float Phase(float y){var s=rest.seats.Find(q=>Math.Abs(q.at.y-y)<.01f);return ((s.at.x-rest.seats[0].at.x)/style.loungerStep%1+1)%1;}
+                for(int i=0;i<ys.Count;i++){float p=Phase(ys[i]);Is(layout==2&&i%2==1?Math.Abs(p-.5f)<.01f:p<.01f||p>.99f,"the order of the rows "+layout+" "+i+" "+p);}
+            }
+            style.loungerLayout=0;style.loungerRows=5;int last=int.MaxValue;
+            foreach(float step in new[]{1.25f,2,3,6}){style.loungerStep=step;int n=Lounge.Of(plan,0,null).seats.Count;Is(n<last,"the density "+step);last=n;}
+            style.loungerStep=2.5f;
+            foreach(int turn in new[]{0,45,90,180,270}){
+                style.loungerTurn=turn;var rest=Lounge.Of(plan,0,null);float a=turn*Mathf.Deg2Rad;var to=new Vector2((float)Math.Sin(a),(float)Math.Cos(a));
+                Is(rest.seats.TrueForAll(s=>Vector2.Dot(s.facing,to)>.999f),"the angle goes like a clock "+turn+" "+rest.seats[0].facing);
+            }
+            // The kinds of umbrellas take turns.
+            style.loungerTurn=0;style.parasols=true;
+            for(int kinds=1;kinds<8;kinds++){
+                style.parasolKinds=kinds;var rest=Lounge.Of(plan,0,null);Is(rest.covers.Count==rest.shades.Count&&rest.covers.Count>10,"umbrellas of a kind");
+                for(int i=0;i<3;i++)Is(rest.covers.Contains(i)==((kinds&1<<i)!=0),"the kind of an umbrella "+kinds);
+            }
+            int laid=0;var time=System.Diagnostics.Stopwatch.StartNew();
+            foreach(bool path in new[]{false,true})foreach(var shape in path?new[]{bend}:new[]{Rect(0,0,30,14),Rect(0,0,60,24),shapes[4]})foreach(int seating in new[]{0,1})
+            foreach(int layout in new[]{0,2})foreach(int rows in new[]{1,2,6})foreach(int turn in new[]{0,30,90,215})foreach(int noise in new[]{0,4,10})foreach(float step in new[]{1.25f,2.5f}){
+                var pier=Raft(path?WalkPath.Outline(bend,8):shape);if(path){pier.axis=new List<Vector2>(bend);pier.pathWidth=8;}
+                pier.floats=false;var l=pier.style;l.seating=seating;l.loungers=7;l.loungerLayout=layout;l.loungerRows=rows;l.loungerTurn=turn;l.loungerNoise=noise;l.loungerStep=step;l.parasols=true;l.parasolKinds=7;
+                var site=new Plan{height=502,parts=new List<Part>{pier}};site.Ensure();string at="rows "+path+" "+shape[2]+" "+seating+" "+layout+" "+rows+" "+turn+" "+noise+" "+step;
+                var rest=Lounge.Of(site,0,null);var again=Lounge.Of(site,0,null);
+                if(rest==null){Is(again==null&&(seating==1||path&&(turn!=0||noise>0)),"no loungers "+at);continue;}
+                laid+=rest.seats.Count;
+                Is(rest.seats.Count==again.seats.Count&&rest.shades.Count==again.shades.Count,"another arrangement "+at);
+                for(int i=0;i<rest.seats.Count;i++){
+                    var s=rest.seats[i];var bed=Bed(s);
+                    Is(s.at==again.seats[i].at&&s.facing==again.seats[i].facing,"another place "+at);
+                    Is(Join.Covers(pier.points,new List<Vector2>(bed)),"over the water "+at+" "+s.at);
+                    for(int k=0;k<i;k++)if((rest.seats[k].at-s.at).sqrMagnitude<4.6f)Is(Deck.Common(bed,new List<Vector2>(Bed(rest.seats[k])))==null,"loungers in each other "+at);
+                }
+                foreach(var q in rest.shades)Is(Picking.Contains(pier.points,q),"an umbrella over the water "+at);
+                if(noise==4||step==1.25f)continue;
+                var zones=ZoneLayout.Create(site,false,null);Is(zones!=null&&zones.walks.Count>=1,"no walk "+at);
+                foreach(var s in rest.seats)Is(!zones.walks.Exists(w=>Picking.Contains(w,s.at)),"people walk through a lounger "+at);
+                if(path)Is(WalkNet.Create(site,null,new List<Aim>(),null).Groups()==1,"the line fell apart "+at);
+            }
+            Is(laid>5000,"few loungers in rows "+laid);
+            // A very large pier: bounded in number and in time.
+            var huge=Raft(Rect(0,0,230,100));huge.style.loungers=7;huge.style.loungerRows=20;huge.style.loungerStep=1.25f;huge.style.parasols=true;var wide=new Plan{height=502,parts=new List<Part>{huge}};
+            time.Restart();var most=Lounge.Of(wide,0,null);long spent=time.ElapsedMilliseconds;Is(most.seats.Count==Lounge.Many,"the most loungers "+most.seats.Count);Is(spent<400,"slow rows "+spent+" ms");
+            time.Restart();Is(ZoneLayout.Create(wide,false,null)!=null,"the walk of a large pier");Console.WriteLine("Rows of loungers: "+laid+", large pier "+spent+" ms, its zone "+time.ElapsedMilliseconds+" ms");
         }
         // On a pier they leave a way to the benches at its sides, and the benches stay where they are.
         {
@@ -129,7 +185,7 @@ static class PontoonRest
         }
         foreach(float wide in new[]{5f,8f}){
             // A walkway: rows follow its bends, and the line people walk along goes around them.
-            var raft=Raft(WalkPath.Outline(bend,wide));raft.axis=new List<Vector2>(bend);raft.pathWidth=wide;raft.style.loungers=7;raft.style.loungerLayout=1;
+            var raft=Raft(WalkPath.Outline(bend,wide));raft.axis=new List<Vector2>(bend);raft.pathWidth=wide;raft.style.loungers=7;
             var plan=new Plan{height=502,parts=new List<Part>{raft}};var rest=Lounge.Of(plan,0,null);
             Is(rest!=null&&rest.blocks.Count==3,"a group on every straight "+rest?.blocks.Count);
             var net=WalkNet.Create(plan,null,new List<Aim>(),null);Is(net.Groups()==1,"the line fell apart");

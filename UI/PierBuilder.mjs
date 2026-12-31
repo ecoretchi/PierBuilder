@@ -9,7 +9,7 @@ import {warpKnotGrain,woodKnot,woodNoise} from "./PierBuilderKnotGrain.mjs";
 const R=window.React, h=R.createElement, api=window["cs2/api"], ui=window["cs2/ui"];
 const binding=api.bindValue("PierBuilder","state","{}");
 // overWater, moorStep, pileHeight, turnWide and loungers have no value of their own: NaN means that the game did not send it.
-const defaults={overWater:NaN,moorPosts:true,guidePiles:true,pileHeight:NaN,turnWide:NaN,moorStep:NaN,moorHeight:.6,loungers:NaN,loungerLayout:0,loungerStep:2.5,parasols:false,level:0,walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,railCross:false,railParts:false,railBar:false,railBaluster:false,railV:false,openEntry:true,railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,seatSpacing:5,skipChance:25,entryWidth:4,climb:0,posts:true,braceHeight:2.4,braces:true,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureSlot:0,textureColor:true,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
+const defaults={overWater:NaN,moorPosts:true,guidePiles:true,pileHeight:NaN,turnWide:NaN,moorStep:NaN,moorHeight:.6,loungers:NaN,loungerLayout:0,loungerStep:2.5,loungerRows:1,loungerTurn:0,loungerNoise:0,parasols:false,parasolKinds:0,level:0,walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,railCross:false,railParts:false,railBar:false,railBaluster:false,railV:false,openEntry:true,railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,seatSpacing:5,skipChance:25,entryWidth:4,climb:0,posts:true,braceHeight:2.4,braces:true,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureSlot:0,textureColor:true,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
 const presetTextures=[{name:"Мелкое",preset:true,photo:1,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:2,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:0,grain:3,knots:4,knotSize:3,noise:4,wave:3,sharp:4,scale:1},{name:"Кедр",preset:true,photo:0,grain:2,knots:2,knotSize:3,noise:2,wave:4,sharp:3,scale:1},{name:"Тик",preset:true,photo:0,grain:3,knots:1,knotSize:3,noise:5,wave:2,sharp:3,scale:1},{name:"Ясень",preset:true,photo:0,grain:1,knots:0,knotSize:3,noise:2,wave:5,sharp:4,scale:1}];
 const textureSrc=card=>card.photo===1?"woodFine.jpg":card.photo===2?"woodOak.jpg":"";
 const woodColors=[0xE3BE8A,0xAB7749,0x865332,0x593728,0x9D9485,0x485055,0xC56A3C,0xF0E0C4];
@@ -553,6 +553,48 @@ function FoldScroll({open,children}){
   h("div",{className:"pb-foldcut"+(size.room>0&&!cut?" pb-foldfree":""),onWheel:wheel},h("div",{className:"pb-foldall",ref:inner,style:{top:-top+"rem"}},children)),
   cut&&h("div",{className:"pb-foldscroll",title:"Прокрутка разделов",onMouseDown:start},h("div",{className:"pb-foldthumb",style:{height:thumb+"%",top:(100-thumb)*top/most+"%"}})));
 }
+// The arrangement from above on a piece of deck: like Lounge.cs, with four rows at most and in a scale that lets them fit.
+const loungeRoom=[332,204],loungeRowsShown=4;
+let loungeDrawn={key:"",view:null};
+function loungeMap(s,walkway){
+ const rows=Math.max(s.loungerLayout===2?2:1,Math.min(20,s.loungerRows||1)),shown=Math.min(loungeRowsShown,rows);
+ const turn=s.loungerTurn||0,noise=(s.loungerNoise||0)/10,step=Math.max(1.25,s.loungerStep||2.5);
+ const models=[0,1,2].filter(i=>s.loungers&1<<i),kinds=[0,1,2].filter(i=>s.parasolKinds&1<<i);
+ const key=[s.loungerLayout,rows,turn,noise,step,models,kinds,walkway].join("|");
+ if(loungeDrawn.key===key)return loungeDrawn.view;
+ const [w,d]=loungeRoom,rad=turn*Math.PI/180,line=walkway?0:rad,c=Math.cos(line),n=Math.sin(line);
+ const across=w*Math.abs(n)+d*Math.abs(c),along=w*Math.abs(c)+d*Math.abs(n);
+ // Half of a row, which is wider when every lounger of a walkway is turned where it stands.
+ const own=walkway?rad:0,half=Math.abs(Math.cos(own))+Math.abs(Math.sin(own))*.375+.2*noise,wide=Math.abs(Math.sin(own))+Math.abs(Math.cos(own))*.375;
+ const gap=Math.max(step,wide*2+.4),scale=Math.min(20,across/((shown-1)*(half*2+1.2)+half*2+2.4));
+ const chance=(row,place,what)=>{const v=Math.sin(row*127.1+place*311.7+what*74.7)*43758.5453;return (v-Math.floor(v))*2-1};
+ const put=[],covers=[],apart=s.loungerLayout===2||!!(own&&turn%180);
+ let seat=0;
+ for(let row=0;row<shown;row++){
+   const off=shown===1?0:((1.2+half)*scale-across/2)+row*(across-2*(1.2+half)*scale)/(shown-1);
+   const count=Math.floor(along/2/(gap*scale))+1,heads=[];
+   for(let i=-count;i<=count;i++){
+     const x=(i+(s.loungerLayout===2&&row%2?.5:0))*gap*scale+chance(row,i,2)*noise*Math.min(.4,(gap-wide*2-.1)/2)*scale,y=off+chance(row,i,1)*noise*.2*scale;
+     const px=w/2+x*c-y*n,py=d/2+x*n+y*c,face=turn+chance(row,i,0)*noise*15,a=face*Math.PI/180,fc=Math.cos(a),fs=Math.sin(a);
+     const rx=(Math.abs(fc)*.375+Math.abs(fs)+.2)*scale,ry=(Math.abs(fc)+Math.abs(fs)*.375+.2)*scale;
+     if(px<rx||py<ry||px>w-rx||py>d-ry)continue;
+     put.push(h("div",{key:row+"_"+i,className:"pb-loungeseat pb-loungeseat"+models[seat++%Math.max(1,models.length)],
+       style:{left:(px-.375*scale)+"rem",top:(py-scale)+"rem",width:.75*scale+"rem",height:2*scale+"rem",transform:"rotate("+face+"deg)"}},h("div")));
+     heads.push({x:px-.8*fs*scale,y:py+.8*fc*scale,sx:fc*.575*scale,sy:fs*.575*scale});
+   }
+   // One umbrella for two in a straight row, one for each when they stand apart or have no neighbour.
+   if(kinds.length)heads.forEach((q,i)=>{
+     const alone=apart||i%2===0&&i===heads.length-1;
+     if(!alone&&i%2===0)return;
+     const cx=alone?q.x+q.sx:(q.x+heads[i-1].x)/2,cy=alone?q.y+q.sy:(q.y+heads[i-1].y)/2;
+     const kind=kinds[covers.length%kinds.length],r=[1.62,1.41,1.75][kind]*scale*.6;
+     covers.push(h("div",{key:"p"+row+"_"+i,className:"pb-loungeshade pb-loungeshade"+kind,style:{left:cx-r+"rem",top:cy-r+"rem",width:2*r+"rem",height:2*r+"rem"}}));
+   });
+ }
+ const view=h("div",{className:"pb-loungemap"},...put,...covers,rows>shown&&h("div",{className:"pb-loungenote"},"Показано "+shown+" из "+rows+" рядов"));
+ loungeDrawn={key,view};
+ return view;
+}
 function PierSlider({field,rest,value,min,max,step,scale,unit,locked,mark,steps}){
  const [live,setLive]=R.useState(null);
  const cleanup=R.useRef(null);
@@ -662,11 +704,12 @@ function Panel(){
  const textureFocus=R.useRef(null);
  R.useEffect(()=>{const input=textureFocus.current;if(input){input.focus?.();input.select?.()}},[renaming]);
  R.useEffect(()=>{setRenaming(null)},[t.textureEdit,t.textureSide,t.active]);
- R.useEffect(()=>{if(t.textureEdit>=2)setRailOpen(false)},[t.textureEdit]);
+ R.useEffect(()=>{if(t.textureEdit>=2){setRailOpen(false);setLoungeOpen(false)}},[t.textureEdit]);
  const nameFocus=R.useRef(null);
  const [railFilter,setRailFilter]=R.useState("");
  const [railScroll,setRailScroll]=R.useState(0);
  const [railOpen,setRailOpen]=R.useState(false);
+ const [loungeOpen,setLoungeOpen]=R.useState(false);
  const railDrag=R.useRef(null);
  const railBox=R.useRef(null);
  const [railRoom,setRailRoom]=R.useState(278);
@@ -739,8 +782,6 @@ function Panel(){
    moorStep:[2,3,4,5,6,8,10],
    moorHeight:[.3,.45,.6,.8,1,1.2],
    pileHeight:[.5,1,1.5,2,2.5,3,4],
-   turnWide:[0,1.5,2.5,3,4,5,6,8],
-   loungerStep:[1.5,2,2.5,3,4,5,6],
    railStep:railLook(s).baluster?[.20,.25,.30,.35,.40,.45,.50]:[.8,1.2,1.6,2,2.4,3],
    railPostStep:[.8,1.2,1.6,2,2.2,2.4,3],
    entryWidth:[1,2,3,4,6,8,12],
@@ -1219,7 +1260,7 @@ function Panel(){
    return [foldHead(title,open,toggle,headClass,aside?h("div",{className:"pb-foldaside",onClick:e=>e?.stopPropagation?.()},aside):null),
      open?div("pb-foldbody",...body):null];
  };
- const rails=railPicker(t.railTypes,s.railFence,s,setHint,railFilter,setRailFilter,railScroll,setRailScroll,railDrag,railOpen,setRailOpen,showPreview,railBox,railRoom);
+ const rails=railPicker(t.railTypes,s.railFence,s,setHint,railFilter,setRailFilter,railScroll,setRailScroll,railDrag,railOpen,on=>{setRailOpen(on);if(on)setLoungeOpen(false)},showPreview,railBox,railRoom);
  const railChoice=(t.railTypes||[]).find(item=>item.id===s.railFence);
  const railTint=!!(!moored&&s.rail&&!customRail(s.railFence)&&railChoice&&railChoice.channels);
  const railPalette=railTint&&div("pb-railtint",
@@ -1257,21 +1298,44 @@ function Panel(){
  // A pier has them beside its benches, in a section of their own, once the game says that it can put them there.
  const lounging=floats&&Number.isFinite(s.loungers);
  const pierLounging=!floats&&!!t.pierFurniture&&Number.isFinite(s.loungers);
+ const loungeTile=(title,glyph,on,act)=>h("button",{key:title,title,className:"pb5-button"+(on?" pb5-active":""),
+   onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint(""),onClick:act},icon(glyph,20));
+ const loungeShown=loungeOpen&&(lounging||pierLounging)&&s.loungers>0;
+ // A click on an arrangement opens its settings, like a texture of the generator. A click on the chosen one closes them again.
+ const layoutTiles=()=>div("pb-seats",...[[0,"Линия","loungeRow"],[2,"Шахматный порядок","loungeCheck"]].map(([id,title,glyph])=>{
+   const on=(s.loungerLayout===2?2:0)===id;
+   return loungeTile(title,glyph,on,()=>{
+     if(on&&loungeShown){setLoungeOpen(false);return}
+     if(!on)send("loungerLayout:"+id);
+     if(t.textureEdit>=2)send("closeTexture");
+     setRailOpen(false);setLoungeOpen(true);
+   });
+ }));
+ const parasolTiles=()=>div("pb-seats",...[1,2,4].map((bit,i)=>loungeTile("Зонт 0"+(i+1),"parasol"+(i+1),!!(s.parasolKinds&bit),()=>send("parasols:"+bit))));
  const loungePart=()=>{
-   const tile=(command,title,glyph,on)=>h("button",{key:command,title,className:"pb5-button"+(on?" pb5-active":""),
-     onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint(""),onClick:()=>send(command)},icon(glyph,20));
-   const layouts=[["loungeRow","Один ряд по центру"],["loungePair","Два ряда по центру"],["loungeCheck","В шахматном порядке"]]
-     .map(([glyph,title],i)=>tile("loungerLayout:"+i,title,glyph,s.loungerLayout===i));
-   const step=moorNumber("loungerStep","Шаг шезлонгов",2.5,1.5,6,.5);
+   // While the window is open the row is its tab. In the compact view the window takes the place of this very column.
+   const tab=loungeShown&&!compact;
    return [
      line(div("pb-heading","Шезлонги"),div("pb-seats",...[[1,"С подлокотниками · DeckChair01"],[2,"Складной · DeckChair02"],[4,"С подушкой · DeckChair03"]]
-       .map(([bit,title],i)=>tile("loungers:"+bit,title,"lounger"+(i+1),!!(s.loungers&bit))))),
-     // One row in the compact view: at a pier the benches and the marina share the column with it.
-     mute(!s.loungers,...(compact?[div("pb-compactrow",div("pb-seats",...layouts),step,
-       h("button",{className:"pb-setting pb-switchrow pb-turnmini",title:"Зонты",onClick:()=>send("parasols"),onMouseEnter:()=>setHint("Зонты"),onMouseLeave:()=>setHint("")},
-         icon("parasols",16),div("pb-switch"+(s.parasols?" pb-on":""),div("pb-ball"))))]
-       :[line(caption("loungeRow","Расстановка"),div("pb-seats",...layouts)),flag("parasols","Зонты"),step]))];
+       .map(([bit,title],i)=>loungeTile(title,"lounger"+(i+1),!!(s.loungers&bit),()=>send("loungers:"+bit))))),
+     mute(!s.loungers,...(compact?[div("pb-compactrow pb-loungerow",layoutTiles(),parasolTiles())]
+       :[div("pb-textureblock pb-loungetab"+(tab?" pb-texturetab":""),tab&&div("pb-textureedge"),line(caption("loungeRow","Расстановка"),layoutTiles())),
+         line(caption("parasols","Зонты"),parasolTiles())]))];
  };
+ const loungeSet=(key,glyph,title,tip,rest,min,max,step,unit)=>h("div",{className:"pb-setting",onMouseEnter:()=>setHint(tip),onMouseLeave:()=>setHint("")},
+   caption(glyph,title),h(PierSlider,{key,field:key,rest,value:s[key],min,max,step,scale:1,unit}));
+ const loungeLeast=s.loungerLayout===2?2:1;
+ const loungeWindow=!loungeShown?null:div("pb-column pb-side pb-texturewin pb-loungewin",div("pb-railframe"),
+   h("div",{className:"pb-sidehead"},div("pb-heading","Расстановка шезлонгов"),
+     h("div",{className:"pb-sideacts"},compact&&layoutTiles(),
+       h("button",{className:"pb-close",title:"Сбросить расстановку",onClick:()=>send("loungerReset")},h("img",{src:asset("reset"),alt:""})),
+       h("button",{className:"pb-close",title:"Закрыть",onClick:()=>setLoungeOpen(false)},closeMark()))),
+   div("pb-texturegrid",
+     loungeSet("loungerRows","loungerRows","Ряды","Сколько рядов от края до края. Лишние, которым не хватает места, не ставятся",loungeLeast,loungeLeast,20,1,""),
+     loungeSet("loungerStep","loungerStep","Плотность","Расстояние между соседними шезлонгами: чем меньше, тем теснее",2.5,1.25,6,.25,"м"),
+     loungeSet("loungerTurn","loungerTurn","Угол","Поворот рядов: куда смотрят шезлонги",0,0,355,5,"°"),
+     loungeSet("loungerNoise","textureNoise","Шум","Насколько неровно стоят шезлонги",0,0,10,1,"")),
+   loungeMap(s,!!t.walkway));
  const seatPart=lounging?loungePart():[
    line(div("pb-heading","Скамейки"),div("pb-seats",...[[1,"garden03","Деревянная скамейка · GardenBench03"],[4,"garden04","Лавка без спинки · GardenBench04"],[8,"garden01","Скамейка с подлокотниками · GardenBench01"],[2,"stool","Табуреты"]].map(([bit,id,label])=>{
      return h("button",{key:bit,title:label,className:"pb5-button"+((s.seating&bit)?" pb5-active":""),
@@ -1347,9 +1411,18 @@ function Panel(){
  const edgeTitle=moored?"Швартовка и мебель":"Перила и скамейки";
  // Only a walkway has boards that turn with it.
  const turnTitle="Доски по поворотам до",turnHint="Самая большая ширина дорожки, у которой доски поворачивают вместе с ней. 0 — не поворачивают";
- const turnPart=t.walkway&&Number.isFinite(s.turnWide)&&(compact?div("pb-compactrow",cycle("turnWide",turnTitle,"walkway",s.turnWide,compactSteps.turnWide)):
+ const turnArrow=(glyph,title,way)=>{
+   const next=Math.max(0,Math.min(14,Math.round((s.turnWide+way*.5)*2)/2)),off=next===s.turnWide;
+   return h("button",{className:"pb-levelarrow"+(off?" pb-muted":""),title,onClick:()=>{if(!off)send("turnWide:"+next)},
+     onMouseEnter:()=>setHint(title+" на 0,5 м"),onMouseLeave:()=>setHint("")},icon(glyph,12));
+ };
+ const turnBox=()=>div("pb-levelbox pb-turnbox",
+   h("div",{className:"pb-levelface",title:turnTitle+" "+shownOf(s.turnWide,1,"м"),onMouseEnter:()=>setHint(turnHint),onMouseLeave:()=>setHint("")},
+     icon("walkway",16),div("pb-increment",shownOf(s.turnWide,1,""))),
+   div("pb-levelarrows",turnArrow("chevronUp","Поворачивать доски у дорожек шире",1),turnArrow("chevronDown","Поворачивать доски у дорожек уже",-1)));
+ const turnPart=t.walkway&&Number.isFinite(s.turnWide)&&(compact?turnBox():
    h("div",{onMouseEnter:()=>setHint(turnHint),onMouseLeave:()=>setHint("")},
-     setting(caption("walkway",turnTitle),h(PierSlider,{key:"turnWide",field:"turnWide",rest:4,value:s.turnWide,min:0,max:8,step:.5,scale:1,unit:"м"}))));
+     setting(caption("walkway",turnTitle),h(PierSlider,{key:"turnWide",field:"turnWide",rest:4,value:s.turnWide,min:0,max:14,step:.5,scale:1,unit:"м"}))));
  const deckParts=[
    fold(0,"Настил и контур",boardTurn,"",
      !compact&&(overWater!==null?h("div",{onMouseEnter:()=>setHint(waterHint),onMouseLeave:()=>setHint("")},
@@ -1357,15 +1430,14 @@ function Panel(){
        :floats?line(caption("level","Высота контура"),text("по уровню воды")):h("div",{onMouseEnter:()=>setHint("Высота только этого контура, от общей высоты пирса"),onMouseLeave:()=>setHint("")},
        number("level","Высота контура",-5,5,.1))),
      // A pontoon has an edge of its own.
-     compact?div("pb-compactrow",levelBox(),
+     compact?div("pb-compactrow"+(!floats&&turnPart?" pb-tightrow":""),levelBox(),
        !floats&&number("rim","Вынос борта",0,1.5,.05,100,"см"),number("width","Ширина доски",.2,1.5,.01,100,"см"),
        number("gap","Зазор между досками",.01,.10,.01,100,"см"),number("thickness","Толщина",.04,.4,.01,100,"см"),
-       cycle("tone","Тон древесины","tone",s.tone,compactSteps.tone,1,"%")):
+       turnPart,cycle("tone","Тон древесины","tone",s.tone,compactSteps.tone,1,"%")):
      [!floats&&number("rim","Вынос борта",0,1.5,.05,100,"см"),number("width","Ширина доски",.2,1.5,.01,100,"см"),
      number("gap","Зазор между досками",.01,.10,.01,100,"см"),number("thickness","Толщина",.04,.4,.01,100,"см"),
-     setting(caption("tone","Тон древесины"),
+     turnPart,setting(caption("tone","Тон древесины"),
        h(PierSlider,{key:"tone",field:"tone",value:s.tone,min:-70,max:50,step:1,scale:1,unit:"%"}))],
-     turnPart,
      div("pb-boardrow",
        boardCube(0,s.color,picked===0),
        boards>1&&boardCube(1,s.color2,picked===1),
@@ -1383,7 +1455,7 @@ function Panel(){
  const deck=compact?div("pb-column pb-deck",...deckParts):div("pb-column pb-deck pb-folds",h(FoldScroll,{open:String(deckFold<0||floats&&deckFold===1||!pierLounging&&deckFold===4?"":["Настил и контур","Опоры и подкосы",edgeTitle,"Марина","Мебель"][deckFold]||"")},...deckParts));
  // The compact view has no totals: the furniture takes their column, and the marina follows it.
  const more=compact&&div("pb-column pb-deck pb-more",...seatPart,...(pierLounging?loungePart():[]),...(marinaPart||[]));
- const columns=[deck,textureWindow||(!moored&&s.rail&&rails[1])||summary||more];
+ const columns=[deck,textureWindow||(!moored&&s.rail&&rails[1])||loungeWindow||summary||more];
  // How the next entrance leads down or up. Those that stand are changed in the first column.
  const climbs=[["Авто","Для новых входов: мод выбирает сам, до 1,8 м ступени, выше пандус","auto","Авто"],["Ступени","Для новых входов: ступени","stairs","Ступени"],["Пандус","Для новых входов: пандус, а где он не помещается — ступени","ramp","Пандус"],["Лестница","Для новых входов: вертикальная лестница, жители по ней не ходят","ladder","Лестница"]];
  const climb=climbs[s.climb]?s.climb:0;

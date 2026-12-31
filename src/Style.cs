@@ -44,7 +44,8 @@ namespace PierBuilder
         // Set by the plan for a pontoon and never saved: it has no piles under its deck, so the rim means nothing there.
         internal bool afloat;
         // 1, 2 and 4 for the three models. The layout: 0 one row, 1 two rows, 2 like a chessboard.
-        public int loungers,loungerLayout;
+        // Layout: 0 in lines, 2 staggered. 1 was two rows once, 0 rows is a save that did not know them.
+        public int loungers,loungerLayout,loungerRows,loungerTurn,loungerNoise,parasolKinds;
         internal const float MostLevel=5f;
         internal static float FitLevel(float v)=>float.IsNaN(v)||float.IsInfinity(v)?0:Math.Max(-MostLevel,Math.Min(MostLevel,(float)Math.Round(v*10)/10f));
         // What the next entrance leads down or up by: 0 the mod decides, 1 steps, 2 a ramp, 3 a ladder. The same numbers as Way.
@@ -80,7 +81,11 @@ namespace PierBuilder
             if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
             level=FitLevel(level);overWater=Afloat.Fit(overWater);
             moorStep=Afloat.FitStep(moorStep);moorHeight=Afloat.FitHeight(moorHeight);pileHeight=Afloat.FitPile(pileHeight);turnWide=TurnBoards.Fit(turnWide);
-            loungers&=7;loungerLayout=Math.Max(0,Math.Min(2,loungerLayout));loungerStep=Lounge.Fit(loungerStep);
+            loungers&=7;if(loungerRows<=0)loungerRows=loungerLayout==0?1:2;loungerRows=Math.Min(Lounge.Rows,loungerRows);loungerLayout=loungerLayout==2?2:0;
+            if(loungerLayout==2)loungerRows=Math.Max(2,loungerRows);
+            // Older saves only know whether there are umbrellas.
+            parasolKinds&=7;if(!parasols)parasolKinds=0;else if(parasolKinds==0)parasolKinds=1;
+            loungerTurn=Lounge.FitTurn(loungerTurn);loungerNoise=Math.Max(0,Math.Min(Lounge.Noise,loungerNoise));loungerStep=Lounge.Fit(loungerStep);
             if(string.IsNullOrEmpty(railFence))railFence=RailPath.DefaultFence;
             if(RailPath.BalusterFence(railFence)||RailPath.DiagonalFence(railFence)||(!railParts&&railFence==RailPath.CustomFence)){
                 bool wasBaluster=RailPath.BalusterFence(railFence),wasDiagonal=RailPath.DiagonalFence(railFence);

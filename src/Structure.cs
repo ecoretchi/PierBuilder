@@ -306,8 +306,9 @@ namespace PierBuilder
                 piece(seat.at+seat.facing*.25f,u,.65f,1.4f,.28f,.08f,Ghost);
                 piece(seat.at-seat.facing*.7f,u,.65f,.5f,.36f,.35f,Ghost);
             }
-            foreach(var q in lounge.shades){
-                if(native!=null){native(Shade<<lounge.shade,q,Vector2.up);continue;}
+            for(int i=0;i<lounge.shades.Count;i++){
+                var q=lounge.shades[i];
+                if(native!=null){native(Shade<<lounge.covers[i],q,Vector2.up);continue;}
                 piece(q,Vector2.right,.06f,.06f,0,2.2f,Ghost);piece(q,Vector2.right,2,2,2.2f,.06f,Ghost);
             }
         }

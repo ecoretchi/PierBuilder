@@ -22,7 +22,7 @@ const state={
     {name:"Пресет 5",color:6,color2:1,color3:2,twoBoards:true,threeBoards:true}
   ],
   style:{
-    overWater:.35,moorPosts:true,guidePiles:true,pileHeight:2,turnWide:4,moorStep:5,moorHeight:.6,loungers:1,loungerLayout:0,loungerStep:2.5,parasols:true,posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
+    overWater:.35,moorPosts:true,guidePiles:true,pileHeight:2,turnWide:4,moorStep:5,moorHeight:.6,loungers:1,loungerLayout:0,loungerStep:2.5,loungerRows:3,loungerTurn:0,loungerNoise:0,parasols:true,parasolKinds:1,posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
     color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureColor:true,rail:true,railCross:false,railParts:true,railBar:true,railBaluster:false,railV:false,railFence:"custom",
     railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,openEntry:true,entryWidth:4,climb:0,seating:1,randomSeats:true,seatSpacing:5,
     skipChance:25,park:false,walkWidth:5,tileSize:50,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0,
@@ -102,9 +102,10 @@ window["cs2/api"]={
     else if(parts[0]==="doorWidth")for(const door of state.doors.filter(item=>item.on))door.width=Number(parts[2]);
     else if(parts[0]==="addDoor")state.placing=!state.placing;
     else if(parts[0]==="addContour"){const kind=parts[1]||"piles";if(!state.contours.length){state.addingKind=kind;}else state.adding=!(state.adding&&state.addingKind===kind);state.addingKind=kind;}
-    else if(command==="parasols")style.parasols=!style.parasols;
+    else if(parts[0]==="parasols"){style.parasolKinds^=num;style.parasols=style.parasolKinds>0;}
+    else if(command==="loungerReset")Object.assign(style,{loungerRows:style.loungerLayout===2?2:1,loungerStep:2.5,loungerTurn:0,loungerNoise:0});
     else if(parts[0]==="loungers"&&Number.isFinite(num))style.loungers^=num;
-    else if((parts[0]==="loungerLayout"||parts[0]==="loungerStep")&&Number.isFinite(num))style[parts[0]]=num;
+    else if(parts[0].startsWith("lounger")&&Number.isFinite(num)){style[parts[0]]=num;if(style.loungerLayout===2)style.loungerRows=Math.max(2,style.loungerRows);}
     else if(command==="guidePiles")style.guidePiles=!style.guidePiles;
     else if(command==="moorPosts")style.moorPosts=!style.moorPosts;
     else if((parts[0]==="moorStep"||parts[0]==="moorHeight"||parts[0]==="pileHeight"||parts[0]==="turnWide")&&Number.isFinite(num))style[parts[0]]=num;

@@ -16,8 +16,8 @@ namespace PierBuilder
             // row picks the colour, seed the place in the texture.
             internal int row,seed;
         }
-        internal const float Narrow=4,Widest=8,Whole=1.5f;
-        // The setting goes by half a metre, up to the widest walkway there is.
+        internal const float Narrow=4,Widest=14,Whole=1.5f;
+        // The setting goes by half a metre.
         internal static float Fit(float wide)=>float.IsNaN(wide)||float.IsInfinity(wide)?Narrow:Mathf.Clamp((float)Math.Round(wide*2)*.5f,0,Widest);
         // Degrees: a smaller turn is as good as straight, a sharper one would make a long thin wedge.
         internal const float Slight=5,Sharp=100;

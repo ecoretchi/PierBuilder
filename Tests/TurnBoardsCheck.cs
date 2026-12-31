@@ -53,7 +53,7 @@ static class TurnBoardsCheck
             }
         }
         var clock=System.Diagnostics.Stopwatch.StartNew();
-        foreach(float wide in new[]{1f,1.5f,2.4f,3f,4f,6f,8f})foreach(bool across in new[]{true,false})foreach(float width in new[]{.2f,.85f,1.5f}){
+        foreach(float wide in new[]{1f,1.5f,2.4f,3f,4f,6f,8f,14f})foreach(bool across in new[]{true,false})foreach(float width in new[]{.2f,.85f,1.5f}){
             foreach(float bend in new[]{1f,3f,5.5f,10f,30f,45f,60f,90f,99f,101f,120f,135f,150f,170f})foreach(int side in new[]{1,-1}){
                 Test(Line(17,14,bend*side,14),wide,across,width,"bend "+bend*side);
                 foreach(float middle in new[]{.6f,2f,4.5f,9f}){
@@ -68,9 +68,9 @@ static class TurnBoardsCheck
         // The widest walkway is a setting of the contour.
         {
             var axis=Line(0,20,40,20);bool Turns(float wide,float most){var look=Look(true);look.turnWide=most;return TurnBoards.Lay(WalkPath.Outline(axis,wide),axis,wide,look)!=null;}
-            Is(Turns(4,4)&&!Turns(4.1f,4)&&Turns(6,6)&&!Turns(2.4f,2)&&!Turns(1,0)&&Turns(8,8),"the widest walkway");
-            Is(new Style().turnWide==4&&TurnBoards.Fit(99)==8&&TurnBoards.Fit(-1)==0&&TurnBoards.Fit(float.NaN)==4&&TurnBoards.Fit(2.6f)==2.5f,"limits of the setting");
-            var saved=new Style{turnWide=99};saved.Ensure();Is(saved.turnWide==8&&saved.Copy().turnWide==8,"a saved setting");
+            Is(Turns(4,4)&&!Turns(4.1f,4)&&Turns(6,6)&&!Turns(2.4f,2)&&!Turns(1,0)&&Turns(8,8)&&Turns(14,14)&&!Turns(14,13.5f),"the widest walkway");
+            Is(new Style().turnWide==4&&TurnBoards.Fit(99)==14&&TurnBoards.Fit(-1)==0&&TurnBoards.Fit(float.NaN)==4&&TurnBoards.Fit(2.6f)==2.5f,"limits of the setting");
+            var saved=new Style{turnWide=99};saved.Ensure();Is(saved.turnWide==14&&saved.Copy().turnWide==14,"a saved setting");
         }
         // The walkway of the picture: square boards behind the turn, no scraps, the last wedge as wide as it should be.
         {

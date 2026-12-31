@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace PierBuilder
 {
-    // Sun loungers along the middle of a pontoon or a pier. What is drawn, what is built and where people walk all ask here,
+    // Sun loungers in rows on a pontoon or a pier: one along the middle, or several from edge to edge. What is drawn, what is built and where people walk all ask here,
     // that is why they agree. Nothing here knows of the game.
     internal sealed class Lounge
     {
@@ -15,24 +16,31 @@ namespace PierBuilder
             internal int model;
         }
         // Loungers side by side, from and to in metres along the line they stand on.
-        struct Run { internal float from,to; }
+        struct Run { internal float from,to,outer; }
 
         // A lounger, the free way on either side of a row, and the gap between the heads of two rows.
         internal const float Long=2f,Wide=.75f,Aisle=1.2f,Heads=.4f;
         const float Slim=.3f,Around=.4f,Bend=.94f;
-        internal const float Least=1.5f,Most=6,Rest=2.5f;
-        internal static float Fit(float v)=>float.IsNaN(v)||float.IsInfinity(v)||v<=0?Rest:Math.Max(Least,Math.Min(Most,(float)Math.Round(v*2)/2f));
+        // The most of everything: rows, noise, and loungers on one contour, each of them is an object of the game.
+        internal const int Rows=20,Noise=10,Many=1000;
+        // At full noise a lounger is off its place by this much, in metres and degrees.
+        const float Astray=.4f,Aback=.2f,Tilt=15;
+        internal static int FitTurn(float v)=>float.IsNaN(v)||float.IsInfinity(v)?0:((int)Math.Round(v/5)*5%360+360)%360;
+        // The distance between the middles of two neighbours, by a quarter of a metre.
+        internal const float Least=1.25f,Most=6,Rest=2.5f;
+        internal static float Fit(float v)=>float.IsNaN(v)||float.IsInfinity(v)||v<=0?Rest:Math.Max(Least,Math.Min(Most,(float)Math.Round(v*4)/4f));
 
         internal readonly List<Seat> seats=new List<Seat>();
         internal readonly List<Vector2> shades=new List<Vector2>();
         // The floor the groups take.
         internal readonly List<List<Vector2>> blocks=new List<List<Vector2>>();
-        // One pontoon has one kind of umbrella, 0..2.
-        internal int shade;
+        // The kind of every umbrella, 0..2, the models Parasol01..03. The chosen ones take turns.
+        internal readonly List<int> covers=new List<int>();
         readonly List<Vector2> line;
         readonly float[] marks;
         readonly List<Run> runs=new List<Run>();
-        float half;
+        // How far a lounger may reach across its row and along it.
+        float half,wide;
 
         Lounge(List<Vector2> line){
             this.line=line;marks=new float[line.Count];
@@ -53,20 +61,34 @@ namespace PierBuilder
             bool path=part.axis!=null&&part.axis.Count>1&&part.pathWidth>0;
             var keep=Keep(plan,index,ring,links,path?part.pathWidth:Rest);
             var benches=part.floats?new List<List<Vector2>>():Benches(plan,index,ring,links);
-            var lines=path?new List<List<Vector2>>{Clean(part.axis)}:Middles(ring);
+            int turn=style.loungerTurn,rows=style.loungerRows;
             Lounge best=null;
-            foreach(bool pair in style.loungerLayout==0?new[]{false}:new[]{true,false}){
-                foreach(var one in lines){
-                    if(one.Count<2)continue;
-                    var next=new Lounge(one);
-                    next.Fill(plan,index,ring,keep,benches,pair);
-                    if(next.seats.Count>(best?.seats.Count??0))best=next;
-                }
-                if(best!=null)break;
+            Lounge Laid(List<Vector2> line,List<float> rows0,float shift){
+                var next=new Lounge(line);next.Fill(plan,index,ring,keep,benches,rows0,path?turn:0,shift);return next;
             }
+            void Better(Lounge next){if(next.seats.Count>(best?.seats.Count??0))best=next;}
+            // The rows of a walkway follow its bends, and there the angle turns every lounger where it stands.
+            var axis=path?Clean(part.axis):null;
+            if(path&&axis.Count<2)return null;
+            var u=Vector2.right;if(!path)u=Turned(LongWay(ring),-turn);
+            var probe=new Lounge(new List<Vector2>{Vector2.zero,Vector2.right});probe.Measure(style,path?turn:0);
+            if(rows>1){
+                float low,high;List<Vector2> line=axis;
+                if(path){high=part.pathWidth*.5f;low=-high;}
+                else{Box(ring,u,out float a0,out float a1,out low,out high);line=new List<Vector2>{ring[0]+u*a0,ring[0]+u*a1};}
+                float edge=Aisle+probe.half+.01f+(benches.Count>0?Seating.Taken:0);
+                low+=edge;high-=edge;
+                int fit=high<low?0:Math.Min(rows,1+(int)Math.Floor((high-low)/(probe.half*2+Aisle)+.001f));
+                if(fit>1){
+                    var offs=new List<float>();for(int i=0;i<fit;i++)offs.Add(Mathf.Lerp(low,high,i/(fit-1f)));
+                    foreach(float shift in new[]{0,.5f})Better(Laid(line,offs,shift));
+                }
+            }
+            var single=new List<float>{0};
+            if(best==null)foreach(var one in path?new List<List<Vector2>>{axis}:Middles(ring,u))Better(Laid(one,single,0));
             if(best==null)return null;
-            int seed=0;foreach(char c in part.id??"")seed=(seed*31+c)&0xffff;
-            best.shade=seed%3;
+            var kinds=new List<int>();for(int i=0;i<3;i++)if((style.parasolKinds&1<<i)!=0)kinds.Add(i);
+            for(int i=0;i<best.shades.Count;i++)best.covers.Add(kinds.Count==0?0:kinds[i%kinds.Count]);
             return best;
         }
         static List<Vector2> Clean(List<Vector2> axis){
@@ -110,27 +132,32 @@ namespace PierBuilder
             }
             return keep;
         }
-        // Straight lines along the long side: through the middle, and through the middle of its parts where the shape is not a plain one.
-        static List<List<Vector2>> Middles(List<Vector2> ring){
-            Vector2 u=Vector2.right;float x0=0,x1=0,y0=0,y1=0,least=float.MaxValue;
+        static Vector2 Turned(Vector2 v,float degrees){
+            float a=degrees*Mathf.Deg2Rad,c=(float)Math.Cos(a),s=(float)Math.Sin(a);return new Vector2(v.x*c-v.y*s,v.x*s+v.y*c);
+        }
+        static void Box(List<Vector2> ring,Vector2 d,out float a0,out float a1,out float b0,out float b1){
+            a0=b0=float.MaxValue;a1=b1=float.MinValue;
+            foreach(var q in ring){
+                float a=Vector2.Dot(q-ring[0],d),b=Vector2.Dot(q-ring[0],new Vector2(-d.y,d.x));
+                a0=Math.Min(a0,a);a1=Math.Max(a1,a);b0=Math.Min(b0,b);b1=Math.Max(b1,b);
+            }
+        }
+        // The way of the long side.
+        static Vector2 LongWay(List<Vector2> ring){
+            var u=Vector2.right;float least=float.MaxValue;
             for(int i=0;i<ring.Count;i++){
                 var side=ring[(i+1)%ring.Count]-ring[i];
                 if(side.magnitude<.5f)continue;
-                var d=side.normalized;Box(d,out float a0,out float a1,out float b0,out float b1);
+                var d=side.normalized;Box(ring,d,out float a0,out float a1,out float b0,out float b1);
                 float area=(a1-a0)*(b1-b0);
                 if(area>=least-.01f)continue;
-                least=area;
-                if(a1-a0<b1-b0){d=new Vector2(-d.y,d.x);Box(d,out a0,out a1,out b0,out b1);}
-                u=d;x0=a0;x1=a1;y0=b0;y1=b1;
+                least=area;u=a1-a0<b1-b0?new Vector2(-d.y,d.x):d;
             }
-            var v=new Vector2(-u.y,u.x);
-            void Box(Vector2 d,out float a0,out float a1,out float b0,out float b1){
-                a0=b0=float.MaxValue;a1=b1=float.MinValue;
-                foreach(var q in ring){
-                    float a=Vector2.Dot(q-ring[0],d),b=Vector2.Dot(q-ring[0],new Vector2(-d.y,d.x));
-                    a0=Math.Min(a0,a);a1=Math.Max(a1,a);b0=Math.Min(b0,b);b1=Math.Max(b1,b);
-                }
-            }
+            return u;
+        }
+        // Straight lines that way: through the middle, and through the middle of its parts where the shape is not a plain one.
+        static List<List<Vector2>> Middles(List<Vector2> ring,Vector2 u){
+            Box(ring,u,out float x0,out float x1,out float y0,out float y1);var v=new Vector2(-u.y,u.x);
             var heights=new List<float>{(y0+y1)*.5f};
             foreach(float share in new[]{.1f,.3f,.5f,.7f,.9f}){
                 float x=Mathf.Lerp(x0,x1,share);var cross=new List<float>();
@@ -150,62 +177,135 @@ namespace PierBuilder
             var n=new Vector2(-u.y,u.x)*across;u*=along;
             return new List<Vector2>{p-u-n,p-u+n,p+u+n,p+u-n};
         }
-        void Fill(Plan plan,int index,List<Vector2> ring,List<List<Vector2>> keep,List<List<Vector2>> benches,bool pair){
-            var style=plan.parts[index].style;
-            half=pair?Long+Heads*.5f:Long*.5f;
-            bool Free(float s){
-                At(s,out var p,out var u);
+        // Room of a lounger that is turned by the angle of its row and by the noise.
+        void Measure(Style style,int turn){
+            float noise=style.loungerNoise/(float)Noise,shade=style.parasols&&turn%180!=0?.6f:Wide*.5f;
+            half=wide=0;
+            for(int i=-3;i<=3;i++){
+                float a=(turn+Tilt*noise*i/3f)*Mathf.Deg2Rad,c=Math.Abs((float)Math.Cos(a)),s=Math.Abs((float)Math.Sin(a));
+                half=Math.Max(half,c*Long*.5f+s*shade);wide=Math.Max(wide,s*Long*.5f+c*Wide*.5f);
+            }
+            half+=Aback*noise;
+        }
+        // offs: how far each row lies from the line. turn: the angle of a lounger to its row. shift: where the common grid of the rows begins, in steps.
+        void Fill(Plan plan,int index,List<Vector2> ring,List<List<Vector2>> keep,List<List<Vector2>> benches,List<float> offs,int turn,float shift){
+            var style=plan.parts[index].style;float noise=style.loungerNoise/(float)Noise;
+            Measure(style,turn);
+            float step=Math.Max(Fit(style.loungerStep),wide*2+.4f),astray=noise*Math.Min(Astray,(step-wide*2-.1f)*.5f);
+            var fences=Bounds(benches);var stops=Bounds(keep);
+            bool Free(float s,float off){
+                At(s,out var p,out var u);p+=new Vector2(-u.y,u.x)*off;
                 if(line.Count>2){
                     At(Math.Max(0,s-Wide),out _,out var before);At(Math.Min(Length,s+Wide),out _,out var after);
                     if(Vector2.Dot(before,after)<Bend)return false;
                 }
-                return Join.Covers(ring,Piece(p,u,Slim,half+Aisle))&&!Passage.Meets(Piece(p,u,Slim,half+Aisle).ToArray(),benches)&&!Passage.Meets(Piece(p,u,Slim,half+Slim).ToArray(),keep);
+                var room=Piece(p,u,Slim,half+Aisle);
+                return Within(ring,room)&&!Hits(room,benches,fences)&&!Hits(Piece(p,u,Slim,half+Slim),keep,stops);
             }
-            // One row looks away from the decks beside it.
-            At(Length*.5f,out var middle,out var way);
+            // The rows look away from the decks beside them.
             float side=1,near=float.MaxValue;
-            for(int i=0;i<plan.parts.Count;i++){
-                if(i==index)continue;
-                foreach(var q in plan.parts[i].points){
-                    float d=(q-middle).magnitude;if(d>=near)continue;
-                    near=d;side=Vector2.Dot(q-middle,new Vector2(-way.y,way.x))>0?-1:1;
+            {
+                At(Length*.5f,out var middle,out var way);
+                var part=plan.parts[index];if(!(part.axis!=null&&part.axis.Count>1&&part.pathWidth>0))way=Turned(way,style.loungerTurn);
+                for(int i=0;i<plan.parts.Count;i++){
+                    if(i==index)continue;
+                    foreach(var q in plan.parts[i].points){
+                        float d=(q-middle).magnitude;if(d>=near)continue;
+                        near=d;side=Vector2.Dot(q-middle,new Vector2(-way.y,way.x))>0?-1:1;
+                    }
                 }
             }
             var models=new List<int>();
             for(int i=0;i<3;i++)if((style.loungers&1<<i)!=0)models.Add(i);
-            float step=Fit(style.loungerStep),look=Math.Max(.25f,Length/1200);
-            int count=Math.Max(1,(int)Math.Ceiling(Length/look));float start=-1;
-            for(int k=0;k<=count+1;k++){
-                float s=Math.Min(Length,k*look);bool free=k<=count&&Free(s);
-                if(free&&start<0)start=s;
-                if(free||start<0)continue;
-                Group(start,(k-1)*look);start=-1;
+            bool check=style.loungerLayout==2,own=check||turn%180!=0;
+            float look=Math.Max(.25f,Length/1200);
+            int count=Math.Max(1,(int)Math.Ceiling(Length/look));
+            for(int row=0;row<offs.Count;row++){
+                float start=-1;
+                for(int k=0;k<=count+1;k++){
+                    float s=Math.Min(Length,k*look);bool free=k<=count&&Free(s,offs[row]);
+                    if(free&&start<0)start=s;
+                    if(free||start<0)continue;
+                    Group(row,start,(k-1)*look);start=-1;
+                }
             }
-            void Group(float from,float to){
+            void Group(int row,float from,float to){
                 to=Math.Min(to,Length);
-                float room=to-from-2*(Aisle-Slim);
-                if(room<Wide)return;
-                int places=1+(int)Math.Floor((room-Wide)/step+.001f);
-                float first=(from+to)*.5f-(places-1)*step*.5f;
-                bool check=pair&&style.loungerLayout==2;
+                from+=Aisle-Slim+wide+astray;to-=Aisle-Slim+wide+astray;
+                if(to<from-.0001f)return;
+                float first;int places;
+                if(offs.Count==1){places=1+(int)Math.Floor((to-from)/step+.001f);first=(from+to)*.5f-(places-1)*step*.5f;}
+                else{
+                    // All rows share one grid, so that they stand in line, or exactly between each other.
+                    float grid=Middle((from+to)*.5f)+(shift+(check&&row%2==1?.5f:0))*step;
+                    int low=(int)Math.Ceiling((from-grid)/step-.001f),high=(int)Math.Floor((to-grid)/step+.001f);
+                    first=grid+low*step;places=high-low+1;
+                }
+                places=Math.Min(places,Many-seats.Count);
+                if(places<1)return;
+                var heads=new List<Vector2>();
                 for(int i=0;i<places;i++){
                     float s=first+i*step;At(s,out var p,out var u);var n=new Vector2(-u.y,u.x);
-                    foreach(int sign in !pair?new[]{0}:check?new[]{i%2==0?1:-1}:new[]{1,-1}){
-                        var facing=n*(sign==0?side:sign);
-                        var at=p+n*(sign*(Heads+Long)*.5f);
-                        seats.Add(new Seat{at=at,facing=facing,model=models[seats.Count%models.Count]});
-                        if(!style.parasols)continue;
-                        // Between two neighbours at their heads. One without a neighbour, and every one that stands apart, has its own.
-                        var head=at-facing*(Long*.5f-.2f);
-                        if(check||i%2==0&&i==places-1)shades.Add(head+u*(Wide*.5f+.2f));
-                        else if(i%2==0)shades.Add(head+u*(step*.5f));
-                    }
+                    // The same place gets the same noise every time.
+                    int place=(int)Math.Round(s/step*2);
+                    var facing=Turned(n*side,-turn+noise*Tilt*Chance(row,place,0));
+                    var at=p+n*(offs[row]+noise*Aback*Chance(row,place,1))+u*(astray*Chance(row,place,2));
+                    seats.Add(new Seat{at=at,facing=facing,model=models[seats.Count%models.Count]});
+                    heads.Add(at-facing*(Long*.5f-.2f));
+                    if(!style.parasols)continue;
+                    // Between two neighbours at their heads. One without a neighbour, and every one that stands apart, has its own.
+                    if(own||i%2==0&&i==places-1)shades.Add(heads[i]+new Vector2(facing.y,-facing.x)*(Wide*.5f+.2f));
+                    else if(i%2==1)shades.Add((heads[i-1]+heads[i])*.5f);
                 }
-                var run=new Run{from=first-Wide*.5f-Around,to=first+(places-1)*step+Wide*.5f+Around};
+                float off=offs[row],reach=wide+astray+Around;
+                var run=new Run{from=first-reach,to=first+(places-1)*step+reach,outer=Math.Abs(off)+half};
                 runs.Add(run);
-                var left=Beside(run.from,run.to,half+.1f);var right=Beside(run.from,run.to,-half-.1f);
+                var left=Beside(run.from,run.to,off+half+.1f);var right=Beside(run.from,run.to,off-half-.1f);
                 right.Reverse();left.AddRange(right);blocks.Add(left);
             }
+        }
+        // From -1 to 1.
+        static float Chance(int row,int place,int what){
+            uint h=(uint)(row*73856093^place*19349663^what*83492791);h^=h>>13;h*=0x5bd1e995;h^=h>>15;h*=0x27d4eb2d;h^=h>>13;
+            return (h&0xffff)/32767.5f-1;
+        }
+        // The middle of the stretch between two bends that s lies on.
+        float Middle(float s){
+            float from=0,to=Length;
+            for(int i=1;i<line.Count-1;i++){
+                if(Vector2.Dot((line[i]-line[i-1]).normalized,(line[i+1]-line[i]).normalized)>=Bend)continue;
+                if(marks[i]<=s)from=marks[i];else{to=marks[i];break;}
+            }
+            return (from+to)*.5f;
+        }
+        // Whether a small four-sided piece lies on the deck whole. Asked thousands of times for a large pier.
+        static bool Within(List<Vector2> ring,List<Vector2> piece){
+            var middle=(piece[0]+piece[2])*.5f;
+            if(!Picking.Contains(ring,middle))return false;
+            var u=piece[2]-piece[1];var v=piece[1]-piece[0];float a=u.magnitude,b=v.magnitude;u/=a;v/=b;a=a*.5f-.002f;b=b*.5f-.002f;
+            for(int i=0;i<ring.Count;i++){
+                var p=ring[i]-middle;var d=ring[(i+1)%ring.Count]-ring[i];float t0=0,t1=1;
+                if(Slab(Vector2.Dot(p,u),Vector2.Dot(d,u),a,ref t0,ref t1)&&Slab(Vector2.Dot(p,v),Vector2.Dot(d,v),b,ref t0,ref t1))return false;
+            }
+            return true;
+        }
+        // The part of a side that lies between -room and room. False when there is none.
+        static bool Slab(float at,float way,float room,ref float t0,ref float t1){
+            if(Math.Abs(way)<1e-6f)return Math.Abs(at)<room;
+            float a=(-room-at)/way,b=(room-at)/way;if(a>b){float c=a;a=b;b=c;}
+            t0=Math.Max(t0,a);t1=Math.Min(t1,b);return t0<t1;
+        }
+        static List<Rect> Bounds(List<List<Vector2>> areas)=>areas.ConvertAll(area=>{
+            var low=area[0];var high=low;foreach(var q in area){low=Vector2.Min(low,q);high=Vector2.Max(high,q);}
+            return Rect.MinMaxRect(low.x,low.y,high.x,high.y);
+        });
+        static bool Hits(List<Vector2> piece,List<List<Vector2>> areas,List<Rect> bounds){
+            Vector2 low=piece[0],high=low;foreach(var q in piece){low=Vector2.Min(low,q);high=Vector2.Max(high,q);}
+            for(int i=0;i<areas.Count;i++){
+                var b=bounds[i];
+                if(b.xMin<high.x&&b.xMax>low.x&&b.yMin<high.y&&b.yMax>low.y&&Deck.Common(piece.ToArray(),areas[i])!=null)return true;
+            }
+            return false;
         }
         // The line moved aside, from one place on it to another.
         List<Vector2> Beside(float from,float to,float aside){
@@ -223,9 +323,16 @@ namespace PierBuilder
         // The axis of a walkway led around the loungers, for the line people walk along. wide is the width of the walkway.
         internal List<Vector2> Detour(float wide){
             var way=new List<Vector2>();float done=-1;
-            float aside=Math.Min(half+Aisle*.5f,Math.Max(half+.3f,(half+wide*.5f-.42f)*.5f));
+            // Rows side by side are passed together.
+            var groups=new List<Run>();
+            foreach(var run in runs.OrderBy(r=>r.from)){
+                var last=groups.Count>0?groups[groups.Count-1]:default;
+                if(groups.Count>0&&run.from<last.to+1)groups[groups.Count-1]=new Run{from=last.from,to=Math.Max(last.to,run.to),outer=Math.Max(last.outer,run.outer)};
+                else groups.Add(run);
+            }
             void Plain(float to){for(int i=0;i<line.Count;i++)if(marks[i]>done&&marks[i]<to)way.Add(line[i]);}
-            foreach(var run in runs){
+            foreach(var run in groups){
+                float aside=Math.Min(run.outer+Aisle*.5f,Math.Max(run.outer+.3f,(run.outer+wide*.5f-.42f)*.5f));
                 float from=Math.Max(0,run.from-.5f),to=Math.Min(Length,run.to+.5f);
                 Plain(from);
                 At(from,out var a,out _);if(way.Count==0||(way[way.Count-1]-a).magnitude>.1f)way.Add(a);
