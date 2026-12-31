@@ -75,6 +75,8 @@ namespace PierBuilder
             void Ring(List<Vector2> ring){foreach(var q in ring)text.Append(q.x.ToString("R")).Append(',').Append(q.y.ToString("R")).Append(' ');text.Append('|');}
             text.Append(plan.Level(part).ToString("R")).Append(proceduralRails?"r|":"n|");
             Ring(part.points);
+            // The boards of a walkway turn with its axis, and it loses the axis when a point is moved.
+            if(part.axis!=null&&part.axis.Count>2)Ring(part.axis);text.Append(part.pathWidth.ToString("R"));
             text.Append(Newtonsoft.Json.JsonConvert.SerializeObject(part.style));
             Bounds(part.points,out var low,out var high);
             // Its rubber gives way to a deck beside it at any height.
@@ -162,11 +164,14 @@ namespace PierBuilder
                 var corner=part.points.Count>0?At(part.points[0],h):default;
                 var open=Passage.Holes(links,partIndex);var under=Passage.Under(links,partIndex,part.points);open.AddRange(under);
                 var standing=new List<Vector2>();
+                // A narrow walkway with turns has boards of its own, everything under them stays the same.
+                var turned=style.Error(part.points)==null?TurnBoards.Of(part):null;
                 // Nothing of a pontoon stands on the bed, its stairs included.
                 var frame=style;
                 if(part.floats){frame=style.Copy();frame.posts=false;}
                 if(style.Error(part.points)==null)
                     Deck.Generate(part.points,(a,b,c,d,row)=>{
+                        if(turned!=null)return;
                         float y=h-.003f*(row%2);
                         int board=style.BoardSlot(row);
                         var whole=new[]{At(a,y),At(b,y),At(c,y),At(d,y)};
@@ -187,6 +192,16 @@ namespace PierBuilder
                         TimberFrame.Span(a,b,h,style,ground,Beam);
                         grain=deckGrain;
                     });
+                if(turned!=null)foreach(var board in turned){
+                    float y=h-.003f*(board.row%2);
+                    var from=board.shape[0];var side=new Vector2(board.along.y,-board.along.x)*.01f;
+                    // Only tells the grain where the board runs.
+                    var grainWay=new[]{At(from,y),At(from+side,y),At(from+side+board.along,y),At(from+board.along,y)};
+                    int seed=BoardGrain.Seed(partIndex,board.seed);
+                    if(open.Count==0)Solid(Array.ConvertAll(board.shape,q=>At(q,y)),grainWay,corner,seed,style.thickness,tint+style.BoardSlot(board.row));
+                    else foreach(var piece in Deck.Rest(board.shape,open))
+                        Solid(Array.ConvertAll(piece,q=>At(q,y)),grainWay,corner,seed,style.thickness,tint+style.BoardSlot(board.row));
+                }
                 if(links!=null&&style.Error(part.points)==null)foreach(var link in links){
                     var flight=link.flight;
                     if(flight==null||link.Owner!=partIndex)continue;

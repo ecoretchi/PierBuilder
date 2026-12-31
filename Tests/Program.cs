@@ -4,6 +4,7 @@ using UnityEngine;
 using PierBuilder;
 // `dotnet run --project Tests -- pontoon` runs only the newest part, all of them run without it.
 if(args.Length>0&&args[0]=="pontoon"){PontoonRest.Run();return;}
+if(args.Length>0&&args[0]=="boards"){TurnBoardsCheck.Run();return;}
 static void Test(List<Vector2> p,float expected,Func<Vector2,bool> inside){
     if(Deck.Check(p)!=null)throw new Exception(Deck.Check(p));
     float area=0;int posts=0;
@@ -4090,4 +4091,4 @@ MarinaScene Cove(Func<Vector2,float?> bed){
     var watch=System.Diagnostics.Stopwatch.StartNew();int many=Afloat.Floats(wideQ,new Style{rim=0},null).Count;double big=watch.Elapsed.TotalMilliseconds;
     Console.WriteLine($"PASS pontoons: height, water, shore, {floats} floats, {rubber} fenders, {metal} pieces of cleats, stairs, price, boats, {many} floats under a big one in {big:0.0} ms");
 }
-PontoonRest.Run();
+PontoonRest.Run();TurnBoardsCheck.Run();

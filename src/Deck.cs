@@ -76,7 +76,7 @@ namespace PierBuilder
             return piece;
         }
         // Part of a convex piece on one side of a line, null when nothing but a sliver is there.
-        static Vector2[] Half(Vector2[] piece,Vector2 origin,Vector2 side,int sign){
+        internal static Vector2[] Half(Vector2[] piece,Vector2 origin,Vector2 side,int sign){
             var kept=new List<Vector2>();
             void Add(Vector2 q){if(kept.Count==0||(q-kept[kept.Count-1]).sqrMagnitude>1e-8f)kept.Add(q);}
             for(int i=0;i<piece.Length;i++){
