@@ -36,6 +36,7 @@ namespace PierBuilder
         }
         internal void StartNew(){
             ResetEntrance();DrawingEnabled=true;selected=null;style.through=false;Status=Hints.Start;
+            ResumeDraft(KeptDrafts.New);
         }
         internal void BeginEdit(){
             if(selected==null)return;
@@ -49,6 +50,7 @@ namespace PierBuilder
             draft=new Plan{height=editing.Plan.height};liftCm=0;offset=.35f;
             EditNodes=false;drag=-1;InsertionMark=null;ClearHold();ClearBranch();dirty=true;shown=false;
             Status=EditHint;
+            untouched=Print();ResumeDraft(editing.Id);
         }
         internal void CancelEdit(){
             if(!Editing)return;

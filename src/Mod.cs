@@ -113,7 +113,7 @@ namespace PierBuilder
         }
         internal void ClearCity(){
             loaded=false;Hovered=null;Controller.hover=false;
-            ResetDraft();
+            ResetDraft();kept.Clear();
             EndSelection();
             store.Clear();surfaces.Clear();extraAreas.Clear();boatsDue.Clear();tides.Clear();ForgetStairs();attachId=0;restore=false;railsPending=false;restoreWait=0;railChoices=null;ClearPreviewRails();
             if(mats!=null)foreach(var m in mats)UnityEngine.Object.Destroy(m);
@@ -138,9 +138,9 @@ namespace PierBuilder
         protected override void OnStartRunning(){
             base.OnStartRunning();
             InitializeRaycast();
-            Status=Hints.Shore;
+            Status=Hints.Shore;ResumeLast();
         }
-        protected override void OnStopRunning(){EndSelection();ResetDraft();ResetEntrance();Controller.hover=false;base.OnStopRunning();}
+        protected override void OnStopRunning(){KeepDraft();EndSelection();ResetDraft();ResetEntrance();Controller.hover=false;base.OnStopRunning();}
         public override void InitializeRaycast(){
             base.InitializeRaycast();
             m_ToolRaycastSystem.typeMask=TypeMask.Terrain;

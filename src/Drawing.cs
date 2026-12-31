@@ -79,7 +79,7 @@ namespace PierBuilder
             if(attachId!=0){AttachSelected();return deps;}
             if(!typing&&k.escapeKey.wasPressedThisFrame){
                 if(adding&&shapes.Count>0)StopAdding();
-                else if(Editing)CancelEdit();else if(selected!=null)StartNew();else Toggle();
+                else if(Editing){KeepDraft();CancelEdit();}else if(selected!=null)StartNew();else Toggle();
                 return deps;
             }
             var pos=mouse.position.ReadValue();

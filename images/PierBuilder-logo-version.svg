@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
-<title>Pier Builder 0.9.9</title>
+<title>Pier Builder 0.9.10</title>
 <defs>
   <radialGradient id="sea" cx="100%" cy="100%" r="32%">
     <stop offset="0%" stop-color="#00edbc"/>
@@ -47,12 +47,13 @@
   <path transform="translate(684)" d="M81 79H27Q33 99 57 86L76 98C50 128 0 110 0 71C0 15 88 14 81 79Z M27 62H55C52 45 31 45 27 62Z"/>
   <path transform="translate(774)" d="M0 32H26V44Q34 29 54 30V57Q27 54 27 77V110H0Z"/>
 </g>
-<g fill="none" stroke="#00edbc" stroke-width="24" stroke-linejoin="round" transform="translate(403.14 820) scale(0.58)">
+<g fill="none" stroke="#00edbc" stroke-width="24" stroke-linejoin="round" transform="translate(386.32 820) scale(0.58)">
   <path transform="translate(0)" d="M12 55C12 -2 70 -2 70 55S12 112 12 55Z"/>
   <circle cx="103" cy="96" r="14" fill="#00edbc" stroke="none"/>
   <path transform="translate(126)" d="M27 104L63.5 59.3M12 41a29 29 0 1 0 58 0a29 29 0 1 0 -58 0Z"/>
   <circle cx="229" cy="96" r="14" fill="#00edbc" stroke="none"/>
-  <path transform="translate(252)" d="M27 104L63.5 59.3M12 41a29 29 0 1 0 58 0a29 29 0 1 0 -58 0Z"/>
+  <path transform="translate(252)" d="M4 34L30 15V110"/>
+  <path transform="translate(310)" d="M12 55C12 -2 70 -2 70 55S12 112 12 55Z"/>
 </g>
 </g>
 </svg>

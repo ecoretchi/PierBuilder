@@ -62,7 +62,7 @@ namespace PierBuilder
             if(remove){
                 var target=selected??editing;
                 if(Editing)CancelEdit();
-                if(target!=null){Retire(target.Id);store.Remove(target);}
+                if(target!=null){kept.Drop(target.Id);Retire(target.Id);store.Remove(target);}
                 ResetDraft();StartNew();
             }
             if(previous!=null)m_ToolSystem.activeTool=previous;

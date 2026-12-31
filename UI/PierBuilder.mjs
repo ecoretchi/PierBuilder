@@ -2,7 +2,7 @@
  * Cities: Skylines II UI Module
  * Id: PierBuilder
  * Author: PierBuilder
- * Version: 0.9.9
+ * Version: 0.9.10
  * Dependencies:
  */
 import {warpKnotGrain,woodKnot,woodNoise} from "./PierBuilderKnotGrain.mjs";

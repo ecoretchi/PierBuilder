@@ -195,6 +195,7 @@ namespace PierBuilder
                 if((posts||target.postTextureSlot>=TextureStyles.PresetCount)&&target.postTextureSlot>=0)ApplyTextureSlot(target,target.postTextureSlot,true);
             }
             Shift(style);
+            foreach(var old in kept.All){Shift(old.style);foreach(var part in old.shapes)Shift(part.style);Shift(old.reopened?.style);}
             if(store!=null)foreach(var pier in store.Items){
                 Shift(pier.Style);
                 if(pier.Plan?.parts!=null)foreach(var part in pier.Plan.parts)Shift(part.style);
@@ -260,7 +261,7 @@ namespace PierBuilder
                 objectSide=EnabledSnap(Game.Tools.Snap.ObjectSide),zone=EnabledSnap(Game.Tools.Snap.ZoneGrid),
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
                 area=selected?.Area??quote.area,height=clearLow,heightTop=clearHigh,
-                status=Status,alarm=Hints.Alarm(Status),surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
+                status=Line,alarm=Hints.Alarm(Line),surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
                 deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding||pathMode&&drawFloat,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,walkway=Walkway,turnBoards=Turning,
                 textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide,
                 marina=selected==null?MarinaNow()?.State():null

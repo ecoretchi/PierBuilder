@@ -4117,4 +4117,17 @@ MarinaScene Cove(Func<Vector2,float?> bed){
     var watch=System.Diagnostics.Stopwatch.StartNew();int many=Afloat.Floats(wideQ,new Style{rim=0},null).Count;double big=watch.Elapsed.TotalMilliseconds;
     Console.WriteLine($"PASS pontoons: height, water, shore, {floats} floats, {rubber} fenders, {metal} pieces of cleats, stairs, price, boats, {many} floats under a big one in {big:0.0} ms");
 }
+{
+    // What is not built waits for the tool: the new pier and every changed one apart, each comes back once.
+    void Is(bool ok,string what){if(!ok)throw new Exception("kept drafts: "+what);}
+    var drafts=new KeptDrafts();var first=new KeptDraft();var seven=new KeptDraft();var nine=new KeptDraft();
+    Is(drafts.Take(KeptDrafts.New)==null,"empty");
+    drafts.Put(KeptDrafts.New,first);drafts.Put(7,seven);drafts.Put(9,nine);
+    Is(drafts.Last==9,"the last one");
+    drafts.Drop(9);Is(drafts.Last==KeptDrafts.New&&!drafts.Has(9)&&drafts.Has(7),"a removed pier");
+    Is(drafts.Take(7)==seven&&drafts.Take(7)==null,"once");
+    Is(drafts.Take(KeptDrafts.New)==first,"the new pier waits through the others");
+    drafts.Put(3,seven);drafts.Clear();Is(!drafts.Has(3)&&drafts.Last==KeptDrafts.New,"another city");
+    Console.WriteLine("PASS kept drafts");
+}
 PontoonRest.Run();TurnBoardsCheck.Run();
