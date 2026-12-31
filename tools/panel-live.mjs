@@ -22,7 +22,7 @@ const state={
     {name:"Пресет 5",color:6,color2:1,color3:2,twoBoards:true,threeBoards:true}
   ],
   style:{
-    overWater:.35,moorPosts:true,guidePiles:true,moorStep:5,moorHeight:.6,loungers:1,loungerLayout:0,loungerStep:2.5,parasols:true,posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
+    overWater:.35,moorPosts:true,guidePiles:true,pileHeight:2,moorStep:5,moorHeight:.6,loungers:1,loungerLayout:0,loungerStep:2.5,parasols:true,posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
     color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureColor:true,rail:true,railCross:false,railParts:true,railBar:true,railBaluster:false,railV:false,railFence:"custom",
     railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,openEntry:true,entryWidth:4,climb:0,seating:1,randomSeats:true,seatSpacing:5,
     skipChance:25,park:false,walkWidth:5,tileSize:50,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0,
@@ -107,7 +107,7 @@ window["cs2/api"]={
     else if((parts[0]==="loungerLayout"||parts[0]==="loungerStep")&&Number.isFinite(num))style[parts[0]]=num;
     else if(command==="guidePiles")style.guidePiles=!style.guidePiles;
     else if(command==="moorPosts")style.moorPosts=!style.moorPosts;
-    else if((parts[0]==="moorStep"||parts[0]==="moorHeight")&&Number.isFinite(num))style[parts[0]]=num;
+    else if((parts[0]==="moorStep"||parts[0]==="moorHeight"||parts[0]==="pileHeight")&&Number.isFinite(num))style[parts[0]]=num;
     else if(parts[0]==="overWater"&&Number.isFinite(num))style.overWater=num;
     else if(command==="addBoard"){if(!style.twoBoards){style.twoBoards=true;style.color2=style.color;style.color3=style.color;}else if(!style.threeBoards){style.threeBoards=true;style.color3=style.color2;}}
     else if(command==="dropBoard"){if(style.threeBoards){style.threeBoards=false;style.color3=style.color2;}else if(style.twoBoards){style.twoBoards=false;style.color2=style.color;style.color3=style.color;}}
@@ -239,7 +239,7 @@ window["cs2/api"]={
   }
 };
 window["cs2/ui"]={FloatingButton:"button"};
-const mod=await import("/UI/PierBuilder.mjs?v=card55");
+const mod=await import("/UI/PierBuilder.mjs?v=card56");
 const slots={};
 mod.default({append:(name,component)=>{slots[name]=component;}});
 const root=ReactDOM.createRoot(document.getElementById("root"));

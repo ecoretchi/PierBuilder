@@ -1302,8 +1302,27 @@ console.log("PASS rail preview draws without createImageData");
    assert.ok(row&&!buttons(tree).some(b=>flat(b).trim()==="Перила"&&b.props.className.includes("pb-switchrow"))&&!flat(tree).includes("Preview"),"posts and no rails");
    const n=events.length;row.props.onClick();assert.deepEqual(events.slice(n),["moorPosts"]);
   }
-  assert.ok(flat(look(false)).includes("Шаг стоек")&&flat(look(false)).includes("Высота стоек"));
+  assert.ok(flat(look(false)).includes("Высота стоек"));
   for(const compact of [false,true]){const row=buttons(look(compact)).find(b=>flat(b).includes("Направляющие сваи")),n=events.length;row.props.onClick();assert.deepEqual(events.slice(n),["guidePiles"]);}
+  // The piles have a height, the posts a step, unless the boats set it.
+  const boats=samples["marina"].on;
+  for(const compact of [false,true]){
+   const has=title=>{const tree=look(compact);return flat(tree).includes(title)||buttons(tree).some(b=>String(b.props.title||"").startsWith(title));};
+   assert.ok(!has("Высота свай"),"no pile height until the game sends it");
+   pier.style.pileHeight=2;assert.ok(has("Высота свай"));
+   pier.style.guidePiles=false;assert.ok(!has("Высота свай"),"no height without the piles");pier.style.guidePiles=true;
+   samples["marina"].on=true;assert.ok(!has("Шаг стоек")&&has("Высота стоек"),"the boats set the step");
+   assert.equal(flat(look(false)).includes("Стойки стоят между судами"),true);
+   samples["marina"].on=false;assert.ok(has("Шаг стоек")&&!flat(look(false)).includes("Стойки стоят между судами"));
+   samples["marina"].on=boats;delete pier.style.pileHeight;
+  }
+  pier.style.pileHeight=2;assert.deepEqual(press(look(true),"Высота свай"),["pileHeight:2.5"]);delete pier.style.pileHeight;
+  // A pontoon has no overhang to set.
+  const overhang=compact=>{const tree=show(samples["marina"],compact);if(!compact)openFold("Настил и контур");return buttons(compact?tree:slots.Game()).some(b=>String(b.props.title||"").startsWith("Вынос борта"))||flat(compact?tree:slots.Game()).includes("Вынос борта");};
+  assert.ok(!overhang(true)&&!overhang(false),"no overhang at a pontoon");
+  for(const c of pier.contours)c.on=c.kind==="piles";
+  assert.ok(overhang(true),"a pier on piles keeps it");
+  for(const c of pier.contours)c.on=c.kind==="pontoon";
   // Loungers instead of the benches, again only once the game knows them.
   assert.ok(buttons(look(false)).some(b=>b.props.title==="Табуреты"),"benches until the game sends the loungers");
   Object.assign(pier.style,{loungers:1,loungerLayout:2,loungerStep:2.5,parasols:false});
