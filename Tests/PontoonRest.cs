@@ -184,6 +184,19 @@ static class PontoonRest
             if(wide>4)Is(cuts[0].Count==0&&cuts[2].Count==0,at+" a rail is missing");
         }
 
+        // Right beside the pier the kind can be changed there and back, also after the player has moved the climb: a ramp is a gangway again.
+        foreach(bool fromRaft in new[]{false,true})foreach(float shift in new[]{0f,1f,1.4f,2f})foreach(bool narrow in new[]{false,true}){
+            var plan=Pair(0,14,Way.Auto,502,fromRaft);if(narrow)plan.parts[1].points=Rect(20,8.8f,30,2.4f);
+            var door=plan.parts[fromRaft?1:0].style.entries[0];door.shift=shift;string at="kind "+fromRaft+" "+shift+" "+narrow+" ";
+            Flight Now(Way way,out Aim aim){door.way=(int)way+1;var made=Stairs.Of(plan,null,out var aims);Is(made.Count==1&&aims[0].reason==null,at+way+" "+aims[0].reason);aim=aims[0];return made[0].flight;}
+            foreach(var way in new[]{Way.Ramp,Way.Steps,Way.Ramp,Way.Auto,Way.Ramp}){
+                var f=Now(way,out var aim);
+                Is(f.truss==(way==Way.Ramp),at+way+(f.truss?" is a gangway":" is no gangway"));
+                // A gangway lies on the pontoon as a whole, there is nothing to move.
+                if(f.truss)Is(!aim.movable&&!aim.displaced&&f.Lower==1,at+"a gangway moved");
+                else Is(aim.movable&&(shift<1||!aim.displaced),at+"steps stay where they were put");
+            }
+        }
         // It rocks so little that nobody standing on it is left in the air, and a big one less than a small one.
         foreach(float reach in new[]{2f,10f,40f,150f})for(float t=0;t<60;t+=.13f){
             Rocking.At(new Vector2(700,-300),reach,t,out float up,out float x,out float z);

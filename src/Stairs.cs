@@ -178,7 +178,7 @@ namespace PierBuilder
                 if(link.flight.rail==0&&(plan.parts[link.partA].floats||link.partB>=0&&plan.parts[link.partB].floats))link.flight.rail=1;
             foreach(var aim in aims){
                 aim.railable=aim.flight!=null&&!aim.flight.bare&&aim.flight.kind!=FlightKind.Flat;
-                aim.movable=aim.railable&&aim.neighbour>=0&&aim.flight.shore==null;
+                aim.movable=aim.railable&&aim.neighbour>=0&&aim.flight.shore==null&&!aim.flight.truss;
                 if(aim.movable){
                     float lower=aim.flight.Lower,asked=plan.parts[aim.part].style.entries[aim.entry].shift-1;
                     aim.shift=aim.delta<0?lower:1-lower;
@@ -287,8 +287,8 @@ namespace PierBuilder
                     var wish=Wish(plan,aim);if(wish==Way.Auto)wish=Facing(next,k,aim.center);
                     if(wish==Way.Ramp&&Math.Abs(contact.delta)<=Flight.FlatRise+.0001f)wish=Way.Auto;
                     var places=Places(own,next,k,aim,width);
-                    // Down to a pontoon a gangway takes the place of a ramp, all of it on the lower deck. A place chosen by the player is for a ramp or steps.
-                    bool hung=(own.floats||next.floats)&&places.Length==2&&Math.Abs(contact.delta)>Flight.FlatRise+.0001f&&(wish==Way.Ramp||wish==Way.Auto&&Math.Abs(contact.delta)>Flight.StairRise+.0001f);
+                    // Down to a pontoon a gangway takes the place of a ramp, all of it on the lower deck. A place chosen by the player waits for steps.
+                    bool hung=(own.floats||next.floats)&&Math.Abs(contact.delta)>Flight.FlatRise+.0001f&&(wish==Way.Ramp||wish==Way.Auto&&Math.Abs(contact.delta)>Flight.StairRise+.0001f);
                     var ways=new List<(Way way,bool truss)>();
                     if(hung)ways.Add((Way.Ramp,true));
                     ways.Add((wish,false));if(wish==Way.Ramp)ways.Add((Way.Steps,false));
