@@ -1,23 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Publish>
   <ModId Value="175525" />
-  <DisplayName Value="PierBuilder" />
-  <ShortDescription Value="Build custom wooden piers, boardwalks and waterfront platforms with configurable decking, supports, railings and pedestrian areas." />
+  <DisplayName Value="Pier Builder" />
+  <ShortDescription Value="Build custom wooden piers, boardwalks, floating pontoons and marinas with configurable decking, supports, railings and pedestrian areas." />
   <LongDescription>
-PierBuilder is a free-form waterfront construction tool for Cities: Skylines II.
+Pier Builder is a free-form waterfront construction tool for Cities: Skylines II. Draw a pier of any shape, set it on piles or float it on the water, and moor boats along it.
 
 **Features**
-- Draw custom pier contours and connecting boardwalks.
-- Customize decking, wooden textures, supports, railings and furniture.
-- Configure entrances, stairs, ramps and decorative vertical ladders.
-- Create walking areas and optionally integrate a park.
-- Edit existing piers and save your own style presets.
+- Draw piers of any shape and connect them with boardwalks and bridges.
+- Build floating pontoons with mooring posts, guide piles and gangways to the shore.
+- Turn a pier or a pontoon into a marina: choose the boats, their position and how full it is.
+- Customize decking, wood textures, supports, railings, benches, sun loungers and parasols.
+- Add entrances with stairs, ramps or vertical ladders, each with its own settings.
+- Create walking areas and optionally make the pier a park.
+- Edit existing piers and save your own presets.
 
 Open the tool using the decking icon or Ctrl + Alt + P.
 
-This is a pre-release version. Some pedestrian connections and park behavior still need in-game verification. Back up your city before use. Marinas with moored boats are new in this version. Floating pontoons are under development.
+**Recommended boats for your marina**
 
-The small and medium boats in the screenshots come from a separate boat asset pack. Without one, only the two large boats of the base game are available.
+Pier Builder finds the boats from these asset packs by itself. They are optional, but they add the small and medium boats that suit a marina best:
+- Boating Package by ItsCon: https://mods.paradoxplaza.com/mods/132092/Any
+- Marina Networks and Low Tri Boats by joergeske: https://mods.paradoxplaza.com/mods/138456/Any
+
+Without them you can still use the boats that come with the game, but most of those are large.
+
+**Please note**
+
+This is a pre-release version. Floating pontoons are new, and some pedestrian connections and park behavior still need testing in the game. Back up your city before use.
+
+**Support development**
+
+If you enjoy the mod and would like to support its continued development, you can buy me a coffee on Ko-fi: https://ko-fi.com/mcgeenerman
+
+Thank you for your support!
   </LongDescription>
   <Thumbnail Value="Properties/Thumbnail.png" />
   <Screenshot Value="Properties/Pier.jpg" />
