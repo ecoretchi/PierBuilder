@@ -12,7 +12,7 @@ namespace PierBuilder
     {
         // The player has asked for one more contour. Lasts until it is closed or called off.
         bool adding;
-        const string DrawHint="Новый контур: ставьте точки, ЛКМ по первой точке замыкает. Esc — отмена";
+        const string DrawHint=Hints.Draw;
         string NewHint=>drawFloat?FloatHint:DrawHint;
         internal ContourStep Step=>ContourSteps.Of(PointsOn,pathMode,shapes.Count,Count,adding);
         internal bool Adding=>shapes.Count>0&&Step==ContourStep.Draw;
@@ -50,6 +50,7 @@ namespace PierBuilder
                     if(!PreviewDue)return;
                     DrawPreview();
                 }
+                style.afloat=drawFloat;
                 Status=Count>=3?style.Error(draft.points)??"":Adding?NewHint:"";
             }
             last=null;dirty=false;

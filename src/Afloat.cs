@@ -104,16 +104,34 @@ namespace PierBuilder
         }
         // Posts and piles stand this far in from the edge.
         const float Set=.16f,Deep=.5f;
-        // Mooring posts along the outer edges, in place of rails. piles: the ones that guide the pontoon, they are posts enough.
-        internal static List<Vector2> Posts(List<Vector2> border,Style style,List<List<Vector2>> others,List<List<Vector2>> zones,List<Vector2> piles=null){
+        // Where posts can stand on one side, in metres along it. Between the places for boats and at both ends of their row,
+        // so that no post stands in front of a boat. Null on a side without places.
+        static List<float> Gaps(List<Vector2> border,int side,List<(Vector2 at,float half)> places){
+            if(places==null||places.Count==0)return null;
+            var a=border[side];var span=border[(side+1)%border.Count]-a;float length=span.magnitude;var u=span/length;
+            List<float> made=null;
+            foreach(var (at,half) in places){
+                float s=Vector2.Dot(at-a,u);
+                if(s<0||s>length||(a+u*s-at).magnitude>.05f)continue;
+                if(made==null)made=new List<float>();
+                foreach(float edge in new[]{s-half,s+half}){
+                    float spot=Mathf.Clamp(edge,.3f,length-.3f);
+                    if(!made.Exists(o=>Math.Abs(o-spot)<.05f))made.Add(spot);
+                }
+            }
+            made?.Sort();return made;
+        }
+        // Mooring posts along the outer edges, in place of rails. places: those for boats, they set the step where there are any. piles: the ones that guide the pontoon, they are posts enough.
+        internal static List<Vector2> Posts(List<Vector2> border,Style style,List<List<Vector2>> others,List<List<Vector2>> zones,List<Vector2> piles=null,List<(Vector2 at,float half)> places=null){
             var made=new List<Vector2>();
             if(!style.moorPosts)return made;
             for(int i=0;i<border.Count;i++){
                 float length=(border[(i+1)%border.Count]-border[i]).magnitude;
                 if(length<.8f)continue;
-                int count=Math.Max(1,(int)Math.Floor(length/FitStep(style.moorStep)+.001f));
+                var spots=Gaps(border,i,places);
+                int count=spots?.Count??Math.Max(1,(int)Math.Floor(length/FitStep(style.moorStep)+.001f));
                 for(int k=0;k<count;k++){
-                    if(!Open(border,style,others,zones,i,length*(k+.5f)/count,PostRadius,out var q,out var outward))continue;
+                    if(!Open(border,style,others,zones,i,spots?[k]??length*(k+.5f)/count,PostRadius,out var q,out var outward))continue;
                     q-=outward*Set;
                     if(!Join.Covers(border,Around(q,PostRadius))||made.Exists(p=>(p-q).magnitude<1)||piles!=null&&piles.Exists(p=>(p-q).magnitude<.7f))continue;
                     made.Add(q);
@@ -121,11 +139,10 @@ namespace PierBuilder
             }
             return made;
         }
-        internal const float PileRadius=.2f,Collar=.34f,PileApart=20;
-        // The top of a guide pile over the deck lies on a grid of whole metres, so small changes of the water leave it alone.
-        internal static float PileTop(float deck)=>(float)Math.Ceiling(deck+1.8f);
+        internal const float PileRadius=.2f,Collar=.34f,PileApart=20,PileTall=2;
+        internal static float FitPile(float v)=>Fit(v,PileTall,.5f,4,.1f);
         // Tall piles through the deck beside its outer corners, and between them where the corners are far apart.
-        internal static List<Vector2> Guides(List<Vector2> border,Style style,List<List<Vector2>> others,List<List<Vector2>> zones){
+        internal static List<Vector2> Guides(List<Vector2> border,Style style,List<List<Vector2>> others,List<List<Vector2>> zones,List<(Vector2 at,float half)> places=null){
             var made=new List<Vector2>();
             if(!style.guidePiles||border.Count<3)return made;
             int n=border.Count;float turn=Turn(border),along=0;var marks=new List<float>();var whole=0f;
@@ -154,7 +171,10 @@ namespace PierBuilder
                 float length=(border[(i+1)%n]-border[i]).magnitude;
                 // A corner that got no pile, at a joint for example, gets none right beside it.
                 float off=Math.Min(2,length*.5f);
-                for(float s=off;s<=length-off+.01f;s+=1){
+                var spots=Gaps(border,i,places);
+                if(spots!=null)spots.RemoveAll(s=>s<off||s>length-off);
+                else{spots=new List<float>();for(float s=off;s<=length-off+.01f;s+=1)spots.Add(s);}
+                foreach(float s in spots){
                     float here=along+s;
                     // On a long side the piles between two corners share it evenly.
                     float prior=float.MaxValue,coming=float.MaxValue;

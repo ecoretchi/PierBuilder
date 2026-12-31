@@ -144,13 +144,23 @@ namespace PierBuilder
         // Lines of the preview, from the same layout as the counts.
         internal List<Mark> Marks{get{var berths=Layout;return marks??(marks=MarinaMarks.Of(scene,berths));}}
 
+        // What is on the water for the player to see and click: the places of the chosen contour alone,
+        // or those of its neighbours would lie over them.
+        internal List<Mark> Shown{get{
+            var all=Marks;var section=Chosen;
+            if(shown==null||shownFrom!=all||shownFor!=section){shown=all.FindAll(m=>m.section==section);shownFrom=all;shownFor=section;}
+            return shown;
+        }}
+        List<Mark> shown,shownFrom;
+        MarinaSection shownFor;
+
         // The place under the cursor. The caller tells where the cursor meets a level surface.
         internal Berth Under(Func<float,Vector2?> cursor){
-            foreach(var mark in Marks)
+            foreach(var mark in Shown)
                 if(mark.berth!=null&&cursor(mark.section.water??mark.section.level) is Vector2 q&&Picking.Contains(mark.points,q))return mark.berth;
             return null;
         }
-        // Closes a place for boats or opens it again, whichever contour is chosen.
+        // Closes a place for boats or opens it again.
         internal bool Toggle(Berth berth){
             var s=scene.sections.Find(o=>o.id==berth.branch)?.boats;
             if(s==null||berth.hull==null)return false;

@@ -16,7 +16,7 @@ namespace PierBuilder
         internal bool Floating=>Starting?drawFloat:shapes[Mathf.Clamp(activeContour,0,shapes.Count-1)].floats;
         // The kind lasts for one contour. For the very first one it stays until it is drawn.
         void DropKind(){if(shapes.Count>0)drawFloat=false;}
-        const string FloatHint="Новый понтон: ставьте точки на воде, ЛКМ по первой точке замыкает. «Дорожка» рисует понтон полосой. Esc — отмена";
+        const string FloatHint=Hints.Float;
         const string NoWater="Понтон ставится на воду";
 
         // Where the cursor meets a pontoon that would lie on the water there. The ray of the game goes through the water

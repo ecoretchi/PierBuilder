@@ -51,6 +51,8 @@ namespace PierBuilder
             public bool unlimited;
             public float area,height,heightTop;
             public string status,surface;
+            // The status is a warning and not a hint.
+            public bool alarm;
             public Style style;
             public RailChoice[] railTypes;
             public int deleteContour;
@@ -249,7 +251,7 @@ namespace PierBuilder
                 objectSide=EnabledSnap(Game.Tools.Snap.ObjectSide),zone=EnabledSnap(Game.Tools.Snap.ZoneGrid),
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
                 area=selected?.Area??quote.area,height=clearLow,heightTop=clearHigh,
-                status=Status,surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
+                status=Status,alarm=Hints.Alarm(Status),surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
                 deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding||pathMode&&drawFloat,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,
                 textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide,
                 marina=selected==null?MarinaNow()?.State():null
@@ -507,10 +509,11 @@ namespace PierBuilder
                 case "parasols":style.parasols=!style.parasols;break;
                 case "moorStep":style.moorStep=Afloat.FitStep(v);break;
                 case "moorHeight":style.moorHeight=Afloat.FitHeight(v);break;
+                case "pileHeight":style.pileHeight=Afloat.FitPile(v);break;
                 case "loungers":if(v==1||v==2||v==4)style.loungers^=(int)v;break;
                 case "loungerLayout":style.loungerLayout=Mathf.Clamp(Mathf.RoundToInt(v),0,2);break;
                 case "loungerStep":style.loungerStep=Lounge.Fit(v);break;
-                case "rim":style.rim=Mathf.Clamp(v,0,1.5f);break;
+                case "rim":if(Floating)return;style.rim=Mathf.Clamp(v,0,1.5f);break;
                 case "thickness":style.thickness=Mathf.Clamp(v,.04f,.4f);break;
                 case "braceHeight":style.braceHeight=Mathf.Clamp(v,.5f,4.5f);break;
                 case "braces":style.braces=!style.braces;break;

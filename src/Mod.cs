@@ -138,7 +138,7 @@ namespace PierBuilder
         protected override void OnStartRunning(){
             base.OnStartRunning();
             InitializeRaycast();
-            Status="Выбери первую точку на берегу";
+            Status=Hints.Shore;
         }
         protected override void OnStopRunning(){EndSelection();ResetDraft();ResetEntrance();Controller.hover=false;base.OnStopRunning();}
         public override void InitializeRaycast(){

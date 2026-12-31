@@ -26,6 +26,27 @@ namespace PierBuilder
                 if(link.flight!=null&&link.flight.cut!=null&&!link.flight.outside&&link.Upper==part)holes.Add(link.flight.cut);
             return holes;
         }
+        // A strip of the lower deck beside the steps that is narrower than this goes together with the floor under them.
+        internal const float Strip=.6f;
+        // Holes in the lower of two decks that touch, under the steps or the ramp that stand on it: nobody walks there, and the boards
+        // would show through the steps. A gangway lies on its deck, and one that leaves the pier has no deck to cut.
+        internal static List<List<Vector2>> Under(List<Link> links,int part,List<Vector2> ring){
+            var holes=new List<List<Vector2>>();
+            if(links!=null)foreach(var link in links){
+                var f=link.flight;
+                if(f==null||f.cut==null||f.truss||f.shore!=null||link.partB<0||link.partA!=part&&link.partB!=part||link.Upper==part)continue;
+                float far=f.Lower*f.run,half=f.width*.5f;
+                if(far<Flight.Bite)continue;
+                // Past the edge there is nothing of this deck, so the hole may reach over it.
+                float Side(int sign){
+                    foreach(float share in new[]{.1f,.5f,.9f})if(Picking.Contains(ring,f.At(sign*(half+Strip),far*share)))return half;
+                    return half+Strip+.5f;
+                }
+                float left=Side(-1),right=Side(1);
+                holes.Add(new List<Vector2>{f.At(-left,0),f.At(right,0),f.At(right,far+.2f),f.At(-left,far+.2f)});
+            }
+            return holes;
+        }
         // Floor that has to stay free on either side of a passage.
         internal static List<List<Vector2>> Zones(List<Link> links,int part=-1){
             var zones=new List<List<Vector2>>();
@@ -42,7 +63,8 @@ namespace PierBuilder
             var cuts=Openings(rings,part,border,links);
             var holes=Holes(links,part);
             var points=rings[part];
-            if(holes.Count==0||cuts.Length==0||points.Count!=cuts.Length)return cuts;
+            var under=Under(links,part,points);
+            if(holes.Count+under.Count==0||cuts.Length==0||points.Count!=cuts.Length)return cuts;
             float turn=0;
             for(int i=1;i<points.Count-1;i++){
                 var a=points[i]-points[0];var b=points[i+1]-points[0];
@@ -55,14 +77,18 @@ namespace PierBuilder
                 var u=(b-a)/length;var inset=new Vector2(-u.y,u.x)*(Math.Sign(turn)*FlightShape.RailInset*2);
                 float scale=(border[(i+1)%points.Count]-border[i]).magnitude/length;
                 var spans=new List<Vector2>(cuts[i]);
+                void Without(List<Vector2> hole){
+                    var shared=Deck.Common(new[]{a,b,b+inset,a+inset},hole);
+                    if(shared==null)return;
+                    float low=length,high=0;
+                    foreach(var q in shared){float at=Along(a,b,q);low=Math.Min(low,at);high=Math.Max(high,at);}
+                    if(high-low>.02f)spans.Add(new Vector2(Math.Max(0,low-Beside),Math.Min(length,high+Beside))*scale);
+                }
+                foreach(var hole in under)Without(hole);
                 foreach(var link in links){
                     if(link.flight==null||link.flight.cut==null||link.flight.outside||link.Upper!=part)continue;
                     if((link.flight.UpperIsB?link.flight.contact.edgeB:link.flight.contact.edgeA)==i)continue;
-                    var shared=Deck.Common(new[]{a,b,b+inset,a+inset},link.flight.cut);
-                    if(shared==null)continue;
-                    float low=length,high=0;
-                    foreach(var q in shared){float at=Along(a,b,q);low=Math.Min(low,at);high=Math.Max(high,at);}
-                    spans.Add(new Vector2(Math.Max(0,low-Beside),Math.Min(length,high+Beside))*scale);
+                    Without(link.flight.cut);
                 }
                 if(spans.Count>cuts[i].Count)cuts[i]=Join.Merge(spans);
             }

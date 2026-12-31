@@ -27,10 +27,10 @@ namespace PierBuilder
         public static int MaxAppeal(float area){Band("attraction",area,out _,out double max);return Math.Max(1,(int)Math.Round(max));}
         public static ParkQuote Calculate(Plan plan,Style s){
             plan.Ensure();
-            if(plan.parts.Count==1)return Calculate(plan.parts[0].points,plan.parts[0].style??s,plan.parts[0].floats,Rest(plan,0));
+            if(plan.parts.Count==1)return Calculate(plan.parts[0].points,plan.parts[0].style??s,plan.parts[0].floats,Rest(plan,0),MarinaSite.Step(plan.parts[0]));
             float area=0;int price=0,rail=0,furniture=0,seats=0;
             for(int i=0;i<plan.parts.Count;i++){
-                var part=plan.parts[i];var quote=Calculate(part.points,part.style,part.floats,Rest(plan,i));
+                var part=plan.parts[i];var quote=Calculate(part.points,part.style,part.floats,Rest(plan,i),MarinaSite.Step(part));
                 area+=quote.area;price+=quote.price;rail+=quote.railCost;furniture+=quote.furnitureCost;
             }
             if(area<=0)return default;
@@ -57,7 +57,7 @@ namespace PierBuilder
         // Loungers and umbrellas of a pontoon.
         static int Rest(Plan plan,int part){var rest=Lounge.Of(plan,part,null);return rest==null?0:rest.seats.Count*80+rest.shades.Count*60;}
         // Floats cost as much as piles, whatever the style says about posts.
-        public static ParkQuote Calculate(List<Vector2> points,Style s,bool floats=false,int rest=0){
+        public static ParkQuote Calculate(List<Vector2> points,Style s,bool floats=false,int rest=0,float step=0){
             if(points.Count<3||s.Error(points)!=null)return default;
             s.Ensure(points.Count);
             var border=s.Border(points);
@@ -76,7 +76,7 @@ namespace PierBuilder
             }
             if(floats){furniture=rest;seats=0;}
             // The posts along a pontoon cost far less than rails.
-            float edge=floats?s.moorPosts?perimeter/Math.Max(2,s.moorStep)*30:0:s.rail?perimeter*12:0;
+            float edge=floats?s.moorPosts?perimeter/Math.Max(2,step>0?step:s.moorStep)*30:0:s.rail?perimeter*12:0;
             int cost=(int)Math.Ceiling((1000+area*(s.posts||floats?30:22)+edge
                 +furniture)/10)*10;
             int rail=(int)Math.Round(edge);

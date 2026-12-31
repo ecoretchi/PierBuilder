@@ -56,6 +56,8 @@ namespace PierBuilder
         internal MoorSide side;
         internal int segment,index;
         internal Vector2 edge,outward;
+        // Metres of the edge from the middle of this place to the middle of the gap beside it.
+        internal float half;
         internal BerthIssue issue;
         // Types that can lie here, as indices of Branch.types.
         internal readonly List<int> fits=new List<int>();
@@ -65,7 +67,8 @@ namespace PierBuilder
         // Chosen for every open berth, filled or not.
         internal int type=-1;
         internal bool filled,visible;
-        // Closed by the player. It still holds its room and its turn in the filling, so no other boat moves.
+        // Closed by the player. On its own contour it still holds its room and its turn in the filling, so no boat there moves.
+        // The boats of other contours may use the water.
         internal bool barred;
         // Outline of the chosen boat, the origin of its prefab and the direction of its local z.
         // Which end is the bow is not known, so the direction says nothing about it.
@@ -125,11 +128,11 @@ namespace PierBuilder
                         }
                 if(cell>0&&rings[i]!=null)
                     for(int edge=0;edge<rings[i].Count;edge++)result.Edge(m,branch,usable,edge,rings[i],cell,decks,taken);
-                result.Choose(branch,usable,result.all.GetRange(start,result.all.Count-start));
+                result.Choose(branch,result.all.GetRange(start,result.all.Count-start));
             }
             return result;
         }
-        struct Taken { internal string branch;internal List<Vector2> hull; }
+        struct Taken { internal string branch;internal List<Vector2> hull;internal bool barred; }
         // A boat of unknown draft lies nowhere, so it has no say in the grid either.
         // Alone it still gets one, for the reason to be seen at the places.
         static List<int> Usable(Branch branch){
@@ -139,6 +142,12 @@ namespace PierBuilder
                 if(model!=null)(model.TryDraft(out _)?known:unknown).Add(t);
             }
             return known.Count>0?known:unknown;
+        }
+        // Metres of the edge from one place to the next, zero without boats.
+        internal static float Step(Branch branch){
+            float cell=0;
+            foreach(int t in Usable(branch)){Measure(branch,branch.types[t].model,out float across,out _);cell=Math.Max(cell,across);}
+            return cell>0?cell+Interval(branch):0;
         }
         static float Interval(Branch branch)=>Finite(branch.interval)?Math.Max(0,branch.interval):0;
 
@@ -238,7 +247,7 @@ namespace PierBuilder
             for(int i=0;i<count;i++){
                 int k=number+i;
                 var berth=new Berth{branch=branch.id,key=branch.id+"/"+segment+(side==MoorSide.Left?"/L/":side==MoorSide.Right?"/R/":"/E/")+k,segment=segment,side=side,index=k,
-                    edge=from+u*(first+i*(cell+interval)),outward=outward};
+                    edge=from+u*(first+i*(cell+interval)),outward=outward,half=(cell+interval)*.5f};
                 float across=0,away=0;
                 foreach(int t in usable){
                     var model=branch.types[t].model;
@@ -253,8 +262,11 @@ namespace PierBuilder
                 all.Add(berth);
                 if(!berth.Open)continue;
                 berth.issue=BerthIssue.None;
+                berth.type=branch.random?Draw(branch,berth):Turn(usable,berth);
+                Seat(branch,berth);
+                berth.barred=Barred(branch.bars,berth.hull);
                 // Room for any type that fits, so neither the choice nor the filling moves the neighbours.
-                taken.Add(new Taken{branch=branch.id,hull=Box(berth,across,away,0)});
+                taken.Add(new Taken{branch=branch.id,hull=Box(berth,across,away,0),barred=berth.barred});
             }
             return number+count;
         }
@@ -275,6 +287,7 @@ namespace PierBuilder
             // The interval is a matter of one pontoon. Boats of another one stay a fender away.
             var own=Box(berth,across,away,Math.Min(Interval(branch),Fender));var foreign=Box(berth,across,away,Fender);
             foreach(var other in taken){
+                if(other.barred&&other.branch!=branch.id)continue;
                 var mine=other.branch==branch.id?own:foreign;
                 if(!Apart(mine,other.hull)&&!Apart(other.hull,mine)&&Join.InteriorsOverlap(mine,other.hull))return BerthIssue.Boat;
             }
@@ -312,13 +325,8 @@ namespace PierBuilder
             return false;
         }
 
-        void Choose(Branch branch,List<int> usable,List<Berth> places){
+        void Choose(Branch branch,List<Berth> places){
             var open=places.FindAll(b=>b.Open);
-            foreach(var b in open){
-                b.type=branch.random?Draw(branch,b):Turn(usable,b);
-                Seat(branch,b);
-                b.barred=Barred(branch.bars,b.hull);
-            }
             // The filled berths are the first ones in an order that depends on the seed and the keys alone:
             // a higher filling adds boats and moves none.
             var order=new List<Berth>(open);

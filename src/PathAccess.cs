@@ -90,6 +90,7 @@ namespace PierBuilder
                     var points=Unpack(saved?.coordinates,EdgePick.Limit*2);
                     if(points==null||saved.style==null)return null;
                     saved.style.Ensure(points.Count);
+                    saved.style.afloat=saved.water!=null;
                     if(saved.style.Error(points)!=null)return null;
                     var axis=Unpack(saved.axis,EdgePick.Limit*2)??new List<Vector2>();
                     var part=new Part{points=points,style=saved.style,axis=axis,pathWidth=saved.pathWidth};
@@ -188,7 +189,7 @@ namespace PierBuilder
                 style=item.Style.Copy();style.walking=true;
                 if(!MakeSurface(item.Plan,Links(item.Plan),out var zone))return;
                 item.Style.walking=true;surfaces[id]=zone;renewal.Need(id);
-                Status="Пешеходная зона добавлена";
+                Status=Hints.Walk;
             }catch(System.Exception ex){
                 Debug.LogException(ex);Status="Не удалось добавить пешеходную зону";
             }finally{style=original;}

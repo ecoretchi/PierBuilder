@@ -800,7 +800,7 @@ function Panel(){
         onClick:()=>{const next=!compact;setCompact(next);setHint(next?"Подробный вид":"Компактный вид");},
         onMouseEnter:()=>setHint(compact?"Подробный вид":"Компактный вид"),onMouseLeave:()=>setHint("")},
         icon(compact?"viewCompact":"viewDetail",18)))),
-    div("pb-strip pb-hint",hint||t.status||(!pointsOn&&!edit&&!t.placing?"Контур закреплён. Включите точки для продолжения.":"Замкните контур или нажмите Enter")) ,
+    div("pb-strip pb-hint"+(!hint&&t.alarm?" pb-alarm":""),hint||t.status||(!pointsOn&&!edit&&!t.placing?"Контур закреплён. Включите точки для продолжения.":"Замкните контур или нажмите Enter")) ,
     div("pb-toolright",
       div("pb-strip",btn("Сброс настроек","reset",false,"reset"),h("button",{className:"pb5-button pb-shut",title:"Закрыть панель",onClick:()=>send("toggle")},closeMark()))));
  if(closed){

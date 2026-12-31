@@ -30,6 +30,21 @@ namespace PierBuilder
                 scene.zones.Add(new List<Vector2>{ladder.center-side,ladder.center+side,ladder.center+side+far,ladder.center-side+far});
             }
         }
+        static readonly BoatCatalog None=BoatCatalog.Build(null);
+        // The places at one contour, for the posts that stand between them: a middle on the edge and half the way to the next one.
+        // Neither the water nor the boats of others matter, so the posts stay where they are when a boat comes or goes.
+        internal static List<(Vector2 at,float half)> Places(Plan plan,int index,List<Link> links){
+            var made=new List<(Vector2 at,float half)>();var part=plan.parts[index];
+            if(!part.boats.on||part.points.Count<3)return made;
+            var scene=new MarinaScene();
+            Fill(scene,plan.parts,plan.Level,links,null,null);
+            var marina=new Marina{zones=scene.zones,decks=new List<List<Vector2>>()};
+            foreach(var section in scene.sections)if(section.id==part.id)marina.branches.Add(part.boats.Lay(section,None));
+            for(int i=0;i<plan.parts.Count;i++)if(i!=index&&plan.parts[i].points.Count>2)marina.decks.Add(plan.parts[i].points);
+            foreach(var berth in Berths.Lay(marina).all)made.Add((berth.edge,berth.half));
+            return made;
+        }
+        internal static float Step(Part part)=>part.boats.on?Berths.Step(part.boats.Lay(new MarinaSection{id=part.id},None)):0;
         // Everything the places depend on besides the settings and the water. While it is the same, the layout stands.
         internal static string Key(MarinaScene scene){
             var text=new StringBuilder();

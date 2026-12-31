@@ -80,6 +80,7 @@ namespace PierBuilder
             // Its rubber gives way to a deck beside it at any height.
             if(part.floats){
                 text.Append('~');foreach(var ring in Beside(plan,index))Ring(ring);
+                foreach(var (at,half) in MarinaSite.Places(plan,index,links))text.Append(at.x.ToString("R")).Append(',').Append(at.y.ToString("R")).Append(' ').Append(half.ToString("R")).Append(';');
                 // The entrances of the others keep loungers away.
                 if(part.style.loungers!=0)for(int i=0;i<plan.parts.Count;i++)if(i!=index)foreach(var entry in plan.parts[i].style.entries??new List<Opening>())
                     text.Append(i).Append('@').Append(entry.edge).Append(' ').Append(entry.t.ToString("R")).Append(' ').Append(entry.width.ToString("R")).Append(';');
@@ -159,7 +160,7 @@ namespace PierBuilder
                 grain=deckGrain;var guides=new List<Vector2>();
                 // A contour that has only been started has no points yet.
                 var corner=part.points.Count>0?At(part.points[0],h):default;
-                var open=Passage.Holes(links,partIndex);
+                var open=Passage.Holes(links,partIndex);var under=Passage.Under(links,partIndex,part.points);open.AddRange(under);
                 var standing=new List<Vector2>();
                 // Nothing of a pontoon stands on the bed, its stairs included.
                 var frame=style;
@@ -200,6 +201,12 @@ namespace PierBuilder
                         // Stairs on another deck stand on its boards and do not go through them.
                         bool onDeck=flight.over>0?Vector2.Dot(q-flight.foot,flight.inward)<flight.over:
                             flight.outside&&(link.partB>=0&&flight.shore==null||flight.within&&Picking.Contains(part.points,q));
+                        // Where that deck is cut away they go down to the bed, but nothing goes through a pontoon.
+                        int lower=link.partB<0?-1:link.Upper==link.partA?link.partB:link.partA;
+                        if(onDeck&&lower>=0&&Passage.Under(links,lower,plan.parts[lower].points).Exists(hole=>Picking.Contains(hole,q))){
+                            if(plan.parts[lower].floats)return;
+                            onDeck=false;
+                        }
                         float depth=onDeck?top-flight.low:top-ground(q)+.6f;
                         if(depth<=(onDeck?.05f:style.thickness))return;
                         Piles++;
@@ -219,12 +226,13 @@ namespace PierBuilder
                     var border=style.Border(part.points);
                     var cuts=Passage.Openings(rings,partIndex,border,links);
                     if(part.floats){
-                        var others=Beside(plan,partIndex);var zones=Passage.Zones(links,partIndex);
+                        var others=Beside(plan,partIndex);var zones=Passage.Zones(links,partIndex);zones.AddRange(under);
                         foreach(var box in Afloat.Floats(part.points,style,open))Fitting(box,h,Hull);
-                        Afloat.Edges(border,style,others,zones,box=>Fitting(box,h,Rubber),box=>Fitting(box,h,Metal));
-                        guides=Afloat.Guides(border,style,others,zones);
+                        Afloat.Edges(border,style,others,zones,box=>{if(!Passage.Meets(box.Area().ToArray(),under))Fitting(box,h,Rubber);},box=>Fitting(box,h,Metal));
+                        var places=MarinaSite.Places(plan,partIndex,links);
+                        guides=Afloat.Guides(border,style,others,zones,places);
                         foreach(var q in guides)Fitting(Collar(q,Afloat.Collar,.05f),h,Metal);
-                        foreach(var q in Afloat.Posts(border,style,others,zones,guides)){
+                        foreach(var q in Afloat.Posts(border,style,others,zones,guides,places)){
                             Cylinder(q,h+style.moorHeight,Afloat.PostRadius,style.moorHeight+style.thickness*.5f,10,brace);
                             Fitting(Collar(q,Afloat.PostRadius+.02f,style.moorHeight+.04f),h,Metal);
                         }
@@ -249,11 +257,11 @@ namespace PierBuilder
                     view.middle=At((low+high)*.5f,h);view.reach=(high-low).magnitude*.5f;
                 }
                 view.root.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);
-                Guide(view,guides,h,ground);
+                Guide(view,guides,h+style.pileHeight,ground);
         }
         static Afloat.Box Collar(Vector2 q,float half,float top)=>new Afloat.Box{a=q-Vector2.right*half,b=q+Vector2.right*half,width=half*2,top=top,depth=.05f};
         // The piles stand on the bed and do not rock, so they are a mesh of their own.
-        void Guide(Contour view,List<Vector2> guides,float deck,Func<Vector2,float> ground){
+        void Guide(Contour view,List<Vector2> guides,float top,Func<Vector2,float> ground){
             if(guides.Count==0){if(view.fixedMesh!=null)view.fixedMesh.Clear();return;}
             if(view.fixedMesh==null){
                 view.fixedMesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
@@ -261,7 +269,7 @@ namespace PierBuilder
                 view.still.AddComponent<MeshFilter>().sharedMesh=view.fixedMesh;
                 view.still.AddComponent<MeshRenderer>().sharedMaterials=view.palette;
             }
-            pen.Clear();float top=Afloat.PileTop(deck);
+            pen.Clear();
             foreach(var q in guides){
                 Piles++;
                 pen.Cylinder(At(q,top),Afloat.PileRadius,Math.Max(1,top-ground(q)+.6f),14,Metal,0,postGrain);

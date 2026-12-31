@@ -54,6 +54,7 @@ namespace PierBuilder
             foreach(var part in parts){
                 if(part.points==null)part.points=new List<Vector2>();
                 if(part.style==null)part.style=new Style();
+                part.style.afloat=part.floats;
                 if(part.axis==null)part.axis=new List<Vector2>();
             }
         }

@@ -779,6 +779,11 @@ Console.WriteLine("PASS deck ray hits the pier plane");
         // Only what lies in the upper deck is cut out of it, and the lower one stays whole.
         int upper18=up>0?1:0;var holes=Passage.Holes(made,upper18);
         Is(Passage.Holes(made,1-upper18).Count==0&&holes.Count==(f.outside?0:1),name+"holes");
+        // Under the steps the lower deck is open, up to the border and not in front of them.
+        var low18=pair.parts[1-upper18].points;var under18=Passage.Under(made,1-upper18,low18);
+        Is(Passage.Under(made,upper18,pair.parts[upper18].points).Count==0&&under18.Count==(f.Lower*f.run<Flight.Bite?0:1),name+"cut below");
+        for(float d18=-.5f;d18<f.Lower*f.run-.03f;d18+=.1f)foreach(float s18 in new[]{0,-.45f,.45f,-.6f,.6f})
+            Is(under18.Exists(h=>Picking.Contains(h,f.At(s18*f.width,d18)))==(d18>=.001f&&Math.Abs(s18)<.5f&&under18.Count>0)||Math.Abs(d18)<.01f,name+"cut below at "+d18+" "+s18);
         // One net, one height at every step, no jump on the way over.
         var zones=ZoneLayout.Create(pair,false,made);Is(zones!=null&&zones.walks.Count==1,name+"walk "+zones?.walks.Count);
         var spots18=new List<Vector3>();for(int k=0;k<zones.walks[0].Count;k++)spots18.Add(new Vector3(zones.walks[0][k].x,zones.walkLevels[0][k],zones.walks[0][k].y));
@@ -3555,6 +3560,8 @@ MarinaScene Cove(Func<Vector2,float?> bed){
         Is(Drawn(view)==set1,"as applied");
         foreach(var id in new[]{"a","b"})foreach(var kind in new[]{MarkKind.Boat,MarkKind.Free}){
             var mark=view.Marks.Find(m=>m.section.id==id&&m.kind==kind);var middle17=(mark.points[0]+mark.points[2])*.5f;string key17=mark.berth.key;
+            view.Command("select:"+(id=="a"?"b":"a"));Is(view.Shown.Count>0&&view.Shown.TrueForAll(m=>m.section.id!=id)&&view.Under(_=>middle17)==null,"only the chosen contour has places to see and click");
+            view.Command("select:"+id);
             var count17=view.Layout.Of(id);
             Is(view.Under(_=>middle17)==mark.berth&&view.Under(_=>null)==null&&view.Under(_=>new Vector2(-500,0))==null,"the place under the cursor");
             Is(view.Toggle(mark.berth),"closed");string cross=Drawn(view);
@@ -3570,6 +3577,31 @@ MarinaScene Cove(Func<Vector2,float?> bed){
         foreach(var b in view.Layout.all.FindAll(b=>b.Open&&b.branch=="a"))view.Toggle(b);
         view.Command("select:a");Is(view.State().capacity==0&&!Array.Exists(view.State().notes,n=>n.id=="allBlocked"),"all closed by hand is no warning");
         view.Cancel();
+    }
+    // A closed place gives its water to the smaller boats of the contour beside it, and to them only.
+    {
+        MarinaPanel Corner(string pier,string arm){
+            var s=new MarinaScene{depth=_=>5,zones=new List<List<Vector2>>()};
+            s.sections.Add(new MarinaSection{id=pier,ring=new List<Vector2>{new(-6,-40),new(0,-40),new(0,40),new(-6,40)},level=.4f});
+            s.sections.Add(new MarinaSection{id=arm,ring=new List<Vector2>{new(0,-1.5f),new(40,-1.5f),new(40,1.5f),new(0,1.5f)},level=.4f});
+            s.decks=s.sections.ConvertAll(o=>o.ring);
+            var p=new MarinaPanel(s,()=>stock1);
+            foreach(var id in new[]{pier,arm}){p.Command("select:"+id);p.Command("on");p.Command("fill:100");}
+            return p;
+        }
+        var view18=Corner("a","b");
+        List<Berth> Boats(string id)=>view18.Layout.all.FindAll(b=>b.branch==id&&b.visible);
+        string Look(string id)=>string.Join("|",Boats(id).ConvertAll(b=>b.key+b.type+b.origin));
+        // The place of the pier nearest to the joint.
+        var nearest18=Boats("a").FindAll(b=>b.edge.x>-.1f&&b.edge.y>0);nearest18.Sort((x,y)=>x.edge.y.CompareTo(y.edge.y));
+        int arm18=Boats("b").Count;string pier18=Look("a"),arms18=Look("b");
+        view18.Toggle(nearest18[0]);
+        Is(Boats("b").Count>arm18,"the neighbour takes the water "+arm18+" "+Boats("b").Count);
+        Is(Boats("a").Count==pier18.Split('|').Length-1&&Boats("a").TrueForAll(b=>pier18.Contains(b.key+b.type+b.origin)),"its own boats stay");
+        Is(Boats("b").Exists(b=>Join.InteriorsOverlap(b.hull,nearest18[0].hull)),"a boat lies on the closed place");
+        foreach(var one in Boats("a"))foreach(var two in Boats("b"))Is(!Join.InteriorsOverlap(one.hull,two.hull),"boats overlap");
+        view18.Toggle(view18.Layout.all.Find(b=>b.key==nearest18[0].key));
+        Is(Look("a")==pier18&&Look("b")==arms18,"opened again as before");
     }
     Console.WriteLine($"PASS marina preview: {view.Marks.Count} lines from the layout, direction, cancel, depth and catalog changes");
 }

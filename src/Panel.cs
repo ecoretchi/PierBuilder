@@ -93,8 +93,7 @@ namespace PierBuilder
         // The pontoon being set is bright, the others are dimmed. Boats lie on the water, the direction on the deck.
         // Places are faint until the cursor is on them: a click closes a place or opens it again.
         void Marina(MarinaPanel panel,string over){
-            var chosen=panel.Chosen;
-            foreach(var mark in panel.Marks){
+            foreach(var mark in panel.Shown){
                 bool axis=mark.kind==MarkKind.Axis||mark.kind==MarkKind.Arrow;
                 // Left and right matter only where there are boats.
                 if(axis&&!mark.section.boats.on)continue;
@@ -102,8 +101,7 @@ namespace PierBuilder
                 var color=axis?Blue:mark.kind==MarkKind.Boat?White:mark.kind==MarkKind.Missing?Amber:Green;
                 bool barred=mark.kind==MarkKind.Barred,hover=!axis&&mark.berth.key==over;
                 if(barred)color=Red;
-                if(axis){if(mark.section!=chosen)color.a*=.45f;}
-                else color.a=hover?1:mark.section==chosen?.5f:.3f;
+                if(!axis)color.a=hover?1:.5f;
                 float width=Width(At(mark.points[0],h))*(mark.kind==MarkKind.Boat||mark.kind==MarkKind.Arrow?1.8f:1.2f);
                 if(hover)width*=1.7f;
                 int n=mark.points.Count;

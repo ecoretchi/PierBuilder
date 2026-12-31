@@ -66,7 +66,7 @@ namespace PierBuilder
             var outline=PathBand();
             if(outline==null){Status="Для дорожки нужны две точки";return false;}
             SeatOnContours(outline);
-            style.FitRim(outline);
+            style.afloat=drawFloat;style.FitRim(outline);
             var error=ContourError(outline,style);
             if(error!=null){Status=error;return false;}
             shapes.Add(Launch(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth}));
@@ -143,7 +143,7 @@ namespace PierBuilder
             ShowPathTrail();
             var outline=PathOutline();
             if(outline==null)Status="";
-            else{var look=style.Copy();look.FitRim(outline);Status=ContourError(outline,look)??"";}
+            else{var look=style.Copy();look.afloat=drawFloat;look.FitRim(outline);Status=ContourError(outline,look)??"";}
         }
         internal readonly List<Vector2> pathGuides=new List<Vector2>();
         // The contours a walkway can stand on: those of this pier, and the built piers when snapping to them is on.

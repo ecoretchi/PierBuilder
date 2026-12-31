@@ -96,7 +96,7 @@ namespace PierBuilder
                 if(preview!=null){preview.Dispose();preview=null;}
                 if(pathTrail!=null)pathTrail.Hide();
                 activeContour=0;pathMode=false;EditNodes=true;DrawingEnabled=true;
-                ResetEntrance();ClearStartAxis();Status="Нарисуйте новый контур или нажмите Отмена";
+                ResetEntrance();ClearStartAxis();Status=Hints.Again;
                 return;
             }
             int next=activeContour>index?activeContour-1:activeContour;
@@ -133,9 +133,11 @@ namespace PierBuilder
                 part.style.attraction=style.attraction;part.style.leisure=style.leisure;
                 part.style.wellbeing=style.wellbeing;part.style.coverage=style.coverage;part.style.capacity=style.capacity;
             }
+            plan.Ensure();
             return plan;
         }
         string ContourError(List<Vector2> points,Style look){
+            look.afloat=drawFloat;
             var error=look.Error(points);
             if(error!=null)return error;
             foreach(var part in shapes)if(Join.InteriorsOverlap(points,part.points))return "Контуры пересекаются";

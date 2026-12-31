@@ -37,6 +37,10 @@ namespace PierBuilder
         // The rest a pontoon has in place of rails, benches and piles: mooring posts, sun loungers and the piles that guide it.
         public bool moorPosts=true,parasols,guidePiles=true;
         public float moorStep=Afloat.PostStep,moorHeight=Afloat.PostHeight,loungerStep=Lounge.Rest;
+        // Of the guide piles, over the deck.
+        public float pileHeight=Afloat.PileTall;
+        // Set by the plan for a pontoon and never saved: it has no piles under its deck, so the rim means nothing there.
+        internal bool afloat;
         // 1, 2 and 4 for the three models. The layout: 0 one row, 1 two rows, 2 like a chessboard.
         public int loungers,loungerLayout;
         internal const float MostLevel=5f;
@@ -73,7 +77,7 @@ namespace PierBuilder
             openEntry=entries.Count>0;
             if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
             level=FitLevel(level);overWater=Afloat.Fit(overWater);
-            moorStep=Afloat.FitStep(moorStep);moorHeight=Afloat.FitHeight(moorHeight);
+            moorStep=Afloat.FitStep(moorStep);moorHeight=Afloat.FitHeight(moorHeight);pileHeight=Afloat.FitPile(pileHeight);
             loungers&=7;loungerLayout=Math.Max(0,Math.Min(2,loungerLayout));loungerStep=Lounge.Fit(loungerStep);
             if(string.IsNullOrEmpty(railFence))railFence=RailPath.DefaultFence;
             if(RailPath.BalusterFence(railFence)||RailPath.DiagonalFence(railFence)||(!railParts&&railFence==RailPath.CustomFence)){
@@ -408,7 +412,7 @@ namespace PierBuilder
         }
         public string Error(List<Vector2> p){
             var error=Deck.Check(p);if(error!=null)return error;
-            if(rim<=0)return null;
+            if(rim<=0||afloat)return null;
             var e=Support(p);
             for(int i=0;i<p.Count;i++){
                 int j=(i+1)%p.Count;
@@ -417,7 +421,7 @@ namespace PierBuilder
             return Deck.Check(e)==null?null:"Уменьшите вынос борта";
         }
         internal void FitRim(List<Vector2> p){
-            if(p==null||Deck.Check(p)!=null)return;
+            if(afloat||p==null||Deck.Check(p)!=null)return;
             while(rim>0f&&Error(p)!=null)rim=Mathf.Max(0f,rim-.05f);
         }
         internal static int FitSkipChance(int value){

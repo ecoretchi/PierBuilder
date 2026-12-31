@@ -40,7 +40,42 @@ static class PontoonRest
         var saved=new Style{moorStep=99,moorHeight=.01f,loungerStep=0,loungers=255,loungerLayout=7};saved.Ensure();
         Is(Near(saved.moorStep,10)&&Near(saved.moorHeight,.3f)&&Near(saved.loungerStep,2.5f)&&saved.loungers==7&&saved.loungerLayout==2,"limits");
         Is(new Style().moorPosts&&new Style().guidePiles&&new Style().loungers==0&&!new Style().parasols,"at first");
-        Is(Near(Afloat.PileTop(500.35f),Afloat.PileTop(500.6f))&&Afloat.PileTop(500.35f)-500.35f>=1.8f,"a pile stays while the water moves a little");
+        Is(Near(new Style().pileHeight,2)&&Near(Afloat.FitPile(1.23f),1.2f)&&Near(Afloat.FitPile(9),4)&&Near(Afloat.FitPile(.1f),.5f)&&Near(Afloat.FitPile(float.NaN),2),"the height of the piles");
+        // The rim belongs to piles under a deck: on a narrow pontoon it neither shrinks nor stops anything.
+        {
+            var slim=Raft(Rect(0,0,20,1.2f));slim.style.rim=1.5f;var plan=new Plan{height=502,parts=new List<Part>{slim}};
+            Is(slim.style.Error(slim.points)!=null,"a rim too wide for piles");plan.Ensure();
+            slim.style.FitRim(slim.points);Is(slim.style.Error(slim.points)==null&&slim.style.rim==1.5f&&slim.style.Copy().Error(slim.points)==null,"a rim on a pontoon");
+            slim.floats=false;plan.Ensure();Is(slim.style.Error(slim.points)!=null,"the rim on piles");
+        }
+        // With boats the posts stand between their places, on every edge, whatever their own step is.
+        int between=0;
+        BoatModel Hull(float length,float width)=>BoatCatalog.Build(new[]{new BoatSource{id="StaticObjectPrefab:Boat"+length,name="Boat"+length,floating=true,min=new Vector3(-width/2,-.5f,-length/2),max=new Vector3(width/2,2,length/2)}}).Models[0];
+        foreach(bool path in new[]{false,true})foreach(bool alongside in new[]{false,true})foreach(float gap in new[]{0f,1f,3f,7.5f}){
+            var raft=Raft(path?WalkPath.Outline(bend,3):Rect(0,0,60,30));if(path){raft.axis=new List<Vector2>(bend);raft.pathWidth=3;}
+            raft.boats.on=raft.boats.started=true;raft.boats.alongside=alongside;raft.boats.interval=gap;raft.boats.types.Add(Hull(7,2.5f));raft.boats.types.Add(Hull(11,3.5f));
+            var plan=new Plan{height=502,parts=new List<Part>{raft}};plan.Ensure();raft.style.Ensure(raft.points.Count);string at=path+" "+alongside+" "+gap;
+            var places=MarinaSite.Places(plan,0,null);float step=(alongside?11:3.5f)+gap;
+            Is(places.Count>4&&Near(MarinaSite.Step(raft),step)&&places.TrueForAll(p=>Near(p.half,step/2)),"places "+at+" "+places.Count);
+            var scene=new MarinaScene{depth=_=>5};MarinaSite.Fill(scene,plan.parts,plan.Level,null,null,null);
+            var real=new MarinaPanel(scene,()=>BoatCatalog.Build(null)).Layout.all;
+            Is(real.Count==places.Count&&real.TrueForAll(b=>places.Exists(p=>(p.at-b.edge).magnitude<.001f)),"the places the boats get "+at);
+            var guides=Afloat.Guides(raft.points,raft.style,null,null,places);var stands=Afloat.Posts(raft.points,raft.style,null,null,guides,places);
+            foreach(var q in stands){
+                // Measured along the side it stands on. The end post is moved in when the row reaches the corner.
+                bool corner=raft.points.Exists(p=>(p-q).magnitude<.5f);
+                foreach(var b in real){var d=q-b.edge;float off=Vector2.Dot(d,b.outward),along=Math.Abs(d.x*b.outward.y-d.y*b.outward.x);
+                    Is(Math.Abs(off)>.3f||along>b.half-.05f||corner,"a post in front of a boat "+at+" "+q);}
+                between++;
+            }
+            foreach(var p in places){int ends=0;foreach(var list in new[]{stands,guides})foreach(var q in list)if((q-p.at).magnitude<p.half+1.2f)ends++;Is(ends>=2,"a place without posts "+at+" "+p.at+" "+ends);}
+            raft.style.moorStep=2;Is(path||Afloat.Posts(raft.points,raft.style,null,null,guides,places).Count==stands.Count,"their own step has no say "+at);
+            raft.boats.on=false;Is(MarinaSite.Places(plan,0,null).Count==0&&MarinaSite.Step(raft)==0&&Afloat.Posts(raft.points,raft.style,null,null).Count>stands.Count*.5f,"without boats the own step is back "+at);
+        }
+
+        // The line over the panel: what is wrong is red, what to do next is not.
+        foreach(var calm in new[]{null,"",Hints.Draw,Hints.Float,Hints.Edit,Hints.Fixed,Hints.Place,Hints.Built,Hints.Shut,Hints.Open,Hints.Ladder+"низ висит",$"Пандусу мало места, будут ступени"})Is(!Hints.Alarm(calm),"a hint in red "+calm);
+        foreach(var bad in new[]{Afloat.Ashore,Afloat.Shoal,Afloat.Unknown,"Контуры пересекаются",Hints.NoWay+"путь перекрыт","Нужно минимум три точки"})Is(Hints.Alarm(bad),"a warning not in red "+bad);
 
         // Loungers keep to the middle: on the deck, apart, with a way on both sides.
         int chairs=0;
@@ -128,6 +163,27 @@ static class PontoonRest
             Stairs.Of(new Plan{height=502,parts=new List<Part>{sea}},new Site{ground=_=>490,dry=_=>null},out none);Is(none[0].waiting,"water not known yet");
         }
 
+        // The end of a narrow pontoon goes away under the steps with the strips beside them, a wide one keeps its floor on both sides.
+        foreach(float wide in new[]{2f,2.5f,3f,8f})foreach(float shift in new[]{0f,.5f,1f}){
+            var pier=new Part{points=Rect(0,0,20,20),style=Bare()};var raft=Raft(Rect(20,10-wide*.5f,30,wide));raft.style.rail=true;
+            raft.style.entries.Add(new Opening{edge=3,t=.5f,width=2,way=(int)Way.Steps+1,shift=2-shift});raft.style.openEntry=true;
+            var plan=new Plan{height=501.35f,parts=new List<Part>{pier,raft}};var made=Stairs.Of(plan);string at="cut "+wide+" "+shift;
+            Is(made.Count==1&&!made[0].flight.outside==shift<1,at+" steps "+made.Count);var f=made[0].flight;float end=20+f.Lower*f.run;
+            var under=Passage.Under(made,1,raft.points);Is(under.Count==(shift>0?1:0)&&Passage.Under(made,0,pier.points).Count==0,at+" holes");
+            bool Gone(float x,float y)=>under.Exists(h=>Picking.Contains(h,new Vector2(x,y)));
+            var walk=ZoneLayout.Create(plan,false,made);Is(walk!=null&&walk.walks.Count==1,at+" walk");
+            for(float x=20.05f;x<49;x+=x<25?.1f:2)for(float y=10-wide*.5f+.03f;y<10+wide*.5f;y+=.09f){
+                bool below=x<end&&Math.Abs(y-10)<f.width*.5f,beside=x<end&&wide-f.width<1.2f;
+                if(Math.Abs(x-end)<.02f||Math.Abs(Math.Abs(y-10)-f.width*.5f)<.02f)continue;
+                Is(Gone(x,y)==(below||beside),at+" floor at "+x+" "+y);
+                Is(!Gone(x,y)||below||!Picking.Contains(walk.walks[0],new Vector2(x,y)),at+" people over the water at "+x+" "+y);
+            }
+            // No rail is left over the hole.
+            var cuts=Passage.Cuts(plan.Rings(1),1,raft.points,made);
+            if(shift>0&&wide<4)foreach(int side in new[]{0,2}){float p=side==0?.1f:29.9f;Is(cuts[side].Exists(c=>c.x<=p&&c.y>=p),at+" a rail over the hole");}
+            if(wide>4)Is(cuts[0].Count==0&&cuts[2].Count==0,at+" a rail is missing");
+        }
+
         // It rocks so little that nobody standing on it is left in the air, and a big one less than a small one.
         foreach(float reach in new[]{2f,10f,40f,150f})for(float t=0;t<60;t+=.13f){
             Rocking.At(new Vector2(700,-300),reach,t,out float up,out float x,out float z);
@@ -136,6 +192,6 @@ static class PontoonRest
         var clock=System.Diagnostics.Stopwatch.StartNew();
         var large=Raft(WalkPath.Outline(new List<Vector2>{new(0,0),new(250,0)},8));large.axis=new List<Vector2>{new(0,0),new(250,0)};large.pathWidth=8;large.style.loungers=7;large.style.loungerLayout=1;
         int row1=Lounge.Of(new Plan{height=502,parts=new List<Part>{large}},0,null).seats.Count;double took=clock.Elapsed.TotalMilliseconds;
-        Console.WriteLine($"PASS pontoon rest: {posts} posts, {piles} guide piles, {chairs} loungers, {gangs} gangways, shore, rocking; {row1} loungers on 250 m in {took:0.0} ms");
+        Console.WriteLine($"PASS pontoon rest: {posts} posts, {between} between boats, {piles} guide piles, {chairs} loungers, {gangs} gangways, shore, rocking; {row1} loungers on 250 m in {took:0.0} ms");
     }
 }

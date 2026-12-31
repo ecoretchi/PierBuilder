@@ -18,7 +18,7 @@ namespace PierBuilder
             if(value){if(Count==0){adding=false;DropKind();}DrawingEnabled=false;EditNodes=false;pathMode=false;}
             Status=value?PlaceHint:"";exitNote=null;
         }
-        const string PlaceHint="ЛКМ по краю — новый вход, по входу — его настройки. ПКМ по входу — убрать.";
+        const string PlaceHint=Hints.Place;
         string exitNote;
         // What the exit under the pointer gets, when it is not what the player expects.
         void NoteExit(Style look){
@@ -26,8 +26,8 @@ namespace PierBuilder
             if(hoverEntry>=0){
                 var aim=previewAims?.Find(a=>a.part==part&&a.entry==hoverEntry);
                 note=ExitNote(look,look.entries[hoverEntry],aim);
-                if(aim?.ladder!=null)note="Здесь вертикальная лестница, "+char.ToLower(note[0])+note.Substring(1);
-                else if(note!=null)note=aim.reason!=null?"Перехода не будет: "+char.ToLower(note[0])+note.Substring(1):note+(Stairs.Kind(aim)=="ramp"?", будет пандус":", будут ступени");
+                if(aim?.ladder!=null)note=Hints.Ladder+char.ToLower(note[0])+note.Substring(1);
+                else if(note!=null)note=aim.reason!=null?Hints.NoWay+char.ToLower(note[0])+note.Substring(1):note+(Stairs.Kind(aim)=="ramp"?", будет пандус":", будут ступени");
             }
             if(note==exitNote)return;
             exitNote=note;Status=note??PlaceHint;

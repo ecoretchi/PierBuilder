@@ -45,7 +45,7 @@ namespace PierBuilder
                 Refusal.Show(editing==null?"Пирс не построен":"Изменения не применены",Status);
                 dirty=true;last=null;return;
             }
-            ResetDraft();Status="Пирс построен";
+            ResetDraft();Status=Hints.Built;
         }
         internal void Undo(){
             if(pathMode){UndoPath();return;}

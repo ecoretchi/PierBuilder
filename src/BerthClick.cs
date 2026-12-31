@@ -17,7 +17,7 @@ namespace PierBuilder
                 if(berthHint!=null&&Status==berthHint)Status=EditHint;
                 berthHint=null;return false;
             }
-            Status=berthHint=berth.barred?"Клик вернёт это место судам":"Клик закроет это место: судно здесь не встанет";
+            Status=berthHint=berth.barred?Hints.Open:Hints.Shut;
             if(!mouse.leftButton.wasPressedThisFrame||!marina.Toggle(berth))return false;
             dirty=true;return true;
         }

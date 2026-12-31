@@ -16,7 +16,7 @@ namespace PierBuilder
         float holdSince;
         // The hand shakes while the button goes down, movement counts only after this.
         const float ShakeTime=.1f;
-        string EditHint=>PointsOn?"Клик по грани добавляет точку. Точку двигайте ЛКМ, ПКМ убирает её. Новый контур — кнопка «+».":"Контур закреплён. Можно менять параметры пирса";
+        string EditHint=>PointsOn?Hints.Edit:Hints.Fixed;
         // A point of a ready contour is on its way.
         internal bool Dragging=>holdRing>=0&&holdMoved;
         void ClearHold(){holdRing=holdIndex=-1;holdMoved=false;}

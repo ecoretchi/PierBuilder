@@ -682,6 +682,15 @@ assert.ok(!content(slots.Game()).includes("Охват"));
 assert.ok(!content(slots.Game()).includes("Вместимость"));
 assert.ok(!content(slots.Game()).includes("Парковая зона"));
 console.log("PASS park price and park toggle");
+{
+ // The line over the panel: a warning is red, a hint is not, and neither is what a button says under the cursor.
+ const line=node=>Array.isArray(node)?node.map(line).find(Boolean):!node?.props?undefined:String(node.props.className||"").includes("pb-hint")?node:line(node.children);
+ state.status="Понтон заходит на сушу, ему нужна вода";state.alarm=true;
+ assert.ok(line(slots.Game()).props.className.includes("pb-alarm"));assert.ok(content(line(slots.Game())).includes("Понтон заходит"));
+ state.alarm=false;assert.ok(!line(slots.Game()).props.className.includes("pb-alarm"));
+ delete state.alarm;assert.ok(!line(slots.Game()).props.className.includes("pb-alarm"));
+ console.log("PASS warnings are red, hints are not");
+}
 state.selected=4;state.status="Выбери начальную точку";
 assert.ok(!content(slots.Game()).includes("Выбери начальную точку"));
 assert.equal(slots.Game().props.className,"pb-window pb-info");

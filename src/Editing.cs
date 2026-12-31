@@ -35,7 +35,7 @@ namespace PierBuilder
             Toggle();selected=Hovered;
         }
         internal void StartNew(){
-            ResetEntrance();DrawingEnabled=true;selected=null;style.through=false;Status="Выбери начальную точку";
+            ResetEntrance();DrawingEnabled=true;selected=null;style.through=false;Status=Hints.Start;
         }
         internal void BeginEdit(){
             if(selected==null)return;
