@@ -520,10 +520,13 @@ namespace PierBuilder
                 case "pileHeight":style.pileHeight=Afloat.FitPile(v);break;
                 case "loungers":if(v==1||v==2||v==4)style.loungers^=(int)v;break;
                 case "loungerLayout":style.loungerLayout=v>=1?2:0;style.Ensure();break;
-                case "loungerRows":style.loungerRows=Mathf.Clamp(Mathf.RoundToInt(v),style.loungerLayout==2?2:1,Lounge.Rows);break;
+                case "loungerRows":style.loungerRows=Mathf.Clamp(Mathf.RoundToInt(v),1,Lounge.Rows);break;
                 case "loungerTurn":style.loungerTurn=Lounge.FitTurn(v);break;
                 case "loungerNoise":style.loungerNoise=Mathf.Clamp(Mathf.RoundToInt(v),0,Lounge.Noise);break;
-                case "loungerReset":style.loungerTurn=style.loungerNoise=0;style.loungerRows=style.loungerLayout==2?2:1;style.loungerStep=Lounge.Rest;break;
+                case "loungerReset":style.loungerTurn=style.loungerNoise=style.loungerShift=0;style.loungerGap=0;style.loungerEdge=false;style.loungerRows=1;style.loungerStep=Lounge.Rest;break;
+                case "loungerShift":style.loungerShift=Mathf.Clamp(Mathf.RoundToInt(v),0,Lounge.Noise);break;
+                case "loungerGap":style.loungerGap=Lounge.FitGap(v);break;
+                case "loungerEdge":style.loungerEdge=v>=1;break;
                 case "loungerStep":style.loungerStep=Lounge.Fit(v);break;
                 case "rim":if(Floating)return;style.rim=Mathf.Clamp(v,0,1.5f);break;
                 case "thickness":style.thickness=Mathf.Clamp(v,.04f,.4f);break;

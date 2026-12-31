@@ -1348,8 +1348,14 @@ console.log("PASS rail preview draws without createImageData");
    // The window of the arrangement opens with a click on it, in the third column.
    const win=()=>JSON.stringify(slots.Game()).includes("pb-loungewin");
    assert.ok(!win());assert.deepEqual(press(slots.Game(),"Шахматный порядок"),[]);assert.ok(win(),"the window");
-   const text=flat(slots.Game());for(const word of ["Расстановка шезлонгов","Ряды","Плотность","Угол","Шум","Показано 4 из 12 рядов"])assert.ok(text.includes(word),word);
+   const text=flat(slots.Game());for(const word of ["Расстановка шезлонгов","Ряды","Плотность","Угол","Шум поворота","Шум смещения","Показано 4 из 12 рядов"])assert.ok(text.includes(word),word);
    assert.ok(!text.includes("Итог")||compact,"the totals give way");
+   assert.ok(text.includes("Между рядами")&&JSON.stringify(slots.Game()).includes('"low":"авто"'),"the way between the rows");
+   assert.deepEqual([press(slots.Game(),"От края"),press(slots.Game(),"От центра")],[["loungerEdge:1"],["loungerEdge:0"]]);
+   const start=()=>JSON.stringify(slots.Game()).includes("pb-loungestart pb-muted");assert.ok(start(),"nothing to choose from edge to edge");
+   const reopen=()=>{look(compact);press(slots.Game(),"Шахматный порядок");assert.ok(win(),"open again");};
+   pier.style.loungerGap=2;reopen();assert.ok(!start(),"the start of the rows");delete pier.style.loungerGap;reopen();assert.ok(start());
+   assert.deepEqual([press(slots.Game(),"Повернуть на 1° по"),press(slots.Game(),"Повернуть на 1° против")],[["loungerTurn:31"],["loungerTurn:29"]]);
    assert.deepEqual(press(slots.Game(),"Сбросить расстановку"),["loungerReset"]);
    assert.deepEqual(press(slots.Game(),"Линия"),["loungerLayout:0"]);assert.ok(win(),"another arrangement keeps it");
    const cross=slots.Game();buttons(cross).filter(b=>b.props.title==="Закрыть").at(-1).props.onClick();assert.ok(!win(),"closed");

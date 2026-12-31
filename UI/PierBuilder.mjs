@@ -2,14 +2,14 @@
  * Cities: Skylines II UI Module
  * Id: PierBuilder
  * Author: PierBuilder
- * Version: 0.9.6
+ * Version: 0.9.7
  * Dependencies:
  */
 import {warpKnotGrain,woodKnot,woodNoise} from "./PierBuilderKnotGrain.mjs";
 const R=window.React, h=R.createElement, api=window["cs2/api"], ui=window["cs2/ui"];
 const binding=api.bindValue("PierBuilder","state","{}");
 // overWater, moorStep, pileHeight and loungers have no value of their own: NaN means that the game did not send it.
-const defaults={overWater:NaN,moorPosts:true,guidePiles:true,pileHeight:NaN,moorStep:NaN,moorHeight:.6,loungers:NaN,loungerLayout:0,loungerStep:2.5,loungerRows:1,loungerTurn:0,loungerNoise:0,parasols:false,parasolKinds:0,level:0,walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,railCross:false,railParts:false,railBar:false,railBaluster:false,railV:false,openEntry:true,railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,seatSpacing:5,skipChance:25,entryWidth:4,climb:0,posts:true,braceHeight:2.4,braces:true,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureSlot:0,textureColor:true,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
+const defaults={overWater:NaN,moorPosts:true,guidePiles:true,pileHeight:NaN,moorStep:NaN,moorHeight:.6,loungers:NaN,loungerLayout:0,loungerStep:2.5,loungerRows:1,loungerTurn:0,loungerNoise:0,loungerShift:0,loungerGap:0,loungerEdge:false,parasols:false,parasolKinds:0,level:0,walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,railCross:false,railParts:false,railBar:false,railBaluster:false,railV:false,openEntry:true,railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,seatSpacing:5,skipChance:25,entryWidth:4,climb:0,posts:true,braceHeight:2.4,braces:true,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureSlot:0,textureColor:true,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
 const presetTextures=[{name:"Мелкое",preset:true,photo:1,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:2,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:0,grain:3,knots:4,knotSize:3,noise:4,wave:3,sharp:4,scale:1},{name:"Кедр",preset:true,photo:0,grain:2,knots:2,knotSize:3,noise:2,wave:4,sharp:3,scale:1},{name:"Тик",preset:true,photo:0,grain:3,knots:1,knotSize:3,noise:5,wave:2,sharp:3,scale:1},{name:"Ясень",preset:true,photo:0,grain:1,knots:0,knotSize:3,noise:2,wave:5,sharp:4,scale:1}];
 const textureSrc=card=>card.photo===1?"woodFine.jpg":card.photo===2?"woodOak.jpg":"";
 const woodColors=[0xE3BE8A,0xAB7749,0x865332,0x593728,0x9D9485,0x485055,0xC56A3C,0xF0E0C4];
@@ -554,27 +554,33 @@ function FoldScroll({open,children}){
   cut&&h("div",{className:"pb-foldscroll",title:"Прокрутка разделов",onMouseDown:start},h("div",{className:"pb-foldthumb",style:{height:thumb+"%",top:(100-thumb)*top/most+"%"}})));
 }
 // The arrangement from above on a piece of deck: like Lounge.cs, with four rows at most and in a scale that lets them fit.
-const loungeRoom=[332,204],loungeRowsShown=4;
+const loungeRoom=[332,128],loungeRowsShown=4;
 let loungeDrawn={key:"",view:null};
 function loungeMap(s,walkway){
- const rows=Math.max(s.loungerLayout===2?2:1,Math.min(20,s.loungerRows||1)),shown=Math.min(loungeRowsShown,rows);
- const turn=s.loungerTurn||0,noise=(s.loungerNoise||0)/10,step=Math.max(1.25,s.loungerStep||2.5);
+ const rows=Math.max(1,Math.min(20,s.loungerRows||1)),shown=Math.min(loungeRowsShown,rows);
+ // Staggered: every other lounger of a row stands halfway to the next one, which makes two rows of each.
+ const twice=s.loungerLayout===2?2:1,lines=shown*twice;
+ const turn=s.loungerTurn||0,noise=(s.loungerNoise||0)/10,drift=(s.loungerShift||0)/10,step=Math.max(1.25,s.loungerStep||2.5);
  const models=[0,1,2].filter(i=>s.loungers&1<<i),kinds=[0,1,2].filter(i=>s.parasolKinds&1<<i);
- const key=[s.loungerLayout,rows,turn,noise,step,models,kinds,walkway].join("|");
+ const space=s.loungerGap||0,edge=!!s.loungerEdge;
+ const key=[s.loungerLayout,space,edge,rows,turn,noise,drift,step,models,kinds,walkway].join("|");
  if(loungeDrawn.key===key)return loungeDrawn.view;
  const [w,d]=loungeRoom,rad=turn*Math.PI/180,line=walkway?0:rad,c=Math.cos(line),n=Math.sin(line);
  const across=w*Math.abs(n)+d*Math.abs(c),along=w*Math.abs(c)+d*Math.abs(n);
  // Half of a row, which is wider when every lounger of a walkway is turned where it stands.
- const own=walkway?rad:0,half=Math.abs(Math.cos(own))+Math.abs(Math.sin(own))*.375+.2*noise,wide=Math.abs(Math.sin(own))+Math.abs(Math.cos(own))*.375;
- const gap=Math.max(step,wide*2+.4),scale=Math.min(20,across/((shown-1)*(half*2+1.2)+half*2+2.4));
+ const own=walkway?rad:0,half=Math.abs(Math.cos(own))+Math.abs(Math.sin(own))*.375+.2*drift,wide=Math.abs(Math.sin(own))+Math.abs(Math.cos(own))*.375;
+ const gap=Math.max(step,wide*2+.4),pitch=(half*2+(space||(shown>1?.25:1.2)))/twice,own1=space>0||shown===1;
+ // Rows that keep their own distance leave some deck free, so that one sees where they begin.
+ const scale=Math.min(20,across/(((lines-1)*(own1?pitch:Math.max(pitch,(half*2+1.2)/twice))+half*2+2.4)*(own1&&lines>1?1.3:1)));
  const chance=(row,place,what)=>{const v=Math.sin(row*127.1+place*311.7+what*74.7)*43758.5453;return (v-Math.floor(v))*2-1};
- const put=[],covers=[],apart=s.loungerLayout===2||!!(own&&turn%180);
+ const put=[],covers=[],spots=[],apart=s.loungerLayout===2||!!(own&&turn%180);
  let seat=0;
- for(let row=0;row<shown;row++){
-   const off=shown===1?0:((1.2+half)*scale-across/2)+row*(across-2*(1.2+half)*scale)/(shown-1);
+ for(let row=0;row<lines;row++){
+   const first=(1.2+half)*scale-across/2;
+   const off=!own1?first+row*(across-2*(1.2+half)*scale)/(lines-1):edge?first+row*pitch*scale:(row-(lines-1)/2)*pitch*scale;
    const count=Math.floor(along/2/(gap*scale))+1,heads=[];
    for(let i=-count;i<=count;i++){
-     const x=(i+(s.loungerLayout===2&&row%2?.5:0))*gap*scale+chance(row,i,2)*noise*Math.min(.4,(gap-wide*2-.1)/2)*scale,y=off+chance(row,i,1)*noise*.2*scale;
+     const x=(i*twice+(twice>1&&row%2?1:0))*gap*scale+chance(row,i,2)*drift*Math.min(.4,(gap-wide*2-.1)/2)*scale,y=off+chance(row,i,1)*drift*.2*scale;
      const px=w/2+x*c-y*n,py=d/2+x*n+y*c,face=turn+chance(row,i,0)*noise*15,a=face*Math.PI/180,fc=Math.cos(a),fs=Math.sin(a);
      const rx=(Math.abs(fc)*.375+Math.abs(fs)+.2)*scale,ry=(Math.abs(fc)+Math.abs(fs)*.375+.2)*scale;
      if(px<rx||py<ry||px>w-rx||py>d-ry)continue;
@@ -582,20 +588,24 @@ function loungeMap(s,walkway){
        style:{left:(px-.375*scale)+"rem",top:(py-scale)+"rem",width:.75*scale+"rem",height:2*scale+"rem",transform:"rotate("+face+"deg)"}},h("div")));
      heads.push({x:px-.8*fs*scale,y:py+.8*fc*scale,sx:fc*.575*scale,sy:fs*.575*scale});
    }
-   // One umbrella for two in a straight row, one for each when they stand apart or have no neighbour.
-   if(kinds.length)heads.forEach((q,i)=>{
-     const alone=apart||i%2===0&&i===heads.length-1;
-     if(!alone&&i%2===0)return;
-     const cx=alone?q.x+q.sx:(q.x+heads[i-1].x)/2,cy=alone?q.y+q.sy:(q.y+heads[i-1].y)/2;
-     const kind=kinds[covers.length%kinds.length],r=[1.62,1.41,1.75][kind]*scale*.6;
+   // One umbrella for as many as its canopy, 3 m, needs room for: between two of them, or beside one that stands apart.
+   const share=Math.max(apart?1:2,Math.ceil(3/(gap*twice)-.001));
+   const before=spots.slice();
+   if(kinds.length)for(let i=0;i<heads.length;i+=share){
+     const last=Math.min(heads.length,i+share)-1,mid=Math.max(i,(i+last-1)>>1),alone=apart||last===i,q=heads[mid],next=heads[mid+1];
+     const cx=alone?q.x+q.sx:(q.x+next.x)/2,cy=alone?q.y+q.sy:(q.y+next.y)/2;
+     if(before.some(o=>Math.hypot(o[0]-cx,o[1]-cy)<2.6*scale))continue;
+     spots.push([cx,cy]);
+     const kind=kinds[covers.length%kinds.length],r=[1.62,1.41,1.75][kind]*scale*.8;
      covers.push(h("div",{key:"p"+row+"_"+i,className:"pb-loungeshade pb-loungeshade"+kind,style:{left:cx-r+"rem",top:cy-r+"rem",width:2*r+"rem",height:2*r+"rem"}}));
-   });
+   }
  }
  const view=h("div",{className:"pb-loungemap"},...put,...covers,rows>shown&&h("div",{className:"pb-loungenote"},"Показано "+shown+" из "+rows+" рядов"));
  loungeDrawn={key,view};
  return view;
 }
-function PierSlider({field,rest,value,min,max,step,scale,unit,locked,mark,steps}){
+// low: what is written when the slider is at its beginning.
+function PierSlider({field,rest,low,value,min,max,step,scale,unit,locked,mark,steps}){
  const [live,setLive]=R.useState(null);
  const cleanup=R.useRef(null);
  R.useEffect(()=>()=>{if(cleanup.current)cleanup.current()},[]);
@@ -638,7 +648,7 @@ function PierSlider({field,rest,value,min,max,step,scale,unit,locked,mark,steps}
        h("div",{className:"pb5-fill",style:{width:pos}}),
        markPos&&h("div",{className:"pb5-mark",style:{left:markPos}}),
        h("div",{className:"pb5-knob",style:{left:pos}}))),
-   h("div",{className:"pb5-readout"},+(shown*scale).toFixed(2)+" "+unit))
+   h("div",{className:"pb5-readout"},low&&shown<=min?low:+(shown*scale).toFixed(2)+" "+unit))
 }
 
 const div=(className,...children)=>h("div",{className},...children.flat());
@@ -1322,19 +1332,24 @@ function Panel(){
        :[div("pb-textureblock pb-loungetab"+(tab?" pb-texturetab":""),tab&&div("pb-textureedge"),line(caption("loungeRow","Расстановка"),layoutTiles())),
          line(caption("parasols","Зонты"),parasolTiles())]))];
  };
- const loungeSet=(key,glyph,title,tip,rest,min,max,step,unit)=>h("div",{className:"pb-setting",onMouseEnter:()=>setHint(tip),onMouseLeave:()=>setHint("")},
-   caption(glyph,title),h(PierSlider,{key,field:key,rest,value:s[key],min,max,step,scale:1,unit}));
- const loungeLeast=s.loungerLayout===2?2:1;
+ const loungeSet=(key,glyph,title,tip,rest,min,max,step,unit,low,keys)=>h("div",{className:"pb-setting",onMouseEnter:()=>setHint(tip),onMouseLeave:()=>setHint("")},
+   keys?div("pb-finehead",caption(glyph,title),keys):caption(glyph,title),h(PierSlider,{key,field:key,rest,low,value:Math.max(min,s[key]||0),min,max,step,scale:1,unit}));
  const loungeWindow=!loungeShown?null:div("pb-column pb-side pb-texturewin pb-loungewin",div("pb-railframe"),
    h("div",{className:"pb-sidehead"},div("pb-heading","Расстановка шезлонгов"),
      h("div",{className:"pb-sideacts"},compact&&layoutTiles(),
        h("button",{className:"pb-close",title:"Сбросить расстановку",onClick:()=>send("loungerReset")},h("img",{src:asset("reset"),alt:""})),
        h("button",{className:"pb-close",title:"Закрыть",onClick:()=>setLoungeOpen(false)},closeMark()))),
    div("pb-texturegrid",
-     loungeSet("loungerRows","loungerRows","Ряды","Сколько рядов от края до края. Лишние, которым не хватает места, не ставятся",loungeLeast,loungeLeast,20,1,""),
+     loungeSet("loungerRows","loungerRows","Ряды","Сколько рядов поставить. Лишние, которым не хватает места, не ставятся",1,1,20,1,""),
      loungeSet("loungerStep","loungerStep","Плотность","Расстояние между соседними шезлонгами: чем меньше, тем теснее",2.5,1.25,6,.25,"м"),
-     loungeSet("loungerTurn","loungerTurn","Угол","Поворот рядов: куда смотрят шезлонги",0,0,355,5,"°"),
-     loungeSet("loungerNoise","textureNoise","Шум","Насколько неровно стоят шезлонги",0,0,10,1,"")),
+     loungeSet("loungerGap","loungerGap","Между рядами","Проход между рядами. Авто — ряды от края до края",0,0,8,.25,"м","авто"),
+     loungeSet("loungerTurn","loungerTurn","Угол","Поворот рядов: куда смотрят шезлонги",0,0,355,5,"°",null,div("pb-finekeys",...[["−",-1,"Повернуть на 1° против часовой стрелки"],["+",1,"Повернуть на 1° по часовой стрелке"]].map(([label,way,title])=>
+       h("button",{key:label,title,className:"pb5-button",onClick:()=>send("loungerTurn:"+((s.loungerTurn||0)+way+360)%360),onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("Поворот рядов: куда смотрят шезлонги")},label)))),
+     loungeSet("loungerNoise","textureNoise","Шум поворота","Насколько неровно повёрнуты шезлонги",0,0,10,1,""),
+     loungeSet("loungerShift","loungerShift","Шум смещения","Насколько шезлонги сдвинуты со своих мест",0,0,10,1,"")),
+   // Rows from edge to edge begin at both of them, so there is nothing to choose.
+   div("pb-loungestart"+(s.loungerRows>1&&!s.loungerGap?" pb-muted":""),...[[0,"От центра","Ряды стоят посередине настила"],[1,"От края","Ряды начинаются от края, на который смотрят шезлонги. Другой край выбирает «Угол»"]].map(([id,title,tip])=>
+     h("button",{key:id,title,className:"pb5-button"+(!!s.loungerEdge===!!id?" pb5-active":""),onClick:()=>send("loungerEdge:"+id),onMouseEnter:()=>setHint(tip),onMouseLeave:()=>setHint("")},title))),
    loungeMap(s,!!t.walkway));
  const seatPart=lounging?loungePart():[
    line(div("pb-heading","Скамейки"),div("pb-seats",...[[1,"garden03","Деревянная скамейка · GardenBench03"],[4,"garden04","Лавка без спинки · GardenBench04"],[8,"garden01","Скамейка с подлокотниками · GardenBench01"],[2,"stool","Табуреты"]].map(([bit,id,label])=>{

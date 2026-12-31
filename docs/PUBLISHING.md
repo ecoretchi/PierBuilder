@@ -12,7 +12,9 @@ From the repository root in PowerShell:
 
 This runs the Release build, C# tests and UI tests, then creates a fresh directory under `bin/paradox/` with the game files in `content/` and the listing metadata and images in `Properties/`. It does not upload anything or modify the installed mod.
 
-The listing template is `Properties/PublishConfiguration.xml`. The script copies the existing README images to the staged listing directory and takes the mod version from `PierBuilder.csproj`. Set the recommended game version in the template or override it with `-GameVersion`.
+The listing template is `Properties/PublishConfiguration.xml`. The script takes the mod version from `PierBuilder.csproj`, the cover from `images/PierBuilder-logo-blue.png` and the screenshots from `docs/store/`.
+
+Every PNG and JPG in `docs/store/` becomes a screenshot, sorted by file name, so number them: `01-pier.jpg`, `02-marina.jpg`. Each must be 2 MB or smaller. An upload replaces the whole set on the listing: pictures that are no longer in the folder disappear, whatever their names. With no pictures in the folder the screenshots of the listing stay as they are. Do not list screenshots in `PublishConfiguration.xml`, the script fills them in. Set the recommended game version in the template or override it with `-GameVersion`.
 
 ## First upload
 

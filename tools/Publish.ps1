@@ -52,6 +52,13 @@ function Resolve-Publisher {
     throw 'ModPublisher not found. Install the CSII modding toolchain, or specify -PublisherPath.'
 }
 
+# Checked before the build, so that a wrong picture is found at once.
+$thumbnail = Join-Path $root 'images\PierBuilder-logo-blue.png'
+$shots = @(Get-ChildItem -LiteralPath (Join-Path $root 'docs\store') -File | Where-Object { $_.Extension -in '.png', '.jpg', '.jpeg' } | Sort-Object Name)
+foreach ($picture in @(Get-Item -LiteralPath $thumbnail) + $shots) {
+    if ($picture.Length -gt 2MB) { throw "Publishing image exceeds 2 MB: $($picture.FullName)" }
+}
+
 $publisher = if ($Publish) { Resolve-Publisher }
 Push-Location $root
 try {
@@ -80,24 +87,18 @@ try {
         Copy-Required (Join-Path $root "images\pierbuilder\$name") (Join-Path $images $name)
     }
 
-    $media = [ordered]@{
-        'Thumbnail.png'     = 'images\PierBuilder-logo-blue.png'
-        'Pier.jpg'          = 'docs\readme\pier.jpg'
-        'Marina.jpg'        = 'docs\readme\marina-game.jpg'
-        'MarinaTown.jpg'    = 'docs\readme\marina-town.jpg'
-        'PanelDetailed.png' = 'docs\readme\panel-detailed.png'
-        'PanelCompact.png'  = 'docs\readme\panel-compact.png'
-        'Texture.png'       = 'docs\readme\texture.png'
-        'Entrances.png'     = 'docs\readme\entrances.png'
-    }
-    foreach ($name in $media.Keys) {
-        $target = Join-Path $properties $name
-        Copy-Required (Join-Path $root $media[$name]) $target
-        if ((Get-Item -LiteralPath $target).Length -gt 2MB) { throw "Publishing image exceeds 2 MB: $target" }
-    }
-    foreach ($element in $config.SelectNodes('/Publish/Thumbnail | /Publish/Screenshot')) {
-        $path = Join-Path $stage $element.GetAttribute('Value')
-        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing configured image: $path" }
+    Copy-Required $thumbnail (Join-Path $properties 'Thumbnail.png')
+    # The listing gets exactly the pictures of the folder, in the order of their names.
+    foreach ($old in @($config.SelectNodes('/Publish/Screenshot'))) { [void]$old.ParentNode.RemoveChild($old) }
+    $after = $config.SelectSingleNode('/Publish/Thumbnail')
+    $number = 0
+    foreach ($shot in $shots) {
+        $number++
+        $name = 'Screenshot{0:00}{1}' -f $number, $shot.Extension.ToLowerInvariant()
+        Copy-Required $shot.FullName (Join-Path $properties $name)
+        $element = $config.CreateElement('Screenshot')
+        $element.SetAttribute('Value', "Properties/$name")
+        $after = $config.Publish.InsertAfter($element, $after)
     }
     $publishConfig = Join-Path $properties 'PublishConfiguration.xml'
     $config.Save($publishConfig)
@@ -105,6 +106,8 @@ try {
     Write-Host "Prepared PierBuilder $version for game $($config.Publish.GameVersion.GetAttribute('Value'))"
     Write-Host "Package: $content"
     Write-Host "Configuration: $publishConfig"
+    if ($shots.Count) { Write-Host "Screenshots, replacing all on the listing: $(($shots | ForEach-Object Name) -join ', ')" }
+    else { Write-Host 'docs/store has no pictures: the screenshots of the listing stay as they are.' }
     Write-Host "Action: $command (ModId: $modId)"
 
     if ($Publish) {

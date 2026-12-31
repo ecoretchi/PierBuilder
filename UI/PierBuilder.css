@@ -416,7 +416,16 @@
 .pb-loungetab > .pb-textureedge { position:absolute; }
 .pb-loungerow { justify-content:space-between; }
 .pb-loungewin .pb-sideacts .pb-seats { margin:0 6rem 0 0; }
-.pb-loungemap { position:relative; width:332rem; height:204rem; margin:4rem 0 0; border-radius:4rem; overflow:hidden; background-color:#0d2a44; }
+.pb-loungemap { position:relative; width:332rem; height:128rem; margin:4rem 0 0; border-radius:4rem; overflow:hidden; background-color:#0d2a44; }
+.pb-loungewin .pb-texturegrid .pb5-slider { width:92rem; }
+.pb-loungewin .pb-texturegrid .pb5-readout { width:46rem; white-space:nowrap; }
+.pb-finehead { display:flex; flex-direction:row; align-items:center; justify-content:space-between; }
+.pb-finekeys { display:flex; flex-direction:row; }
+.pb-finekeys .pb5-button { width:22rem; height:18rem; margin:0 0 0 3rem; padding:0; justify-content:center; font-size:14rem; background-color:#445564; }
+.pb-finekeys .pb5-button:hover { background-color:#5a6f82; }
+.pb-loungestart { display:flex; flex-direction:row; width:332rem; height:26rem; margin:0; }
+.pb-loungestart .pb5-button { flex:1 1 0; min-width:0; height:26rem; margin:0 0 0 4rem; padding:0; justify-content:center; font-size:12rem; white-space:nowrap; }
+.pb-loungestart .pb5-button:first-child { margin-left:0; }
 .pb-loungeseat { position:absolute; border-radius:1rem; background-color:#cfe6f2; }
 .pb-loungeseat > div { position:absolute; left:0; right:0; bottom:0; height:30%; background-color:#7fa9c0; }
 .pb-loungeseat1 { background-color:#e9d9b8; }

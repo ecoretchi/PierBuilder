@@ -38,7 +38,7 @@ namespace PierBuilder
         }
     }
 
-    // The hidden park building knows the benches and parks of its pier as places inside it, so its visitors come onto the pier.
+    // The hidden park building knows the benches, loungers and parks of its pier as places inside it, so its visitors come onto the pier.
     // They are not owned by it: the game deletes objects of a building that its prefab does not have, and closes its areas to passers-by.
     public partial class PierTool
     {
@@ -72,11 +72,13 @@ namespace PierBuilder
                 if(EntityManager.HasComponent<PierWalk>(zone)&&EntityManager.HasComponent<Owner>(zone))zone=EntityManager.GetComponentData<Owner>(zone).m_Owner;
                 if(walks.Contains(zone)||parks.Contains(zone))want.Add((bench,SpawnLocationType.SpawnLocation));
             }
+            // A pier may have a thousand loungers, and this runs every second.
+            var wanted=new HashSet<Entity>();foreach(var (place,_) in want)wanted.Add(place);
             // Marks first: they change the layout of entities, the list is taken after that.
-            var gone=new List<Entity>();
+            var gone=new HashSet<Entity>();
             foreach(var old in EntityManager.GetBuffer<SpawnLocationElement>(gate,true)){
                 var e=old.m_SpawnLocation;
-                if(want.Exists(w=>w.place==e))continue;
+                if(wanted.Contains(e))continue;
                 if(!EntityManager.Exists(e)||EntityManager.HasComponent<PierSpot>(e))gone.Add(e);
             }
             foreach(var e in gone)if(EntityManager.Exists(e))EntityManager.RemoveComponent<PierSpot>(e);
@@ -89,12 +91,11 @@ namespace PierBuilder
             var list=EntityManager.GetBuffer<SpawnLocationElement>(gate);
             int before=list.Length;bool changed=false;
             for(int i=list.Length-1;i>=0;i--)if(gone.Contains(list[i].m_SpawnLocation)){list.RemoveAt(i);changed=true;}
+            var listed=new HashSet<Entity>();for(int i=0;i<list.Length;i++)listed.Add(list[i].m_SpawnLocation);
             foreach(var (place,type) in want){
-                bool known=false;
-                for(int i=0;i<list.Length&&!known;i++)known=list[i].m_SpawnLocation==place;
-                if(!known){list.Add(new SpawnLocationElement(place,type));changed=true;}
+                if(listed.Add(place)){list.Add(new SpawnLocationElement(place,type));changed=true;}
             }
-            if(changed)PierLog.Info($"Pier {item.Id} is one park: {before} to {list.Length} places inside, {parks.Count} of {ParksOf(root).Count} parks joined, {Links(root).Count} benches");
+            if(changed)PierLog.Info($"Pier {item.Id} is one park: {before} to {list.Length} places inside, {parks.Count} of {ParksOf(root).Count} parks joined, {Links(root).Count} benches, loungers and umbrellas");
         }
         // Lanes people walk on inside an area.
         void Inner(Entity zone,out List<Vector2> outline,out List<Entity> lanes,out List<Func<float,Vector3>> curves){

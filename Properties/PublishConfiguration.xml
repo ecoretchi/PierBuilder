@@ -36,15 +36,8 @@ If you enjoy the mod and would like to support its continued development, you ca
 Thank you for your support!
   </LongDescription>
   <Thumbnail Value="Properties/Thumbnail.png" />
-  <Screenshot Value="Properties/Pier.jpg" />
-  <Screenshot Value="Properties/Marina.jpg" />
-  <Screenshot Value="Properties/MarinaTown.jpg" />
-  <Screenshot Value="Properties/PanelDetailed.png" />
-  <Screenshot Value="Properties/PanelCompact.png" />
-  <Screenshot Value="Properties/Texture.png" />
-  <Screenshot Value="Properties/Entrances.png" />
   <Tag Value="Code Mod" />
-  <ModVersion Value="0.9.6" />
+  <ModVersion Value="0.9.7" />
   <GameVersion Value="1.7.0f1" />
   <ChangeLog Value="Initial Paradox Mods release." />
   <ExternalLink Type="github" Url="https://github.com/ecoretchi/PierBuilder" />
