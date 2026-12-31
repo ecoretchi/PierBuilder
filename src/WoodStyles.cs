@@ -119,7 +119,7 @@ namespace PierBuilder
             next.entries=current?.entries;
             next.openEntry=current!=null&&current.openEntry;
             next.level=current?.level??0;next.overWater=current?.overWater??Afloat.Over;
-            next.climb=current?.climb??0;
+            next.climb=current?.climb??0;TurnBoards.Plain(next);
             if(current!=null)next.entryWidth=current.entryWidth;
             next.card=item?.id??"";
             next.entryEdge=current?.entryEdge??0;

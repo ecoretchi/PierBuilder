@@ -57,7 +57,7 @@ namespace PierBuilder
         }
         void ReopenPath(Part part){
             pathMode=true;pathAxis.Clear();pathAxis.AddRange(part.axis);
-            if(part.pathWidth>0)pathWidth=part.pathWidth;
+            if(part.pathWidth>0){pathWidth=part.pathWidth;style.turnWide=TurnBoards.On(part.style,pathWidth)?TurnBoards.Widest:0;}
             site.Label=null;RememberPathStart(pathAxis[0]);
         }
         bool CommitPath(){
@@ -69,7 +69,7 @@ namespace PierBuilder
             style.afloat=drawFloat;style.FitRim(outline);
             var error=ContourError(outline,style);
             if(error!=null){Status=error;return false;}
-            shapes.Add(Launch(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth}));
+            shapes.Add(Launch(new Part{points=outline,style=TurnBoards.Plain(style.Copy()),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth}));
             pathAxis.Clear();
             pathMode=false;
             if(pathTrail!=null)pathTrail.Hide();

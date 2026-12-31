@@ -64,6 +64,8 @@ namespace PierBuilder
             public float pathWidth;
             // The chosen contour is a walkway, or one is being drawn.
             public bool walkway;
+            // Its boards turn with it.
+            public bool turnBoards;
             // Loungers can stand on a pier too, so the panel shows their section.
             public bool pierFurniture=true;
             public WoodPair[] styles;
@@ -256,11 +258,13 @@ namespace PierBuilder
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
                 area=selected?.Area??quote.area,height=clearLow,heightTop=clearHigh,
                 status=Status,alarm=Hints.Alarm(Status),surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
-                deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding||pathMode&&drawFloat,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,walkway=pathMode||activeContour>=0&&activeContour<shapes.Count&&shapes[activeContour].axis?.Count>1,
+                deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding||pathMode&&drawFloat,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,walkway=Walkway,turnBoards=Turning,
                 textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide,
                 marina=selected==null?MarinaNow()?.State():null
             });
         }
+        bool Walkway=>pathMode||activeContour>=0&&activeContour<shapes.Count&&shapes[activeContour].axis?.Count>1;
+        bool Turning=>Walkway&&(pathMode?style.turnWide>0:TurnBoards.On(style,shapes[activeContour].pathWidth));
         internal void Command(string command){
             if(command=="over"||command=="out"){Controller.hover=command=="over";return;}
             if(command.StartsWith("pierName:")){
@@ -362,7 +366,7 @@ namespace PierBuilder
                 TogglePath();return;
             }
             if(parts[0]=="pathWidth"&&parts.Length>1&&float.TryParse(parts[1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float wide)){
-                pathWidth=Mathf.Clamp(wide,1f,8f);dirty=true;return;
+                pathWidth=Mathf.Clamp(wide,1f,WalkPath.Widest);dirty=true;return;
             }
             if(parts[0]=="renameTexture"&&parts.Length>=3&&int.TryParse(parts[1],out int renameSlot)){
                 ReadyTextures();
@@ -541,7 +545,7 @@ namespace PierBuilder
                     if(style.randomShades)style.shadeSeed=System.Environment.TickCount;
                     break;
                 case "boardTurn":style.boardTurn=!style.boardTurn;break;
-                case "turnWide":style.turnWide=TurnBoards.Fit(v);break;
+                case "turnBoards":style.turnWide=Turning?0:TurnBoards.Widest;break;
                 case "textureTurn":style.textureTurn=!style.textureTurn;break;
                 case "postTextureTurn":style.Ensure();style.postTextureTurn=!style.postTextureTurn;break;
                 case "textureGrain":

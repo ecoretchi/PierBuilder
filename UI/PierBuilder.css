@@ -202,7 +202,8 @@
 /* Seven buttons side by side: a walkway on piles has the overhang and the turning boards. */
 .pb-deck .pb-tightrow .pb-bars > div { width:2rem!important; }
 .pb-deck .pb-tightrow .pb-compactstep { padding:0 2rem; }
-.pb-turnbox .pb-increment { min-width:23rem; color:#bdeaff; }
+.pb-turnkey { justify-content:center; width:28rem; }
+.pb-turnkey img { margin:0!important; }
 .pb-deck .pb-boardrow { margin:6rem 0 4rem; }
 .pb-deck .pb-switchrow { margin-top:2rem; }
 .pb-shaderow { margin:2rem 0; }

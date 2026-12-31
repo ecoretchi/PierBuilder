@@ -1317,18 +1317,18 @@ console.log("PASS rail preview draws without createImageData");
    samples["marina"].on=boats;delete pier.style.pileHeight;
   }
   pier.style.pileHeight=2;assert.deepEqual(press(look(true),"Высота свай"),["pileHeight:2.5"]);delete pier.style.pileHeight;
-  // The widest walkway whose boards turn: only at a walkway, and once the game sends it.
+  // Whether the boards of a walkway turn with it: only at a walkway, and once the game sends it.
   {
-   const deck=compact=>{const tree=show(samples["marina"],compact);if(compact)return tree;openFold("Настил и контур");return slots.Game();},title="Доски по поворотам до";
-   const has=compact=>{const tree=deck(compact);return flat(tree).includes(title)||buttons(tree).some(b=>String(b.props.title||"").startsWith("Поворачивать доски"));};
-   const was=pier.walkway;pier.walkway=true;for(const compact of [false,true])assert.ok(!has(compact),"no setting until the game sends it");
-   pier.style.turnWide=4;for(const compact of [false,true])assert.ok(has(compact),"the setting of a walkway");
-   const wider="Поворачивать доски у дорожек шире",less="Поворачивать доски у дорожек уже";
-   for(const compact of [false,true]){const all=JSON.stringify(deck(compact));assert.ok(all.indexOf(title)>0&&all.indexOf(title)<all.indexOf("Тон древесины"),"before the tone of the wood");}
-   assert.deepEqual(press(deck(true),wider),["turnWide:4.5"]);assert.deepEqual(press(deck(true),less),["turnWide:3.5"]);
-   pier.style.turnWide=14;assert.deepEqual(press(deck(true),wider),[],"not past 14 m");pier.style.turnWide=0;assert.deepEqual(press(deck(true),less),[],"not below 0");pier.style.turnWide=4;
-   pier.walkway=false;for(const compact of [false,true])assert.ok(!has(compact),"a contour has no turns");
-   pier.walkway=was;delete pier.style.turnWide;
+   const deck=compact=>{const tree=show(samples["marina"],compact);if(compact)return tree;openFold("Настил и контур");return slots.Game();},title="Доски по поворотам";
+   const key=compact=>buttons(deck(compact)).find(b=>b.props.title===title);
+   const was=pier.walkway;pier.walkway=true;for(const compact of [false,true])assert.ok(!key(compact),"no setting until the game sends it");
+   for(const on of [true,false])for(const compact of [false,true]){
+    pier.turnBoards=on;const b=key(compact),n=events.length;assert.ok(b,"the setting of a walkway");assert.equal(JSON.stringify(b).includes(compact?"pb5-active":"pb-on"),on);
+    b.props.onClick();assert.deepEqual(events.slice(n),["turnBoards"]);
+    const all=JSON.stringify(deck(compact));assert.ok(all.indexOf(title)<all.indexOf("Тон древесины"),"before the tone of the wood");
+   }
+   pier.walkway=false;for(const compact of [false,true])assert.ok(!key(compact),"a contour has no turns");
+   pier.walkway=was;delete pier.turnBoards;
   }
   // A pontoon has no overhang to set.
   const overhang=compact=>{const tree=show(samples["marina"],compact);if(!compact)openFold("Настил и контур");return buttons(compact?tree:slots.Game()).some(b=>String(b.props.title||"").startsWith("Вынос борта"))||flat(compact?tree:slots.Game()).includes("Вынос борта");};

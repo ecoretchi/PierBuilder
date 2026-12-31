@@ -65,11 +65,12 @@ static class TurnBoardsCheck
         }
         Is(walks>1500&&wedges>1000,"too few walkways "+walks+" "+wedges);
 
-        // The widest walkway is a setting of the contour.
+        // The setting is a switch, and an older save with a width in it keeps its look.
         {
             var axis=Line(0,20,40,20);bool Turns(float wide,float most){var look=Look(true);look.turnWide=most;return TurnBoards.Lay(WalkPath.Outline(axis,wide),axis,wide,look)!=null;}
             Is(Turns(4,4)&&!Turns(4.1f,4)&&Turns(6,6)&&!Turns(2.4f,2)&&!Turns(1,0)&&Turns(8,8)&&Turns(14,14)&&!Turns(14,13.5f),"the widest walkway");
             Is(new Style().turnWide==4&&TurnBoards.Fit(99)==14&&TurnBoards.Fit(-1)==0&&TurnBoards.Fit(float.NaN)==4&&TurnBoards.Fit(2.6f)==2.5f,"limits of the setting");
+            foreach(var (was,now) in new[]{(0f,0f),(4f,14f),(14f,14f)}){Is(TurnBoards.Plain(new Style{turnWide=was}).turnWide==now,"a new walkway");for(float wide=1;wide<=14;wide++)Is(TurnBoards.On(new Style{turnWide=now},wide)==(now>0),"the switch at any width");}
             var saved=new Style{turnWide=99};saved.Ensure();Is(saved.turnWide==14&&saved.Copy().turnWide==14,"a saved setting");
         }
         // The walkway of the picture: square boards behind the turn, no scraps, the last wedge as wide as it should be.

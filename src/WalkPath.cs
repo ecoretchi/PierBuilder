@@ -5,6 +5,8 @@ namespace PierBuilder
 {
     internal static class WalkPath
     {
+        // The widest walkway that can be drawn, in metres.
+        internal const float Widest=14;
         internal static bool Sides(List<Vector2> axis,float width,out List<Vector2> left,out List<Vector2> right,List<List<Vector2>> rings=null){
             left=null;right=null;
             if(axis==null||axis.Count<2||width<.5f)return false;

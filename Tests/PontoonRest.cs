@@ -183,7 +183,7 @@ static class PontoonRest
             }
             Is(beside>500,"few loungers on piers "+beside);
         }
-        foreach(float wide in new[]{5f,8f}){
+        foreach(float wide in new[]{5f,8f,14f}){
             // A walkway: rows follow its bends, and the line people walk along goes around them.
             var raft=Raft(WalkPath.Outline(bend,wide));raft.axis=new List<Vector2>(bend);raft.pathWidth=wide;raft.style.loungers=7;
             var plan=new Plan{height=502,parts=new List<Part>{raft}};var rest=Lounge.Of(plan,0,null);

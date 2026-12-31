@@ -69,6 +69,7 @@ Object.assign(paths,{
  parasol3:"M2 10q10-12 20 0q-2.500 3-5 0q-2.500 3-5 0q-2.500 3-5 0q-2.500 3-5 0zM12 11v10M8 21h8",
  loungerTurn:"M9.500 8h5v9h-5zM9.500 14h5M4.500 15a8.500 8.500 0 1 1 15 0M19.500 11v4h-4",
  loungerRows:"M3 4h4v5H3zM10 4h4v5h-4zM17 4h4v5h-4zM3 15h4v5H3zM10 15h4v5h-4zM17 15h4v5h-4z",
+ turnBoards:"M3 21V9L9 3h12v7h-8l-3 3v8zM3 17h7M3 13h7M5.500 6.500L11.500 11.500M14 3v7M18 3v7",
  textureNoise:"M5 6l1.4 1.4M11 5l1.4 1.4M17 7l1.4 1.4M7 12l1.4 1.4M14 11l1.4 1.4M19 13l1.4 1.4M6 17l1.4 1.4M12 16l1.4 1.4M18 18l1.4 1.4",
  textureWave:"M3 12c2.2-6 4.2-6 6.4 0s4.2 6 6.4 0 4.2-6 6.2 0",
  textureSharp:"M3 16c2.2-7 4.4-7 6.6 0M14 18V8h3v10h3V6",

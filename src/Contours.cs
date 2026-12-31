@@ -122,7 +122,7 @@ namespace PierBuilder
             if(includeOpen){
                 if(pathMode&&pathAxis.Count>=2){
                     var outline=PathBand();
-                    if(outline!=null)plan.parts.Add(new Part{points=outline,style=style.Copy(),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth,floats=drawFloat,water=openWater});
+                    if(outline!=null)plan.parts.Add(new Part{points=outline,style=TurnBoards.Plain(style.Copy()),axis=new List<Vector2>(pathAxis),pathWidth=pathWidth,floats=drawFloat,water=openWater});
                 }else if(draft.points.Count>=3)plan.parts.Add(new Part{points=new List<Vector2>(draft.points),style=style.Copy(),floats=drawFloat,water=openWater});
             }
             if(plan.parts.Count==0)plan.parts.Add(new Part{style=style.Copy()});

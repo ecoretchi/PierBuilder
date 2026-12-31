@@ -39,7 +39,7 @@ namespace PierBuilder
         public float moorStep=Afloat.PostStep,moorHeight=Afloat.PostHeight,loungerStep=Lounge.Rest;
         // Of the guide piles, over the deck.
         public float pileHeight=Afloat.PileTall;
-        // The widest walkway whose boards turn with it, 0 for none.
+        // Whether the boards of a walkway turn with it, see TurnBoards.On: 0 is off, 14 is on, and older saves hold a width between them.
         public float turnWide=TurnBoards.Narrow;
         // Set by the plan for a pontoon and never saved: it has no piles under its deck, so the rim means nothing there.
         internal bool afloat;
