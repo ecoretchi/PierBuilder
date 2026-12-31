@@ -9,7 +9,7 @@ import {warpKnotGrain,woodKnot,woodNoise} from "./PierBuilderKnotGrain.mjs";
 const R=window.React, h=R.createElement, api=window["cs2/api"], ui=window["cs2/ui"];
 const binding=api.bindValue("PierBuilder","state","{}");
 // overWater, moorStep and loungers have no value of their own: NaN means that the game did not send it.
-const defaults={overWater:NaN,moorPosts:true,moorStep:NaN,moorHeight:.6,loungers:NaN,loungerLayout:0,loungerStep:2.5,parasols:false,level:0,walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,railCross:false,railParts:false,railBar:false,railBaluster:false,railV:false,openEntry:true,railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,seatSpacing:5,skipChance:25,entryWidth:4,climb:0,posts:true,braceHeight:2.4,braces:true,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureSlot:0,textureColor:true,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
+const defaults={overWater:NaN,moorPosts:true,guidePiles:true,moorStep:NaN,moorHeight:.6,loungers:NaN,loungerLayout:0,loungerStep:2.5,parasols:false,level:0,walkWidth:5,tileSize:50,attraction:0,park:false,walking:true,width:.85,gap:.04,rim:.80,thickness:.18,spacing:5,diameter:.34,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,seating:0,randomSeats:false,tone:-30,shade:100,shade2:100,shade3:100,rail:false,railCross:false,railParts:false,railBar:false,railBaluster:false,railV:false,openEntry:true,railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,seatSpacing:5,skipChance:25,entryWidth:4,climb:0,posts:true,braceHeight:2.4,braces:true,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureSlot:0,textureColor:true,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true,railFence:"FenceCityParkHigh01",railColor:1,railColorSet:false};
 const presetTextures=[{name:"Мелкое",preset:true,photo:1,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:2,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:0,grain:3,knots:4,knotSize:3,noise:4,wave:3,sharp:4,scale:1},{name:"Кедр",preset:true,photo:0,grain:2,knots:2,knotSize:3,noise:2,wave:4,sharp:3,scale:1},{name:"Тик",preset:true,photo:0,grain:3,knots:1,knotSize:3,noise:5,wave:2,sharp:3,scale:1},{name:"Ясень",preset:true,photo:0,grain:1,knots:0,knotSize:3,noise:2,wave:5,sharp:4,scale:1}];
 const textureSrc=card=>card.photo===1?"woodFine.jpg":card.photo===2?"woodOak.jpg":"";
 const woodColors=[0xE3BE8A,0xAB7749,0x865332,0x593728,0x9D9485,0x485055,0xC56A3C,0xF0E0C4];
@@ -681,10 +681,10 @@ function Panel(){
  const railTintKey=R.useRef(null);
  // Closed sections of the first column. They open and close on their own, unlike those of the second.
  // The compact view keeps its own: the templates and the preview start closed there, and the preview is never open together with another section.
- const [sampleShut,setSampleShut]=R.useState(["compact:Шаблоны пирсов","compact:Preview"]);
+ const [sampleShut,setSampleShut]=R.useState(["compact:Пресеты","compact:Preview"]);
  // Opening one section folds those that give way to it: the entrances and the templates never stand open together.
  const openSample=title=>setSampleShut(shut=>{
-  const view=compact?"compact:":"",rest=title==="Preview"?["Понтоны и контуры","Входы","Шаблоны пирсов"]:[...(title==="Входы"?["Шаблоны пирсов"]:title==="Шаблоны пирсов"?["Входы"]:[]),...(compact?["Preview"]:[])];
+  const view=compact?"compact:":"",rest=title==="Preview"?["Понтоны и контуры","Входы","Пресеты"]:[...(title==="Входы"?["Пресеты"]:title==="Пресеты"?["Входы"]:[]),...(compact?["Preview"]:[])];
   return [...new Set([...shut.filter(item=>item!==view+title),...rest.map(item=>view+item)])];
  });
  // An entrance picked on the pier itself shows its settings, even from under the open templates.
@@ -772,7 +772,7 @@ function Panel(){
  const monthly=s.park?t.upkeep:0;
  const pointsOn=edit?t.editNodes:t.drawing!==false;
  if(t.confirming)return t.confirmReset?h("div",{className:"pb-window pb-confirm",...hover},
-   div("pb-title","Сбросить стиль?"),
+   div("pb-title","Сбросить настройки?"),
    div("pb-description","Настил, опоры, перила и мебель вернутся к исходным параметрам. Парк, ширина прохода, парковая зона и входы сохранятся."),
    div("pb-footer",btn("Отмена","cancelRemove",true,"back"),btn("Сбросить","confirm",false,"reset"))):h("div",{className:"pb-window pb-confirm",...hover},
    div("pb-title",t.deleteContour?"Удалить контур № "+t.deleteContour+"?":closed&&t.name?"Удалить «"+t.name+"»?":closed||edit?"Удалить пирс"+(closed?" № "+t.selected:"")+"?":"Очистить контур?"),
@@ -802,7 +802,7 @@ function Panel(){
         icon(compact?"viewCompact":"viewDetail",18)))),
     div("pb-strip pb-hint",hint||t.status||(!pointsOn&&!edit&&!t.placing?"Контур закреплён. Включите точки для продолжения.":"Замкните контур или нажмите Enter")) ,
     div("pb-toolright",
-      div("pb-strip",btn("Сброс стиля","reset",false,"reset"),h("button",{className:"pb5-button pb-shut",title:"Закрыть панель",onClick:()=>send("toggle")},closeMark()))));
+      div("pb-strip",btn("Сброс настроек","reset",false,"reset"),h("button",{className:"pb5-button pb-shut",title:"Закрыть панель",onClick:()=>send("toggle")},closeMark()))));
  if(closed){
   const comma=v=>String(v).replace(".",",");
   const known=v=>Number.isFinite(v)&&v>=0;
@@ -905,8 +905,13 @@ function Panel(){
  const snapItems=snaps.filter(([k])=>!edit||k!=="magnet").map(([key,name])=>h("button",{
    key,title:name,onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint(""),className:"pb5-button"+(t[key]?" pb5-active":""),onClick:()=>send(key)},icon(key,19)));
  const snapButtons=div("pb-snaps",...[0,2,4,6].filter(i=>i<snapItems.length).map(i=>h("div",{key:i,className:"pb-snaprow"},...snapItems.slice(i,i+2))));
- const styleCard=(title,name,selected,onClick,...pic)=>h("button",{title,className:"pb-style"+(selected?" pb-styleon":""),onClick,
-   onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint("")},...pic,div("pb-styleshade"),!compact&&div("pb-stylename",name));
+ // A preset is as wide as two contours: a picture of what it sets, its name, and its boards as a strip below.
+ const styleCard=(title,selected,onClick,...pic)=>h("button",{title,className:"pb-style"+(selected?" pb-styleon":""),onClick,
+   onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")},...pic,div("pb-presetname",title));
+ const presetFace=(glyph,tones,value)=>[h("img",{className:"pb-presetblue",src:asset("presetBlueprint")}),div("pb-presetshade"),icon(glyph,24),div("pb-presetstrip",...tones.map((color,slot)=>
+   h("span",{key:slot,className:"pb-presettone"},toned(asset("sample"+color),value(slot),"pb-presetpic"))))];
+ // The most telling thing a preset sets.
+ const presetGlyph=look=>look?.loungers>0?"lounger1":look?.seating>0?"bench":look?.rail?"rail":look?.posts===false?"deck":"pile";
  const boardCount=style=>style?.threeBoards?3:style?.twoBoards?2:1;
  const boardTones=style=>{
    const count=boardCount(style),tones=[style?.color??1];
@@ -927,7 +932,7 @@ function Panel(){
  const namedCard=(kind,index,label,selected,onClick,...pic)=>{
    const editing=t.namingKind===kind&&t.namingIndex===index;
    return h("div",{className:"pb-stylewrap"+(editing?" pb-stylenaming":"")},
-     styleCard(label,editing&&!compact?"":label,selected,()=>{setNameDraft(null);onClick()},...pic),
+     styleCard(label,selected,()=>{setNameDraft(null);onClick()},...pic),
      !editing&&kind==="style"&&h("button",{title:"Удалить "+label,className:"pb-styledel",
        onMouseDown:stop,onClick:e=>{stop(e);setNameDraft(null);send("deleteStyle:"+index)},
        onMouseEnter:()=>setHint("Удалить "+label),onMouseLeave:()=>setHint("")},
@@ -936,7 +941,7 @@ function Panel(){
        onMouseDown:stop,onClick:e=>{stop(e);setNameDraft(label);send("nameEdit:"+kind+":"+index)},
        onMouseEnter:()=>setHint("Переименовать "+label),onMouseLeave:()=>setHint("")},
        h("img",{src:asset("edit"),className:"pb-styleeditpic"})),
-     editing&&h("input",{ref:nameFocus,className:"pb-stylenameinput",value:typeof nameDraft==="string"?nameDraft:label,title:"Название стиля",autoFocus:true,
+     editing&&h("input",{ref:nameFocus,className:"pb-stylenameinput",value:typeof nameDraft==="string"?nameDraft:label,title:"Название пресета",autoFocus:true,
        onMouseDown:stop,onClick:stop,
        onChange:e=>setNameDraft(e&&e.target?e.target.value:""),
        onInput:e=>setNameDraft(e&&e.target?e.target.value:""),
@@ -990,14 +995,14 @@ function Panel(){
    ...pluses):null;
  const styleCards=[
    ...names.map((name,i)=>namedCard("wood",i,woodLabel(i),t.styleSlot<0&&t.readyWood===i,()=>{send("wood:"+i);setBoardPick(-1)},
-     toned(asset("sample"+i),t.styleSlot<0&&t.readyWood===i?boardToneValue(s,0):toneValue(-30),"pb-stylepic"))),
+     ...presetFace("wood",[i],()=>t.styleSlot<0&&t.readyWood===i?boardToneValue(s,0):toneValue(-30)))),
    ...saved.map((item,i)=>{
-     const label=savedLabel(item),tones=boardTones(item),split=tones.length>2?"pb-stylethird":tones.length>1?"pb-stylehalf":"pb-stylepic";
+     const label=savedLabel(item);
      const look=t.styleSlot===i?s:item;
      return namedCard("style",i,label,t.styleSlot===i,()=>{send("pickStyle:"+i);setBoardPick(-1)},
-       ...tones.map((color,slot)=>h("span",{key:slot,className:"pb-toneslot"},toned(asset("sample"+color),boardToneValue(look,slot),split))));
+       ...presetFace(presetGlyph(t.styleSlot===i?s:item.style),boardTones(look),slot=>boardToneValue(look,slot)));
    }),
-   h("div",{className:"pb-stylewrap"},styleCard("Новый стиль","Новый стиль",!!t.makingStyle,()=>{send("newStyle");setBoardPick(-1);setNameDraft(null)},
+   h("div",{className:"pb-stylewrap"},styleCard("Новый пресет",!!t.makingStyle,()=>{send("newStyle");setBoardPick(-1);setNameDraft(null)},
      div("pb-styleplus","+")))
  ];
  const foldTips={"Входы":"Входы выбранного контура. Клик — настройки входа, «+» — новый вход"};
@@ -1011,9 +1016,9 @@ function Panel(){
  const sampleFold=(title,aside,...body)=>{
    const view=compact?"compact:":"",shown=name=>!sampleShut.includes(view+name);
    // Both start open, and the templates give way as soon as the contour has the entrances section.
-   const open=shown(title)&&!(title==="Шаблоны пирсов"&&t.doors&&shown("Входы"));
+   const open=shown(title)&&!(title==="Пресеты"&&t.doors&&shown("Входы"));
    // Closing the entrances leaves the templates closed.
-   const close=()=>setSampleShut(shut=>[...new Set([...shut,view+title,...(title==="Входы"?[view+"Шаблоны пирсов"]:[])])]);
+   const close=()=>setSampleShut(shut=>[...new Set([...shut,view+title,...(title==="Входы"?[view+"Пресеты"]:[])])]);
    if(open)openSamples.push(title);
    return [foldHead(title,open,open?close:()=>openSample(title),"",aside),open?div("pb-foldbody",...body):null];
  };
@@ -1075,9 +1080,8 @@ function Panel(){
  const samples=[
    ...(contours?sampleFold("Понтоны и контуры",null,contours,chosen?.note&&!t.adding&&div("pb-note pb-warning",chosen.note)):[]),
    ...(doors?sampleFold("Входы",doorsMany,...doors):[]),
-   ...sampleFold("Шаблоны пирсов",h("div",{className:"pb-samplename"},text(t.styleSlot>=0&&saved[t.styleSlot]?savedLabel(saved[t.styleSlot]):(boards>1?boardLabel(s):woodLabel(s.color)),"#5ad5fc")),
-   // Compact cards are half the size, six in a row.
-   div("pb-stylerow"+(compact?" pb-stylesmini":""),div("pb-styles",div("pb-styleitems",...styleCards)))),
+   ...sampleFold("Пресеты",h("div",{className:"pb-samplename"},text(t.styleSlot>=0&&saved[t.styleSlot]?savedLabel(saved[t.styleSlot]):(boards>1?boardLabel(s):woodLabel(s.color)),"#5ad5fc")),
+   div("pb-stylerow",div("pb-styles",div("pb-styleitems",...styleCards)))),
    // The detailed view has the preview over its totals. The compact one has no totals and keeps it here.
    ...(compact&&railView?sampleFold("Preview",null,railView):[])];
  const wood=div("pb-column pb-samples",h(FoldScroll,{key:compact?"compact":"detailed",open:openSamples.join("|")},...samples));
@@ -1229,7 +1233,8 @@ function Panel(){
  const moorPart=()=>[
    h("div",{onMouseEnter:()=>setHint("Столбики вдоль края, к ним привязывают суда. Перил у понтона нет"),onMouseLeave:()=>setHint("")},flag("moorPosts","Швартовые стойки")),
    mute(!s.moorPosts,...(items=>compact?[div("pb-compactrow",...items)]:items)([
-     moorNumber("moorStep","Шаг стоек",5,2,10,.5),moorNumber("moorHeight","Высота стоек",.6,.3,1.2,.05)]))];
+     moorNumber("moorStep","Шаг стоек",5,2,10,.5),moorNumber("moorHeight","Высота стоек",.6,.3,1.2,.05)])),
+   h("div",{onMouseEnter:()=>setHint("Высокие сваи у края удерживают понтон на месте"),onMouseLeave:()=>setHint("")},flag("guidePiles","Направляющие сваи"))];
  const railPart=moored?moorPart():[
    // Only custom rails have a preview, so the switch shows it when it turns those on.
    div("pb-railhead",flag("rail","Перила",()=>{if(!s.rail&&customRail(s.railFence))showPreview()}),
@@ -1243,21 +1248,26 @@ function Panel(){
    customRail(s.railFence)&&mute(!s.rail,compact?div("pb-compactrow",number("railHeight","Высота перил",.5,1.6,.05),railLook(s).baluster?number("railPostStep","Шаг стоек",.8,3,.1):number("railStep","Шаг стоек",.8,3,.1),railLook(s).baluster?number("railStep","Шаг штакет",.20,.50,.05,100,"см"):null):[number("railHeight","Высота перил",.5,1.6,.05),railLook(s).baluster?number("railPostStep","Шаг стоек",.8,3,.1):number("railStep","Шаг стоек",.8,3,.1),railLook(s).baluster?number("railStep","Шаг штакет",.20,.50,.05,100,"см"):null]),
    !compact&&railPalette];
  // A pontoon has sun loungers along its middle in place of the benches at the edge, once the game sends them.
+ // A pier has them beside its benches, in a section of their own, once the game says that it can put them there.
  const lounging=floats&&Number.isFinite(s.loungers);
+ const pierLounging=!floats&&!!t.pierFurniture&&Number.isFinite(s.loungers);
  const loungePart=()=>{
    const tile=(command,title,glyph,on)=>h("button",{key:command,title,className:"pb5-button"+(on?" pb5-active":""),
      onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint(""),onClick:()=>send(command)},icon(glyph,20));
+   const layouts=[["loungeRow","Один ряд по центру"],["loungePair","Два ряда по центру"],["loungeCheck","В шахматном порядке"]]
+     .map(([glyph,title],i)=>tile("loungerLayout:"+i,title,glyph,s.loungerLayout===i));
+   const step=moorNumber("loungerStep","Шаг шезлонгов",2.5,1.5,6,.5);
    return [
      line(div("pb-heading","Шезлонги"),div("pb-seats",...[[1,"С подлокотниками · DeckChair01"],[2,"Складной · DeckChair02"],[4,"С подушкой · DeckChair03"]]
        .map(([bit,title],i)=>tile("loungers:"+bit,title,"lounger"+(i+1),!!(s.loungers&bit))))),
-     mute(!s.loungers,
-       line(caption("loungeRow","Расстановка"),div("pb-seats",...[["loungeRow","Один ряд по центру"],["loungePair","Два ряда по центру"],["loungeCheck","В шахматном порядке"]]
-         .map(([glyph,title],i)=>tile("loungerLayout:"+i,title,glyph,s.loungerLayout===i)))),
-       flag("parasols","Зонты"),
-       compact?div("pb-compactrow",moorNumber("loungerStep","Шаг шезлонгов",2.5,1.5,6,.5)):moorNumber("loungerStep","Шаг шезлонгов",2.5,1.5,6,.5))];
+     // One row in the compact view: at a pier the benches and the marina share the column with it.
+     mute(!s.loungers,...(compact?[div("pb-compactrow",div("pb-seats",...layouts),step,
+       h("button",{className:"pb-setting pb-switchrow pb-turnmini",title:"Зонты",onClick:()=>send("parasols"),onMouseEnter:()=>setHint("Зонты"),onMouseLeave:()=>setHint("")},
+         icon("parasols",16),div("pb-switch"+(s.parasols?" pb-on":""),div("pb-ball"))))]
+       :[line(caption("loungeRow","Расстановка"),div("pb-seats",...layouts)),flag("parasols","Зонты"),step]))];
  };
  const seatPart=lounging?loungePart():[
-   line(div("pb-heading","Мебель"),div("pb-seats",...[[1,"garden03","Деревянная скамейка · GardenBench03"],[4,"garden04","Лавка без спинки · GardenBench04"],[8,"garden01","Скамейка с подлокотниками · GardenBench01"],[2,"stool","Табуреты"]].map(([bit,id,label])=>{
+   line(div("pb-heading","Скамейки"),div("pb-seats",...[[1,"garden03","Деревянная скамейка · GardenBench03"],[4,"garden04","Лавка без спинки · GardenBench04"],[8,"garden01","Скамейка с подлокотниками · GardenBench01"],[2,"stool","Табуреты"]].map(([bit,id,label])=>{
      return h("button",{key:bit,title:label,className:"pb5-button"+((s.seating&bit)?" pb5-active":""),
        onMouseEnter:()=>setHint(label),onMouseLeave:()=>setHint(""),onClick:()=>send("seating:"+bit)},icon(id,bit===2?16:20))
    }))),mute(!s.seating,flag("randomSeats","Случайный спавн")),
@@ -1328,7 +1338,7 @@ function Panel(){
      onMouseEnter:()=>setHint(overWater!==null?waterHint:floats?"Понтон держится на уровне воды":"Высота только этого контура, от общей высоты пирса"),onMouseLeave:()=>setHint("")},
      icon("level",16),div("pb-increment",overWater!==null?shownOf(overWater,100,"см"):floats?"вода":shownOf(levelNow,1,"м"))),
    (!floats||overWater!==null)&&div("pb-levelarrows",levelArrow("chevronUp",floats?"Поднять понтон":"Поднять контур",1),levelArrow("chevronDown",floats?"Опустить понтон":"Опустить контур",-1)));
- const edgeTitle=moored?"Швартовка и мебель":"Перила и мебель";
+ const edgeTitle=moored?"Швартовка и мебель":"Перила и скамейки";
  const deckParts=[
    fold(0,"Настил и контур",boardTurn,"",
      !compact&&(overWater!==null?h("div",{onMouseEnter:()=>setHint(waterHint),onMouseLeave:()=>setHint("")},
@@ -1356,10 +1366,10 @@ function Panel(){
        h(PierSlider,{key:picked===2?"shade3":picked===1?"shade2":"shade",field:picked===2?"shade3":picked===1?"shade2":"shade",value:picked===2?s.shade3:picked===1?s.shade2:s.shade,min:0,max:200,step:1,scale:1,unit:"%"})),
      div("pb-frame pb-shaderow",flag("variation","Оттенки досок"),mute(!s.variation,flag("randomShades","Случайный порядок"))),
      textureBlock("deck",s.textureSlot??0,textureTurn)),
-   ...(compact?[div("pb-gap"),...(supports?[supports,div("pb-gap")]:[]),...railPart]:[supports,fold(2,edgeTitle,null,"",...railPart,div("pb-gap"),...seatPart),marinaPart])].flat();
- const deck=compact?div("pb-column pb-deck",...deckParts):div("pb-column pb-deck pb-folds",h(FoldScroll,{open:String(deckFold<0||floats&&deckFold===1?"":["Настил и контур","Опоры и подкосы",edgeTitle,"Марина"][deckFold]||"")},...deckParts));
+   ...(compact?[div("pb-gap"),...(supports?[supports,div("pb-gap")]:[]),...railPart]:[supports,fold(2,edgeTitle,null,"",...railPart,div("pb-gap"),...seatPart),pierLounging&&fold(4,"Мебель",null,"",...loungePart()),marinaPart])].flat();
+ const deck=compact?div("pb-column pb-deck",...deckParts):div("pb-column pb-deck pb-folds",h(FoldScroll,{open:String(deckFold<0||floats&&deckFold===1||!pierLounging&&deckFold===4?"":["Настил и контур","Опоры и подкосы",edgeTitle,"Марина","Мебель"][deckFold]||"")},...deckParts));
  // The compact view has no totals: the furniture takes their column, and the marina follows it.
- const more=compact&&div("pb-column pb-deck pb-more",...seatPart,...(marinaPart||[]));
+ const more=compact&&div("pb-column pb-deck pb-more",...seatPart,...(pierLounging?loungePart():[]),...(marinaPart||[]));
  const columns=[deck,textureWindow||(!moored&&s.rail&&rails[1])||summary||more];
  // How the next entrance leads down or up. Those that stand are changed in the first column.
  const climbs=[["Авто","Для новых входов: мод выбирает сам, до 1,8 м ступени, выше пандус","auto","Авто"],["Ступени","Для новых входов: ступени","stairs","Ступени"],["Пандус","Для новых входов: пандус, а где он не помещается — ступени","ramp","Пандус"],["Лестница","Для новых входов: вертикальная лестница, жители по ней не ходят","ladder","Лестница"]];

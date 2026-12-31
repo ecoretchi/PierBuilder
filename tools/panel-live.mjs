@@ -1,6 +1,6 @@
 const listeners=new Set();
 const state={
-  pontoons:true,
+  pontoons:true,pierFurniture:true,
   ready:true,active:true,editing:true,editNodes:false,drawing:false,placing:false,count:8,area:463.3,height:4,piles:18,benches:4,seats:6,
   grid:true,lengthStep:1,pathMode:false,pathWidth:2.4,liftCm:0,liftStep:50,
   status:"Контур закреплён. Можно менять параметры пирса",
@@ -15,14 +15,14 @@ const state={
     {name:"Ясень / Дуб",color:4,color2:1,twoBoards:true},
     {name:"123",color:1,color2:1,twoBoards:false},
     {name:"Причал",color:2,color2:6,twoBoards:true},
-    {name:"Новый стиль",color:3,color2:3,twoBoards:false},
-    {name:"Новый стиль 2",color:5,color2:0,twoBoards:true},
-    {name:"Новый стиль 3",color:7,color2:7,twoBoards:false},
-    {name:"Новый стиль 4",color:0,color2:4,twoBoards:true},
-    {name:"Новый стиль 5",color:6,color2:1,color3:2,twoBoards:true,threeBoards:true}
+    {name:"Пресет 1",color:3,color2:3,twoBoards:false,style:{seating:1,rail:true}},
+    {name:"Пресет 2",color:5,color2:0,twoBoards:true,style:{loungers:1}},
+    {name:"Пресет 3",color:7,color2:7,twoBoards:false,style:{rail:true}},
+    {name:"Пресет 4",color:0,color2:4,twoBoards:true},
+    {name:"Пресет 5",color:6,color2:1,color3:2,twoBoards:true,threeBoards:true}
   ],
   style:{
-    overWater:.35,moorPosts:true,moorStep:5,moorHeight:.6,loungers:1,loungerLayout:0,loungerStep:2.5,parasols:true,posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
+    overWater:.35,moorPosts:true,guidePiles:true,moorStep:5,moorHeight:.6,loungers:1,loungerLayout:0,loungerStep:2.5,parasols:true,posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
     color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureColor:true,rail:true,railCross:false,railParts:true,railBar:true,railBaluster:false,railV:false,railFence:"custom",
     railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,openEntry:true,entryWidth:4,climb:0,seating:1,randomSeats:true,seatSpacing:5,
     skipChance:25,park:false,walkWidth:5,tileSize:50,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0,
@@ -105,6 +105,7 @@ window["cs2/api"]={
     else if(command==="parasols")style.parasols=!style.parasols;
     else if(parts[0]==="loungers"&&Number.isFinite(num))style.loungers^=num;
     else if((parts[0]==="loungerLayout"||parts[0]==="loungerStep")&&Number.isFinite(num))style[parts[0]]=num;
+    else if(command==="guidePiles")style.guidePiles=!style.guidePiles;
     else if(command==="moorPosts")style.moorPosts=!style.moorPosts;
     else if((parts[0]==="moorStep"||parts[0]==="moorHeight")&&Number.isFinite(num))style[parts[0]]=num;
     else if(parts[0]==="overWater"&&Number.isFinite(num))style.overWater=num;
@@ -238,7 +239,7 @@ window["cs2/api"]={
   }
 };
 window["cs2/ui"]={FloatingButton:"button"};
-const mod=await import("/UI/PierBuilder.mjs?v=card44");
+const mod=await import("/UI/PierBuilder.mjs?v=card55");
 const slots={};
 mod.default({append:(name,component)=>{slots[name]=component;}});
 const root=ReactDOM.createRoot(document.getElementById("root"));

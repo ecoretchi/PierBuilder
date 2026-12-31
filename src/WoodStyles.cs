@@ -155,13 +155,10 @@ namespace PierBuilder
         }
 
         internal static string NextName(List<WoodPair> styles){
-            const string basis="Новый стиль";
-            if(!NameTaken(styles,basis))return basis;
-            for(int i=2;i<100;i++){
-                string name=basis+" "+i;
+            for(int i=1;;i++){
+                string name="Пресет "+i;
                 if(!NameTaken(styles,name))return name;
             }
-            return basis;
         }
 
         internal static string[] MergeWoodNames(string[] woods){

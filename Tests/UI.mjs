@@ -21,7 +21,7 @@ const openFold=title=>{
  const fold=buttons(slots.Game()).find(b=>b.props.title===title);
  if(fold&&!String(fold.props.className||"").includes("pb-foldopen"))fold.props.onClick();
 };
-const openMisc=()=>openFold("Перила и мебель");
+const openMisc=()=>openFold("Перила и скамейки");
 const openDeck=()=>openFold("Настил и контур");
 function click(label){const b=buttons(slots.Game()).find(x=>x.children.includes(label)||x.children.some(c=>c?.children?.includes(label)));assert.ok(b,label);b.props.onClick()}
 const pierButton=slots.GameTopLeft();
@@ -73,8 +73,8 @@ assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Направляющи�
 assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Дуб"));
 assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Кедр"));
 assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Берёза"));
-assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Новый стиль"));
-assert.ok(JSON.stringify(slots.Game()).includes("Шаблоны пирсов"));
+assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Новый пресет"));
+assert.ok(JSON.stringify(slots.Game()).includes("Пресеты"));
 assert.ok(!JSON.stringify(slots.Game()).includes("\"Пирсы\""));
 state.styles=Array.from({length:8},(_,i)=>({name:"Стиль "+i,color:1,color2:1,twoBoards:false}));
 assert.ok(!JSON.stringify(slots.Game()).includes("Прокрутка шаблонов"),"the templates have no scroll of their own");
@@ -170,13 +170,13 @@ buttons(slots.Game()).find(b=>b.props.title==="Добавить цвет").props
 assert.equal(events.at(-1),"addBoard");
 buttons(slots.Game()).find(b=>b.props.title==="Сосна").props.onClick();
 assert.equal(events.at(-1),"wood:0");
-buttons(slots.Game()).find(b=>b.props.title==="Новый стиль").props.onClick();
+buttons(slots.Game()).find(b=>b.props.title==="Новый пресет").props.onClick();
 assert.equal(events.at(-1),"newStyle");
 assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Переименовать Дуб"));
 buttons(slots.Game()).find(b=>b.props.title==="Переименовать Дуб").props.onClick();
 assert.equal(events.at(-1),"nameEdit:wood:1");
 state.namingKind="wood";state.namingIndex=1;
-assert.ok(JSON.stringify(slots.Game()).includes("Название стиля"));
+assert.ok(JSON.stringify(slots.Game()).includes("Название пресета"));
 assert.ok(JSON.stringify(slots.Game()).includes("autoFocus"),"rename focuses the style name field");
 state.namingKind="";state.namingIndex=-1;
 state.makingStyle=true;state.style.twoBoards=true;
@@ -337,7 +337,7 @@ assert.ok(textureSlider(slots.Game(),"textureGrain")&&JSON.stringify(slots.Game(
  mapTint().props.onClick();
  assert.ok(mapTint().props.className.includes("pb5-active"),"the map takes the color back");
  assert.equal(events.length,sent,"the color of the map is not sent to the pier");
- assert.match(JSON.stringify(openColumns[1]),/Перила и мебель/,"detailed view puts rails and furniture under Перила и мебель");
+ assert.match(JSON.stringify(openColumns[1]),/Перила и скамейки/,"detailed view puts rails and furniture under Перила и скамейки");
  openMisc();
  assert.match(JSON.stringify(slots.Game().children[1].children[2].children.filter(Boolean)[1]),/Перила/,"rails stay in the second column while the generator is open");
  openDeck();
@@ -411,39 +411,48 @@ assert.ok(JSON.stringify(slots.Game()).includes("pb-railmap"),"custom rails draw
  const press=title=>buttons(parts()[0]).find(b=>b.props.title===title).props.onClick();
  const open=()=>buttons(parts()[0]).filter(b=>String(b.props.className).includes("pb-foldopen")).map(b=>b.props.title);
  const all=open();
- assert.deepEqual(all.slice(-1),["Шаблоны пирсов"],"the first column starts open");
+ assert.deepEqual(all.slice(-1),["Пресеты"],"the first column starts open");
  all.forEach(press);assert.deepEqual(open(),[],"every section of the first column can be closed");
  assert.ok(!first().includes("pb-stylewrap")&&third().includes("pb-railmap"),"closed sections leave the preview in sight");
- press("Шаблоны пирсов");assert.deepEqual(open(),["Шаблоны пирсов"],"a section opens on its own");
- all.filter(title=>title!=="Шаблоны пирсов").forEach(press);assert.deepEqual(open(),all,"and all of them can be open together");
+ press("Пресеты");assert.deepEqual(open(),["Пресеты"],"a section opens on its own");
+ all.filter(title=>title!=="Пресеты").forEach(press);assert.deepEqual(open(),all,"and all of them can be open together");
  // Of the entrances and the templates only one is open at a time, in both views.
  const before=state.doors;state.doors=[{kind:"stairs",note:null,rise:1.2,width:4,way:0,on:false}];
- const pair=()=>open().filter(title=>["Входы","Шаблоны пирсов"].includes(title));
+ const pair=()=>open().filter(title=>["Входы","Пресеты"].includes(title));
  const view=title=>buttons(slots.Game()).find(b=>b.props.title===title).props.onClick();
  press("Входы");assert.deepEqual(pair(),["Входы"],"opening the entrances folds the templates");
  press("Входы");assert.deepEqual(pair(),[],"closing the entrances opens nothing");
  for(const compactView of [false,true]){
   if(compactView)view("Компактно");
-  press("Шаблоны пирсов");assert.deepEqual(pair(),["Шаблоны пирсов"],"opening the templates folds the entrances");
+  press("Пресеты");assert.deepEqual(pair(),["Пресеты"],"opening the templates folds the entrances");
   press("Входы");assert.deepEqual(pair(),["Входы"],"opening the entrances folds the templates");
  }
- view("Подробно");press("Шаблоны пирсов");
+ view("Подробно");press("Пресеты");
  if(before===undefined)delete state.doors;else state.doors=before;
 }
 {
  // The compact view starts with its templates closed, and its cards are pictures of half the size.
  const samplesColumn=()=>slots.Game().children[1].children[2].children.filter(Boolean)[0];
  const swap=title=>buttons(slots.Game()).find(b=>b.props.title===title).props.onClick();
- const templates=()=>buttons(samplesColumn()).find(b=>b.props.title==="Шаблоны пирсов");
+ const templates=()=>buttons(samplesColumn()).find(b=>b.props.title==="Пресеты");
  const isOpen=()=>String(templates().props.className).includes("pb-foldopen");
- assert.ok(isOpen()&&JSON.stringify(samplesColumn()).includes("pb-stylename")&&!JSON.stringify(samplesColumn()).includes("pb-stylesmini"));
+ assert.ok(isOpen()&&JSON.stringify(samplesColumn()).includes("pb-presetstrip"));
  swap("Компактно");
  assert.ok(!isOpen()&&!JSON.stringify(samplesColumn()).includes("pb-stylewrap"),"the compact templates start closed");
  templates().props.onClick();
- assert.ok(isOpen()&&JSON.stringify(samplesColumn()).includes("pb-stylesmini"),"and open on a click");
+ assert.ok(isOpen()&&JSON.stringify(samplesColumn()).includes("pb-presetstrip"),"and open on a click");
  const oak=buttons(samplesColumn()).find(b=>b.props.title==="Дуб");
- assert.ok(!JSON.stringify(oak).includes("pb-stylename"),"a compact card has no name on it");
- assert.ok(readFileSync(new URL("../UI/PierBuilder.css",import.meta.url),"utf8").includes(".pb-stylehalf .pb-toneimg,.pb-stylethird .pb-toneimg { width:108rem; height:72rem; }"),"the parts of a card are filled to its full height");
+ assert.ok(JSON.stringify(oak).includes("pb-presetname"),"the name is on the card in the compact view too");
+ {
+  const old=state.styles,face=name=>JSON.stringify(buttons(samplesColumn()).find(b=>b.props.title===name));
+  const many=text=>text.split('"pb-presettone"').length-1;
+  assert.ok(face("Дуб").includes("/presetBlueprint.svg")&&!face("Новый пресет").includes("/presetBlueprint.svg"),"a preset is drawn on a blueprint, the plus is not");
+  assert.ok(face("Дуб").includes("/wood.svg")&&many(face("Дуб"))===1,"a ready preset has the wood picture and one color");
+  state.styles=[{name:"A",color:1,color2:2,color3:3,twoBoards:true,threeBoards:true,style:{loungers:1,seating:1}},{name:"B",color:1,style:{seating:1,rail:true}},{name:"C",color:1,style:{rail:true}},{name:"D",color:1,style:{posts:true}},{name:"E",color:1}];
+  assert.equal(many(face("A")),3,"every board has its part of the strip");
+  assert.deepEqual(["A","B","C","D","E"].map(name=>/\/(\w+)\.svg/.exec(face(name).replace("/presetBlueprint.svg",""))[1]),["lounger1","bench","rail","pile","pile"],"the picture tells what the preset sets");
+  state.styles=old;
+ }
  oak.props.onClick();assert.equal(events.at(-1),"wood:1");
  // The preview and the other sections are never open together, whichever is opened.
  const compactOpen=()=>buttons(samplesColumn()).filter(b=>String(b.props.className).includes("pb-foldopen")).map(b=>b.props.title);
@@ -452,12 +461,12 @@ assert.ok(JSON.stringify(slots.Game()).includes("pb-railmap"),"custom rails draw
  preview().props.onClick();
  assert.deepEqual(compactOpen(),["Preview"],"opening the compact preview folds the rest");
  assert.ok(JSON.stringify(samplesColumn()).includes("pb-railmap"));
- templates().props.onClick();assert.deepEqual(compactOpen(),["Шаблоны пирсов"],"opening another section folds the preview");
+ templates().props.onClick();assert.deepEqual(compactOpen(),["Пресеты"],"opening another section folds the preview");
  preview().props.onClick();preview().props.onClick();assert.deepEqual(compactOpen(),[],"closing the preview opens nothing");templates().props.onClick();
  // A click on a part of the custom rails unfolds the preview by itself.
  templates().props.onClick();
  for(const part of ["Средняя перекладина","Балясины","V-образные","X-образные"]){
-  templates().props.onClick();assert.deepEqual(compactOpen(),["Шаблоны пирсов"]);
+  templates().props.onClick();assert.deepEqual(compactOpen(),["Пресеты"]);
   swap(part);assert.deepEqual(compactOpen(),["Preview"],part+" unfolds the preview");
   swap(part);assert.deepEqual(compactOpen(),["Preview"],"a second click keeps it open");
  }
@@ -465,7 +474,7 @@ assert.ok(JSON.stringify(slots.Game()).includes("pb-railmap"),"custom rails draw
  // So does the switch of the rails, when it turns the custom ones on.
  const railSwitch=()=>buttons(slots.Game()).find(b=>String(b.props.className).includes("pb-switchrow")&&JSON.stringify(b).includes("\"Перила\""));
  const fence=state.style.railFence;
- for(const [rail,type,shown] of [[false,"custom",["Preview"]],[true,"custom",["Шаблоны пирсов"]],[false,"FenceCityParkHigh01",["Шаблоны пирсов"]]]){
+ for(const [rail,type,shown] of [[false,"custom",["Preview"]],[true,"custom",["Пресеты"]],[false,"FenceCityParkHigh01",["Пресеты"]]]){
   Object.assign(state.style,{rail:true,railFence:"custom"});if(!isOpen())templates().props.onClick();
   Object.assign(state.style,{rail,railFence:type});railSwitch().props.onClick();assert.equal(events.at(-1),"rail");
   Object.assign(state.style,{rail:true,railFence:"custom"});
@@ -518,7 +527,7 @@ assert.equal(events.at(-1),"railType:FenceCityParkHigh01");
  window.React.useEffect=()=>{};
  const renderRails=()=>{rh=0;return slots.Game();};
  const findRail=(n,pred)=>!n?null:pred(n)?n:(n.children||[]).map(c=>findRail(c,pred)).find(Boolean);
- buttons(renderRails()).find(b=>b.props.title==="Перила и мебель").props.onClick();
+ buttons(renderRails()).find(b=>b.props.title==="Перила и скамейки").props.onClick();
  assert.ok(!findRail(renderRails(),n=>n.props?.className==="pb-railwin"),"rail window closed");
  buttons(renderRails()).find(b=>b.props.title==="Перила из префабов").props.onClick();
  assert.ok(findRail(renderRails(),n=>String(n.props?.className||"").includes("pb-railwin")),"rail window");
@@ -736,9 +745,9 @@ click("Удалить");assert.equal(events.at(-1),"remove");
 state.confirming=true;click("Отмена");click("Удалить");
 assert.deepEqual(events.slice(-2),["cancelRemove","confirm"]);
 state.confirming=false;state.selected=0;state.editing=true;
-click("Сброс стиля");assert.equal(events.at(-1),"reset");
+click("Сброс настроек");assert.equal(events.at(-1),"reset");
 state.confirming=true;state.confirmReset=true;
-assert.match(JSON.stringify(slots.Game()),/Сбросить стиль/);
+assert.match(JSON.stringify(slots.Game()),/Сбросить настройки/);
 assert.ok(!JSON.stringify(slots.Game()).includes("Удалить пирс"));
 click("Отмена");click("Сбросить");
 assert.deepEqual(events.slice(-2),["cancelRemove","confirm"]);
@@ -773,10 +782,10 @@ const columns=slots.Game().children[1].children[2].children.filter(Boolean);
 assert.equal(columns.length,3,"the third column stays for the pier totals");
 assert.ok(content(columns[2]).includes("Сваи")&&content(columns[2]).includes("Высота настила"),"the totals column lists height and piles");
 assert.match(content(columns[1]),/Высота подкосов/);
-assert.match(content(columns[1]),/Перила и мебель/);
-assert.doesNotMatch(content(columns[1]),/Мебель/,"closed Перила и мебель hides furniture");
+assert.match(content(columns[1]),/Перила и скамейки/);
+assert.ok(!buttons(columns[1]).some(b=>b.props.title==="Табуреты"),"closed Перила и скамейки hides the benches");
 openMisc();
-assert.match(content(slots.Game().children[1].children[2].children.filter(Boolean)[1]),/Мебель/,"furniture moved into the second column");
+assert.match(content(slots.Game().children[1].children[2].children.filter(Boolean)[1]),/Случайный спавн/,"the benches are in the second column");
 
 for(const grid of [false,true]){
  state.grid=grid;
@@ -918,11 +927,11 @@ state={ready:true,active:true,editing:true,style:{park:true,rim:.8,width:.85,gap
  assert.ok(textureCard("Сосна"),"the deck section starts open with its texture cards");
  assert.ok(!zoneControl(render(),"spacing"),"the supports section starts closed");
  const folds=()=>buttons(render().children[1].children[2].children.filter(Boolean)[1]).filter(b=>String(b.props?.className||"").includes("pb-fold"));
- assert.deepEqual(folds().map(b=>b.props.title),["Настил и контур","Опоры и подкосы","Перила и мебель"],"detailed view folds the deck sections");
- assert.ok(!buttons(render()).some(b=>b.props.title==="Средняя перекладина"),"Перила и мебель starts closed");
- folds().find(b=>b.props.title==="Перила и мебель").props.onClick();
- assert.ok(buttons(render()).some(b=>b.props.title==="Средняя перекладина"),"opening Перила и мебель shows the rails");
- assert.ok(!textureCard("Сосна"),"opening Перила и мебель closes the deck section");
+ assert.deepEqual(folds().map(b=>b.props.title),["Настил и контур","Опоры и подкосы","Перила и скамейки"],"detailed view folds the deck sections");
+ assert.ok(!buttons(render()).some(b=>b.props.title==="Средняя перекладина"),"Перила и скамейки starts closed");
+ folds().find(b=>b.props.title==="Перила и скамейки").props.onClick();
+ assert.ok(buttons(render()).some(b=>b.props.title==="Средняя перекладина"),"opening Перила и скамейки shows the rails");
+ assert.ok(!textureCard("Сосна"),"opening Перила и скамейки closes the deck section");
  folds().find(b=>b.props.title==="Настил и контур").props.onClick();
  assert.ok(!zoneControl(render(),"textureGrain"),"generator sliders stay in the texture window");
  buttons(render()).find(b=>b.props.title==="Развернуть текстуру на 90°").props.onClick();
@@ -987,7 +996,7 @@ state={ready:true,active:true,editing:true,style:{park:true,rim:.8,width:.85,gap
  for(const part of ["Настил и контур","Сваи","Подкосы","Перила"])assert.ok(content(twin()[1]).includes(part),part+" stays in the second column");
  assert.ok(!content(twin()[1]).includes("Опоры и подкосы"),"the compact supports need no heading: their switches name them");
  {const tone=buttons(twin()[1]).find(b=>String(b.props.title||"").startsWith("Тон древесины"));assert.ok(tone.props.title.includes("%")&&!content(tone).includes("%"),"the compact tone shows a bare number, the hint keeps the percent");}
- assert.ok(!content(twin()[1]).includes("Мебель")&&content(twin()[2]).includes("Мебель")&&content(twin()[2]).includes("Случайный спавн"),"the furniture moved to the third column");
+ assert.ok(!content(twin()[1]).includes("Скамейки")&&content(twin()[2]).includes("Скамейки")&&content(twin()[2]).includes("Случайный спавн"),"the furniture moved to the third column");
  assert.ok(!find(render(),n=>String(n.props?.className||"").includes("pb-statrain")),"the archived compact park train stays off");
  assert.equal(zoneControl(render(),"tileSize").props.value,50);
  assert.ok(textureCard("Сосна"),"compact view keeps the deck texture cards");
@@ -1040,7 +1049,7 @@ assert.ok(!JSON.stringify(render()).includes("Парковые перила"),"c
  assert.ok(buttons(render()).some(b=>b.props.title==="Цвет перил: Кедр"),"pressing the compact rail color icon shows the palette below");
  buttons(render()).find(b=>b.props.title==="Цвет перил").props.onClick();
  state.style.railFence="custom";
- assert.ok(!JSON.stringify(render()).includes("Перила и мебель"),"compact view does not use the detailed Перила и мебель heading");
+ assert.ok(!JSON.stringify(render()).includes("Перила и скамейки"),"compact view does not use the detailed Перила и скамейки heading");
  assert.ok(!zoneControl(render(),"textureGrain"),"compact view keeps generator sliders in the texture window");
  assert.equal(twin().slice(1).flatMap(buttons).filter(b=>String(b.props?.className||"").includes("pb-fold")).length,0,"the compact second and third columns have no accordion");
  assert.ok(content(twin()[0]).includes("Preview")&&buttons(twin()[0]).some(b=>b.props.title==="Preview"),"the first column folds in the compact view too");
@@ -1285,6 +1294,7 @@ console.log("PASS rail preview draws without createImageData");
    const n=events.length;row.props.onClick();assert.deepEqual(events.slice(n),["moorPosts"]);
   }
   assert.ok(flat(look(false)).includes("Шаг стоек")&&flat(look(false)).includes("Высота стоек"));
+  for(const compact of [false,true]){const row=buttons(look(compact)).find(b=>flat(b).includes("Направляющие сваи")),n=events.length;row.props.onClick();assert.deepEqual(events.slice(n),["guidePiles"]);}
   // Loungers instead of the benches, again only once the game knows them.
   assert.ok(buttons(look(false)).some(b=>b.props.title==="Табуреты"),"benches until the game sends the loungers");
   Object.assign(pier.style,{loungers:1,loungerLayout:2,loungerStep:2.5,parasols:false});
@@ -1293,11 +1303,22 @@ console.log("PASS rail preview draws without createImageData");
    assert.ok(!named("Табуреты")&&!buttons(tree).some(b=>String(b.props.title).includes("GardenBench")),"no benches on a pontoon");
    assert.ok(on("С подлокотниками")&&!on("Складной")&&on("В шахматном порядке")&&!on("Один ряд"));
    assert.deepEqual([press(tree,"С подушкой"),press(tree,"Два ряда")],[["loungers:4"],["loungerLayout:1"]]);
-   const n=events.length;buttons(tree).find(b=>flat(b).includes("Зонты")).props.onClick();assert.deepEqual(events.slice(n),["parasols"]);
+   const n=events.length;buttons(tree).find(b=>flat(b).includes("Зонты")||b.props.title==="Зонты").props.onClick();assert.deepEqual(events.slice(n),["parasols"]);
   }
   for(const c of pier.contours)c.on=c.kind==="piles";
   assert.ok(buttons(show(samples["marina"],true)).some(b=>b.props.title==="Табуреты"),"a contour on piles keeps its benches");
   assert.ok(!flat(show(samples["marina"],true)).includes("Швартовые стойки"),"a contour on piles keeps its rails");
+  // The furniture of a pier: a section beside the benches, once the game can put it there.
+  const named=(tree,title)=>buttons(tree).find(b=>String(b.props.title||"").startsWith(title));
+  assert.ok(!named(show(samples["marina"],true),"Складной")&&!named(show(samples["marina"],false),"Мебель"),"no furniture until the game takes it");
+  pier.pierFurniture=true;
+  {const tree=show(samples["marina"],true);assert.ok(named(tree,"Табуреты")&&named(tree,"Складной")&&named(tree,"Зонты"),"benches and loungers together");}
+  show(samples["marina"],false);openFold("Мебель");
+  {const tree=slots.Game();assert.ok(named(tree,"Складной")&&!named(tree,"Табуреты"));assert.deepEqual(press(tree,"Складной"),["loungers:2"]);}
+  openFold("Перила и скамейки");assert.ok(named(slots.Game(),"Табуреты")&&!named(slots.Game(),"Складной"),"the benches stay with the rails");
+  for(const c of pier.contours)c.on=c.kind==="pontoon";
+  assert.ok(!named(show(samples["marina"],false),"Мебель"),"a pontoon has one section for both");
+  delete pier.pierFurniture;
   pier.style=old;
  }
  // The very first contour.
