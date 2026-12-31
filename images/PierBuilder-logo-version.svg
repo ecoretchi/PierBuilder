@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+<title>Pier Builder 0.9.9</title>
+<defs>
+  <radialGradient id="sea" cx="100%" cy="100%" r="32%">
+    <stop offset="0%" stop-color="#00edbc"/>
+    <stop offset="5%" stop-color="#00deb2"/>
+    <stop offset="10%" stop-color="#00d0a8"/>
+    <stop offset="15%" stop-color="#00c19e"/>
+    <stop offset="20%" stop-color="#00b395"/>
+    <stop offset="25%" stop-color="#00a48b"/>
+    <stop offset="30%" stop-color="#009681"/>
+    <stop offset="35%" stop-color="#008878"/>
+    <stop offset="40%" stop-color="#007b6f"/>
+    <stop offset="45%" stop-color="#006e66"/>
+    <stop offset="50%" stop-color="#00625e"/>
+    <stop offset="55%" stop-color="#005656"/>
+    <stop offset="60%" stop-color="#004c4f"/>
+    <stop offset="65%" stop-color="#004249"/>
+    <stop offset="70%" stop-color="#003943"/>
+    <stop offset="75%" stop-color="#00323e"/>
+    <stop offset="80%" stop-color="#002b39"/>
+    <stop offset="85%" stop-color="#002636"/>
+    <stop offset="90%" stop-color="#002233"/>
+    <stop offset="95%" stop-color="#002032"/>
+    <stop offset="100%" stop-color="#001f31"/>
+  </radialGradient>
+</defs>
+<rect width="1000" height="1000" fill="url(#sea)"/>
+<g transform="translate(0 -32)">
+<g fill="#fff" transform="translate(500 190)">
+  <path d="M-122 104V12Q-122 0 -110 0H-88Q-76 0 -76 12V48Z M122 104V12Q122 0 110 0H88Q76 0 76 12V48Z"/>
+  <path d="M-68 57H68L82 74H-82Z M-90 84H90L111 110H-111Z M-119 120H119L145 156H-145Z M-152 168H152L174 207H-174Z"/>
+  <path d="M-239 351V181C-239 159 -174 159 -174 181Q-174 190 -186 194V241L-174 220H174L186 241V194Q174 190 174 181C174 159 239 159 239 181V351C239 366 186 366 186 351V264H-186V351C-186 366 -239 366 -239 351Z"/>
+  <path transform="translate(0 340) scale(.83 1)" d="M-200 0 C-165 0 -143 -30 -100 -30 S-39 -10 0 -10 S57 -30 100 -30 S165 0 200 0 C162 18 140 -9 100 -9 S39 12 0 12 S-60 -9 -100 -9 S-162 18 -200 0Z"/>
+  <path transform="translate(0 393)" d="M-200 0 C-165 0 -143 -30 -100 -30 S-39 -10 0 -10 S57 -30 100 -30 S165 0 200 0 C162 18 140 -9 100 -9 S39 12 0 12 S-60 -9 -100 -9 S-162 18 -200 0Z"/>
+</g>
+<g fill="white" fill-rule="evenodd" transform="translate(80 655) scale(1.0144927536231885 0.9942028985507246)">
+  <path transform="translate(0)" d="M0 0H43C97 0 97 76 43 76H29V110H0Z M29 25V51H41C58 51 58 25 41 25Z"/>
+  <path transform="translate(90)" d="M0 32H27V110H0Z M-1 9a14.5 14.5 0 1 0 29 0a14.5 14.5 0 1 0 -29 0"/>
+  <path transform="translate(129)" d="M81 79H27Q33 99 57 86L76 98C50 128 0 110 0 71C0 15 88 14 81 79Z M27 62H55C52 45 31 45 27 62Z"/>
+  <path transform="translate(219)" d="M0 32H26V44Q34 29 54 30V57Q27 54 27 77V110H0Z"/>
+  <path transform="translate(319)" d="M0 0H50C89 0 97 39 74 52C103 63 96 110 53 110H0Z M29 23V43H46C61 43 61 23 46 23Z M29 65V87H49C66 87 66 65 49 65Z"/>
+  <path transform="translate(417)" d="M0 32H27V76C27 93 52 92 52 74V32H79V110H53V102C36 121 0 113 0 80Z"/>
+  <path transform="translate(508)" d="M0 32H27V110H0Z M-1 9a14.5 14.5 0 1 0 29 0a14.5 14.5 0 1 0 -29 0"/>
+  <path transform="translate(547)" d="M0 -4H27V110H0Z"/>
+  <path transform="translate(586)" d="M59 -4H86V110H60V102C38 125 0 107 0 71C0 35 37 17 59 39Z M27 71C27 94 60 94 60 71C60 48 27 48 27 71Z"/>
+  <path transform="translate(684)" d="M81 79H27Q33 99 57 86L76 98C50 128 0 110 0 71C0 15 88 14 81 79Z M27 62H55C52 45 31 45 27 62Z"/>
+  <path transform="translate(774)" d="M0 32H26V44Q34 29 54 30V57Q27 54 27 77V110H0Z"/>
+</g>
+<g fill="none" stroke="#00edbc" stroke-width="24" stroke-linejoin="round" transform="translate(403.14 820) scale(0.58)">
+  <path transform="translate(0)" d="M12 55C12 -2 70 -2 70 55S12 112 12 55Z"/>
+  <circle cx="103" cy="96" r="14" fill="#00edbc" stroke="none"/>
+  <path transform="translate(126)" d="M27 104L63.5 59.3M12 41a29 29 0 1 0 58 0a29 29 0 1 0 -58 0Z"/>
+  <circle cx="229" cy="96" r="14" fill="#00edbc" stroke="none"/>
+  <path transform="translate(252)" d="M27 104L63.5 59.3M12 41a29 29 0 1 0 58 0a29 29 0 1 0 -58 0Z"/>
+</g>
+</g>
+</svg>

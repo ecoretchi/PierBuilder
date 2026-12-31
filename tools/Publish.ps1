@@ -53,8 +53,10 @@ function Resolve-Publisher {
 }
 
 # Checked before the build, so that a wrong picture is found at once.
-$thumbnail = Join-Path $root 'images\PierBuilder-logo-blue.png'
-$shots = @(Get-ChildItem -LiteralPath (Join-Path $root 'docs\store') -File | Where-Object { $_.Extension -in '.png', '.jpg', '.jpeg' } | Sort-Object Name)
+# The cover carries the version of the project, so it is drawn anew every time.
+Invoke-Checked 'node' @((Join-Path $root 'tools\BuildLogo.ts'), 'version')
+$thumbnail = Join-Path $root 'images\PierBuilder-logo-version.png'
+$shots = @(Get-ChildItem -LiteralPath (Join-Path $root 'docs\store') -File | Where-Object { $_.Extension -eq '.jpg' } | Sort-Object Name)
 foreach ($picture in @(Get-Item -LiteralPath $thumbnail) + $shots) {
     if ($picture.Length -gt 2MB) { throw "Publishing image exceeds 2 MB: $($picture.FullName)" }
 }
@@ -108,7 +110,7 @@ try {
     Write-Host "Package: $content"
     Write-Host "Configuration: $publishConfig"
     if ($shots.Count) { Write-Host "Screenshots, replacing all on the listing: $(($shots | ForEach-Object Name) -join ', ')" }
-    else { Write-Host 'docs/store has no pictures: the screenshots of the listing stay as they are.' }
+    else { Write-Host 'docs/store has no JPG pictures: the screenshots of the listing stay as they are.' }
     Write-Host "Action: $command (ModId: $modId)"
 
     if ($Publish) {

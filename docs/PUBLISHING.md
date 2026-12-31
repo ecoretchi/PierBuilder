@@ -12,9 +12,9 @@ From the repository root in PowerShell:
 
 This runs the Release build, C# tests and UI tests, then creates a fresh directory under `bin/paradox/` with the game files in `content/` and the listing metadata and images in `Properties/`. It does not upload anything or modify the installed mod.
 
-The listing template is `Properties/PublishConfiguration.xml`. The script takes the mod version from `PierBuilder.csproj`, the cover from `images/PierBuilder-logo-blue.png` and the screenshots from `docs/store/`.
+The listing template is `Properties/PublishConfiguration.xml`. The script takes the mod version from `PierBuilder.csproj`, the cover from `images/PierBuilder-logo-version.png` and the screenshots from `docs/store/`. The cover shows the version, so the script draws it anew each time; by hand: `node tools/BuildLogo.ts version`.
 
-Every PNG and JPG in `docs/store/` becomes a screenshot, sorted by file name, so number them: `01-pier.jpg`, `02-marina.jpg`. Each must be 2 MB or smaller. An upload replaces the whole set on the listing: pictures that are no longer in the folder disappear, whatever their names. With no pictures in the folder the screenshots of the listing stay as they are. Do not list screenshots in `PublishConfiguration.xml`, the script fills them in. Set the recommended game version in the template or override it with `-GameVersion`.
+Every `.jpg` directly in `docs/store/` becomes a screenshot, sorted by file name, so number them: `01-presets.jpg`, `02-loungers.jpg`. Each must be 2 MB or smaller. The game shots they are made from stay in `docs/store/originals/`. A picture that is not ready yet stays in `docs/store/hold/`. Subfolders and other files, such as PNG and `cards.json`, are not published. The cards can be arranged in the editor: `node tools/store-editor/server.mjs`, then open `http://127.0.0.1:8770/`. An upload replaces the whole set on the listing: pictures that are no longer in the folder disappear, whatever their names. With no JPG in the folder the screenshots of the listing stay as they are. Do not list screenshots in `PublishConfiguration.xml`, the script fills them in. Set the recommended game version in the template or override it with `-GameVersion`.
 
 ## First upload
 

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Карточки публикации</title>
+<link rel="stylesheet" href="/tools/vendor/coloris.min.css">
+<link rel="stylesheet" href="/tools/store-editor/style.css">
+</head>
+<body>
+<header>
+  <strong>Карточки публикации</strong>
+  <button id="addCard" class="icon" title="Новый холст" aria-label="Новый холст"><span class="ico" style="mask-image:url('/tools/vendor/lucide/file-plus.svg');-webkit-mask-image:url('/tools/vendor/lucide/file-plus.svg')"></span></button>
+  <button id="addText" class="icon" title="Текст" aria-label="Текст"><span class="ico" style="mask-image:url('/tools/vendor/lucide/type.svg');-webkit-mask-image:url('/tools/vendor/lucide/type.svg')"></span></button>
+  <button id="addRect" class="icon" title="Прямоугольник" aria-label="Прямоугольник"><span class="ico" style="mask-image:url('/tools/vendor/lucide/square.svg');-webkit-mask-image:url('/tools/vendor/lucide/square.svg')"></span></button>
+  <button id="save" class="icon" title="Сохранить раскладку" aria-label="Сохранить раскладку"><span class="ico" style="mask-image:url('/tools/vendor/lucide/save.svg');-webkit-mask-image:url('/tools/vendor/lucide/save.svg')"></span></button>
+  <button id="export" class="icon primary" title="Собрать файлы в docs/store" aria-label="Собрать файлы в docs/store"><span class="ico" style="mask-image:url('/tools/vendor/lucide/download.svg');-webkit-mask-image:url('/tools/vendor/lucide/download.svg')"></span></button>
+  <button id="helpBtn" class="icon" title="Help" aria-label="Help"><span class="ico" style="mask-image:url('/tools/vendor/lucide/circle-help.svg');-webkit-mask-image:url('/tools/vendor/lucide/circle-help.svg')"></span></button>
+  <span id="status"></span>
+</header>
+<main>
+  <aside class="left" id="left">
+    <div id="cards"></div>
+    <div class="thumbs" id="thumbs"></div>
+  </aside>
+  <div class="stagecol"><div class="zoombar"><button id="toggleLeft" class="icon" title="Скрыть левую панель" aria-label="Скрыть левую панель"><span class="ico" style="mask-image:url('/tools/vendor/lucide/panel-left.svg');-webkit-mask-image:url('/tools/vendor/lucide/panel-left.svg')"></span></button><button id="zoomOut" class="icon" title="Уменьшить" aria-label="Уменьшить"><span class="ico" style="mask-image:url('/tools/vendor/lucide/minus.svg');-webkit-mask-image:url('/tools/vendor/lucide/minus.svg')"></span></button><input id="zoom" type="range" min="10" max="500" step="5" value="50"><span id="zoomValue">50%</span><button id="zoomIn" class="icon" title="Увеличить" aria-label="Увеличить"><span class="ico" style="mask-image:url('/tools/vendor/lucide/plus.svg');-webkit-mask-image:url('/tools/vendor/lucide/plus.svg')"></span></button><button id="previewBtn" class="icon" title="Превью" aria-label="Превью"><span class="ico" style="mask-image:url('/tools/vendor/lucide/eye.svg');-webkit-mask-image:url('/tools/vendor/lucide/eye.svg')"></span></button><button id="gridBtn" class="icon" title="Сетка" aria-label="Сетка" aria-pressed="false"><span class="ico" style="mask-image:url('/tools/vendor/lucide/grid-3x3.svg');-webkit-mask-image:url('/tools/vendor/lucide/grid-3x3.svg')"></span></button><input id="gridSize" type="number" min="4" max="200" step="1" value="20" title="Размер сетки" aria-label="Размер сетки"><input id="gridAlpha" type="range" min="0" max="100" step="1" value="38" title="Прозрачность сетки" aria-label="Прозрачность сетки"><span id="gridAlphaValue">38%</span></div><div class="stageframe"><div class="stagewrap"><div class="canvascol"><div id="stage"></div></div></div><button id="dropCard" class="icon" title="Удалить холст" aria-label="Удалить холст"><span class="ico" style="mask-image:url('/tools/vendor/lucide/trash-2.svg');-webkit-mask-image:url('/tools/vendor/lucide/trash-2.svg')"></span></button></div></div>
+  <aside class="right" id="props"></aside>
+</main>
+<div id="ask" hidden>
+  <div class="pickbox">
+    <strong id="askText"></strong>
+    <div class="row"><button id="askNo">Отмена</button><button id="askYes" class="primary">Удалить</button></div>
+  </div>
+</div>
+<input id="colorisField" type="text" value="#0b1824" tabindex="-1" aria-hidden="true">
+<div id="preview" hidden></div>
+<div id="help" hidden>
+  <div class="helpbox">
+    <strong>Help</strong>
+    <p>Холст 1920×1080. Масштаб холста от 10% до 500%, Ctrl+колёсико тоже. Превью показывает холст на весь экран, Esc закрывает. Холсты слева перетаскиваются. Картинку, текст или прямоугольник на холсте тоже. Кнопка с квадратом ставит прямоугольник: скругление, толщина, цвет и прозрачность. Shift или Ctrl добавляет к выбору, рамка на пустом месте выбирает несколько. Перетаскивание двигает весь выбор. Кнопка сетки включает точки на холсте и ставит перетаскивание по сетке. Размер сетки и ползунок прозрачности стоят рядом. Край и угол тянут размер одного элемента. При включённой сетке ресайз ставит край на точки сетки. Галочка с иконкой аспекта держит пропорции картинки при ресайзе. Общий контур задаётся справа, когда ничего не выбрано. Галочка «Общий контур» берёт его цвет, толщину и прозрачность. При выборе нескольких та же галочка ставит общий контур всем выбранным картинкам и прямоугольникам. Actual pix режет картинку по настоящим пикселям. Ползунок «Прозрачность» у картинки делает её прозрачнее. Esc или «Отменить размер» возвращают прежний размер. Кнопки со стрелками поднимают и опускают выбранный элемент или весь выбор на один слой. Ctrl+C копирует выбранные элементы со всеми параметрами, Ctrl+V вставляет их на этот или другой холст. Если в буфере картинка, Ctrl+V вставляет её. В окне сборки галочка «Рендерить грид» рисует точки сетки на собранных картинках.</p>
+    <div class="row"><button id="helpClose">Закрыть</button></div>
+  </div>
+</div>
+<div id="pick" hidden>
+  <div class="pickbox">
+    <strong>Что собрать в docs/store</strong>
+    <div id="pickList"></div>
+    <div id="pickGone" class="picklist-gone"></div>
+    <label><input id="pickGrid" type="checkbox"> Рендерить грид</label>
+    <div class="row"><button id="pickCancel">Отмена</button><button id="pickGo" class="primary">Собрать</button></div>
+  </div>
+</div>
+<script defer src="/tools/vendor/coloris.min.js"></script>
+<script type="module" src="/tools/store-editor/js/main.js"></script>
+</body>
+</html>
