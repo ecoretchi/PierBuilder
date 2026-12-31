@@ -250,7 +250,7 @@ window["cs2/api"]={
   }
 };
 window["cs2/ui"]={FloatingButton:"button"};
-const mod=await import("/UI/PierBuilder.mjs?v=card56");
+const mod=await import("/UI/PierBuilder.mjs?v=card73");
 const slots={};
 mod.default({append:(name,component)=>{slots[name]=component;}});
 const root=ReactDOM.createRoot(document.getElementById("root"));
@@ -259,6 +259,21 @@ function draw(){
 }
 listeners.add(draw);
 const samples=await fetch("/Tests/marina-states.json").then(answer=>answer.ok?answer.json():{}).catch(()=>({}));
+// The tests know three models. The panel is looked at with as many as an asset pack brings, each with a drawing of its own length.
+const hull=(length,sail)=>{
+  const w=Math.min(112,34+length*2.6),x=(120-w)/2,cabin=w*.34;
+  return "data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 46"><path d="M${x} 28h${w}l-${w*.12} 12h-${w*.8}z" fill="#e8eef2"/><path d="M${x+w*.02} 34h${w*.92}" stroke="#3b6f94" stroke-width="2.5"/>`+
+    (sail?`<path d="M60 3v25M62 5l${w*.24} 20h-${w*.24}zM58 9l-${w*.18} 16h${w*.18}z" stroke="#c9d3da" fill="#f7fafc"/>`:`<path d="M${x+w*.24} 28l5-9h${cabin}l7 9z" fill="#b9c7d1"/><path d="M${x+w*.3} 25h${cabin*.8}" stroke="#22394a" stroke-width="3"/>`)+
+    `<path d="M4 42q7-5 14 0t14 0 14 0 14 0 14 0 14 0 14 0 14 0" stroke="#4dc9fa" stroke-width="2" fill="none"/></svg>`);
+};
+for(const sample of Object.values(samples)){
+  if(!["small","medium","large"].every(size=>sample.boats?.some(boat=>boat.size===size)))continue;
+  const more=[["small",[4.2,5.1,6.6,6.8,7.4,8.3]],["medium",[9.4,10.2,11.8,12.6,14,15.5,17.2]],["large",[18.5,22,26.6,31,38.4]]];
+  let number=0;
+  for(const [size,lengths] of more)for(const length of lengths)
+    sample.boats.push({key:"mock:"+size+length,name:(number%3===2?"Sailboat ":"Boat ")+(++number),size,picked:size==="small"&&length<7&&!!sample.on,state:"ready",icon:hull(length,number%3===0),length,width:Math.round(length*3)/10,draft:Math.round(length)/10});
+  for(const size of sample.sizes){const own=sample.boats.filter(boat=>boat.size===size.id);size.count=own.length;size.picked=own.filter(boat=>boat.picked).length;}
+}
 const picker=document.getElementById("marina");
 const titles={"marina":"обычная марина","second marina":"короткий пирс","contour":"контур","empty pontoon":"без судов","large boats":"крупные суда","only large":"в игре только крупные","no models":"моделей нет","no types":"модели не выбраны","all gone":"все модели пропали","model gone":"одна модель пропала","model changed":"размеры модели изменились","depth unknown":"глубина неизвестна","depth partly known":"глубина известна частично","draft unknown":"осадка неизвестна","on land":"пирс на суше","too short":"пирс слишком короткий"};
 picker.add(new Option("выберите контур слева",""));

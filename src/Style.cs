@@ -50,7 +50,7 @@ namespace PierBuilder
         public float loungerGap;
         public bool loungerEdge;
         internal const float MostLevel=5f;
-        internal static float FitLevel(float v)=>float.IsNaN(v)||float.IsInfinity(v)?0:Math.Max(-MostLevel,Math.Min(MostLevel,(float)Math.Round(v*10)/10f));
+        internal static float FitLevel(float v)=>float.IsNaN(v)||float.IsInfinity(v)?0:Math.Max(-MostLevel,Math.Min(MostLevel,(float)Math.Round(v*100)/100f));
         // What the next entrance leads down or up by: 0 the mod decides, 1 steps, 2 a ramp, 3 a ladder. The same numbers as Way.
         public int climb;
         static Way WayOf(int number)=>number==1?Way.Steps:number==2?Way.Ramp:number==3?Way.Ladder:Way.Auto;

@@ -991,16 +991,22 @@ state={ready:true,active:true,editing:true,style:{park:true,rim:.8,width:.85,gap
  assert.ok(!textureCard("Сосна")&&!zoneControl(render(),"spacing"));
  folds().find(b=>b.props.title==="Настил и контур").props.onClick();
  assert.ok(zoneControl(render(),"width"),"the deck section opens again");
- const levelSlider=find(render(),n=>n.props?.field==="level");
- assert.deepEqual([levelSlider.props.value,levelSlider.props.min,levelSlider.props.max],[0,-5,5],"the contour height is set from the common height");
- view().props.onClick();
  const arrow=title=>buttons(render()).find(b=>b.props.title===title).props;
+ const levelRow=()=>find(render(),n=>n.props?.className==="pb-levelrow");
+ state.liftStep=5;state.style.level=-.62;
+ assert.ok(JSON.stringify(levelRow()).includes("-0,62 м")&&!find(render(),n=>n.props?.field==="level"),"the detailed height keeps hundredths and has no slider");
+ arrow("Поднять контур").onClick();assert.equal(events.at(-1),"level:-0.57","up by the lift step");
+ arrow("Опустить контур").onClick();assert.equal(events.at(-1),"level:-0.67","down by it");
+ buttons(levelRow()).find(b=>String(b.props.className).includes("pb-liftstep")).props.onClick();
+ assert.equal(events.at(-1),"liftStep","the step is changed beside the height too");
+ delete state.liftStep;delete state.style.level;
+ view().props.onClick();
  arrow("Поднять контур").onClick();
  assert.equal(events.at(-1),"level:0.5","the compact contour height goes up by the lift step");
  arrow("Опустить контур").onClick();
  assert.equal(events.at(-1),"level:-0.5","and down by it");
  state.liftStep=5;state.style.level=.3;arrow("Опустить контур").onClick();
- assert.equal(events.at(-1),"level:0.2","never finer than a tenth");
+ assert.equal(events.at(-1),"level:0.25","as fine as the lift step");
  state.style.level=5;const seen=events.length;arrow("Поднять контур").onClick();
  assert.equal(events.length,seen,"the highest contour goes no higher");
  delete state.liftStep;delete state.style.level;
@@ -1229,17 +1235,24 @@ console.log("PASS rail preview draws without createImageData");
   if(!m.around)assert.deepEqual([active("Слева"),active("Обе"),active("Справа"),active("Торцом"),active("Вдоль")],[m.side==="left",m.side==="both",m.side==="right",!m.alongside,m.alongside],name+" modes");
   for(const [id,title] of [["small","Малые"],["medium","Средние"],["large","Крупные"]]){
    const size=m.sizes.find(x=>x.id===id);
-   assert.deepEqual(press(tree,title),size.count?[to+"size:"+id]:[],name+" "+title);
+   assert.deepEqual(press(tree,title),[],name+" "+title+" only filters");
+   const shown=()=>buttons(slots.Game()).filter(b=>/^pb-boat( |$)/.test(String(b.props.className))).length;
+   assert.equal(shown(),size.count||m.boats.length,name+" "+title+" cards");
+   if(size.count){press(slots.Game(),title);assert.equal(shown(),m.boats.length,name+" "+title+" a second click shows all")}
+   const tick=buttons(tree).find(b=>/^(Выбрать все|Снять выбор) · /.test(b.props.title||"")&&b.props.title.includes(title)),before=events.length;
+   tick.props.onClick();
+   assert.deepEqual(events.slice(before),size.count?[to+"size:"+id]:[],name+" "+title+" the box picks the size");
+   assert.equal(tick.props.title.startsWith("Снять"),size.count>0&&size.picked===size.count,name+" "+title+" box");
    const button=buttons(tree).find(b=>String(b.props.title||"").startsWith(title));
    assert.equal(flat(button).trim()==="",compact,name+" "+title+" is a picture in the compact view");
   }
   const random=buttons(tree).find(b=>b.props.title==="Случайный выбор судов");
   assert.equal(flat(random).trim()==="",compact,name+" the random choice is a picture and a switch in the compact view");
-  assert.equal(seek(tree,n=>n.props?.className==="pb-compactrow"&&(n.children||[]).includes(random)).length,compact?1:0,name+" it shares the row with the fill and the interval");
-  assert.equal(seek(tree,n=>n.props?.className==="pb-marinarow").length,compact?1:2,name+" the compact view keeps sides, lie and sizes in one row");
+  assert.equal(seek(tree,n=>n.props?.className==="pb-compactrow pb-marinalevels"&&(n.children||[]).includes(random)).length,compact?1:0,name+" it shares the row with the fill and the interval");
+  assert.equal(seek(tree,n=>String(n.props?.className||"").startsWith("pb-marinarow")).length,compact?1:2,name+" the compact view keeps sides, lie and sizes in one row");
   const cards=buttons(tree).filter(b=>String(b.props.className).startsWith("pb-boat"));
   assert.equal(cards.length,m.boats.length,name+" cards");
-  m.boats.forEach((boat,i)=>{
+  [...m.boats].sort((a,b)=>a.length-b.length).forEach((boat,i)=>{
    assert.equal(cards[i].props.className.includes("pb-boaton"),boat.picked);
    // The compact card is a picture alone, so its state stands in the hint.
    const told=compact?cards[i].props.title:flat(cards[i]);
@@ -1344,9 +1357,9 @@ console.log("PASS rail preview draws without createImageData");
    const key=compact=>buttons(deck(compact)).find(b=>b.props.title===title);
    const was=pier.walkway;pier.walkway=true;for(const compact of [false,true])assert.ok(!key(compact),"no setting until the game sends it");
    for(const on of [true,false])for(const compact of [false,true]){
-    pier.turnBoards=on;const b=key(compact),n=events.length;assert.ok(b,"the setting of a walkway");assert.equal(JSON.stringify(b).includes(compact?"pb5-active":"pb-on"),on);
+    pier.turnBoards=on;const b=key(compact),n=events.length;assert.ok(b,"the setting of a walkway");assert.equal(b.props.className.includes("pb5-active"),on);
     b.props.onClick();assert.deepEqual(events.slice(n),["turnBoards"]);
-    const all=JSON.stringify(deck(compact));assert.ok(all.indexOf(title)<all.indexOf("Тон древесины"),"before the tone of the wood");
+    const all=JSON.stringify(deck(compact));assert.ok(all.indexOf(title)<all.indexOf("Развернуть доски на 90°")&&all.indexOf(title)<all.indexOf("Ширина доски"),"in the heading, before the turn of the boards");
    }
    pier.walkway=false;for(const compact of [false,true])assert.ok(!key(compact),"a contour has no turns");
    pier.walkway=was;delete pier.turnBoards;

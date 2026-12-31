@@ -25,7 +25,7 @@ namespace PierBuilder
                 if(!Hole.IsMatch(pair.Key))continue;
                 var ask=new StringBuilder("^");int from=0,weight=0;
                 foreach(Match hole in Hole.Matches(pair.Key)){
-                    ask.Append(Regex.Escape(pair.Key.Substring(from,hole.Index-from))).Append(hole.Groups[2].Length>0?"(-?\\d.*?)":"(.+?)");
+                    ask.Append(Regex.Escape(pair.Key.Substring(from,hole.Index-from))).Append(hole.Groups[2].Length>0?"([-+]?\\d.*?)":"(.+?)");
                     weight+=hole.Index-from;from=hole.Index+hole.Length;
                 }
                 weight+=pair.Key.Length-from;

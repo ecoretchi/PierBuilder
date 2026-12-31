@@ -746,7 +746,7 @@ Console.WriteLine("PASS deck ray hits the pier plane");
     for(int i=0;i<stepZones.walks.Count;i++)for(int stepAt=0;stepAt<stepZones.walks[i].Count;stepAt++)
         if(Math.Abs(stepZones.walkLevels[i][stepAt]-(stepZones.walks[i][stepAt].x<10?4:5.5f))>.001f)throw new Exception("Zone on the wrong deck");
     steps.parts[1].style.level=99;steps.parts[1].style.Ensure(4);
-    if(steps.parts[1].style.level!=Style.MostLevel||Style.FitLevel(float.NaN)!=0)throw new Exception("Level limits");
+    if(steps.parts[1].style.level!=Style.MostLevel||Style.FitLevel(float.NaN)!=0||Math.Abs(Style.FitLevel(-.654f)+.65f)>1e-5f)throw new Exception("Level limits");
     Console.WriteLine("PASS contour levels: ray, props, zones and rails between two decks");
 }
 {

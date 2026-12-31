@@ -2,7 +2,7 @@
  * Cities: Skylines II UI Module
  * Id: PierBuilder
  * Author: PierBuilder
- * Version: 0.9.8
+ * Version: 0.9.9
  * Dependencies:
  */
 import {warpKnotGrain,woodKnot,woodNoise} from "./PierBuilderKnotGrain.mjs";
@@ -20,7 +20,7 @@ const speak=raw=>{
  const forms=[...exact||[]].filter(([ask])=>/\{\d#?\}/.test(ask)).map(([ask,say])=>{
   // {0#} takes only what begins with a digit, so that "Вход {0#}" leaves a name like "Вход в порт" alone.
   const parts=ask.split(/\{\d#?\}/),holes=ask.match(/\{\d#?\}/g);
-  return {ask:new RegExp("^"+parts.map((part,i)=>part.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+(!holes[i]?"":holes[i].endsWith("#}")?"(-?\\d[^]*?)":"([^]+?)")).join("")+"$"),say,weight:parts.join("").length};
+  return {ask:new RegExp("^"+parts.map((part,i)=>part.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+(!holes[i]?"":holes[i].endsWith("#}")?"([-+]?\\d[^]*?)":"([^]+?)")).join("")+"$"),say,weight:parts.join("").length};
  }).sort((a,b)=>b.weight-a.weight);
  spoken={raw,exact,forms,known:new Map()};
 };
@@ -372,7 +372,8 @@ const marinaOf=raw=>{
   interval:Number.isFinite(raw.interval)?raw.interval:3,fill:Math.min(100,whole(raw.fill)),
   sections:list(raw.sections,item=>typeof item.id==="string"),
   sizes:list(raw.sizes,item=>typeof item.id==="string"),
-  boats:list(raw.boats,item=>typeof item.key==="string"),
+  // From the shortest to the longest. The order of the game decides which boat gets which place, so it is left alone there.
+  boats:list(raw.boats,item=>typeof item.key==="string").sort((a,b)=>(a.length||0)-(b.length||0)||String(a.name||"").localeCompare(String(b.name||""))),
   places:whole(raw.places),capacity:whole(raw.capacity),filled:whole(raw.filled),visible:whole(raw.visible),
   blocked:counted(raw.blocked).filter(item=>berthBlocks[item.id]),notes:counted(raw.notes).filter(item=>marinaNotes[item.id])};
 };
@@ -777,6 +778,8 @@ function Panel(){
  const [railScroll,setRailScroll]=R.useState(0);
  const [railOpen,setRailOpen]=R.useState(false);
  const [loungeOpen,setLoungeOpen]=R.useState(false);
+ // The size of boats the marina shows, empty for all of them.
+ const [boatSize,setBoatSize]=R.useState("");
  const railDrag=R.useRef(null);
  const railBox=R.useRef(null);
  const [railRoom,setRailRoom]=R.useState(278);
@@ -898,14 +901,14 @@ function Panel(){
   const scale=top>22?22/top:1;
   return levels.map((v,i)=>h("div",{key:v,style:{width:"3rem",height:((4+i*3)*scale)+"rem",marginRight:"1rem",backgroundColor:v<=step?"#4dc9fa":"#516371"}}));
  };
+ const liftStepKey=()=>h("button",{className:"pb5-button pb-liftstep",title:liftTitle,onClick:()=>send("liftStep"),
+   onMouseEnter:()=>setHint("Шаг подъёма · нажмите для смены"),onMouseLeave:()=>setHint("")},
+   ...stepBars(liftStep,[5,10,25,50,100,200]),div("pb-increment",meters(liftStep)));
  const heading=div("pb-toolbar",div("pb-toolleft",
       div("pb-strip",icon("pier",18),label,
       div("pb-count","Узлов: "+t.count),
       div("pb-lift",btn("","down",false,"down"),div("pb-level",(t.liftCm>0?"+":"")+meters(t.liftCm||0)),btn("","up",false,"up")),
-      h("button",{className:"pb5-button pb-liftstep",title:liftTitle,onClick:()=>send("liftStep"),
-        onMouseEnter:()=>setHint("Шаг подъёма · нажмите для смены"),onMouseLeave:()=>setHint("")},
-        ...stepBars(liftStep,[5,10,25,50,100,200]),
-        div("pb-increment",meters(liftStep)))),
+      liftStepKey()),
       div("pb-strip pb-viewstrip",h("button",{className:"pb5-button pb-view",title:compact?"Подробно":"Компактно",
         onClick:()=>{const next=!compact;setCompact(next);setHint(next?"Подробный вид":"Компактный вид");},
         onMouseEnter:()=>setHint(compact?"Подробный вид":"Компактный вид"),onMouseLeave:()=>setHint("")},
@@ -1345,11 +1348,11 @@ function Panel(){
  const moorPart=()=>[
    h("div",{onMouseEnter:()=>setHint(berthed?"Стойки стоят между судами. Перил у понтона нет":"Столбики вдоль края, к ним привязывают суда. Перил у понтона нет"),onMouseLeave:()=>setHint("")},flag("moorPosts","Швартовые стойки")),
    // The places of the boats set the step, so the player has none to choose.
-   mute(!s.moorPosts,...(items=>compact?[div("pb-compactrow",...items)]:items)([
+   mute(!s.moorPosts,...(items=>compact?[div("pb-compactrow pb-widerow",...items)]:items)([
      ...(berthed?[]:[moorNumber("moorStep","Шаг стоек",5,2,10,.5)]),moorNumber("moorHeight","Высота стоек",.6,.3,1.2,.05)]),
      berthed&&!compact&&div("pb-note","Стойки стоят между судами")),
    h("div",{onMouseEnter:()=>setHint("Высокие сваи у края удерживают понтон на месте"),onMouseLeave:()=>setHint("")},flag("guidePiles","Направляющие сваи")),
-   ...(s.guidePiles&&Number.isFinite(s.pileHeight)?(item=>[compact?div("pb-compactrow",item):item])(moorNumber("pileHeight","Высота свай",2,.5,4,.1)):[])];
+   ...(s.guidePiles&&Number.isFinite(s.pileHeight)?(item=>[compact?div("pb-compactrow pb-widerow",item):item])(moorNumber("pileHeight","Высота свай",2,.5,4,.1)):[])];
  const railPart=moored?moorPart():[
    // Only custom rails have a preview, so the switch shows it when it turns those on.
    div("pb-railhead",flag("rail","Перила",()=>{if(!s.rail&&customRail(s.railFence))showPreview()}),
@@ -1360,7 +1363,7 @@ function Panel(){
          :div("pb-woodquad",...[0,6,3,5].map(i=>h("div",{key:i,style:{backgroundColor:"#"+woodColors[i].toString(16).padStart(6,"0")}})))),
      mute(!s.rail,rails[0])),
    compact&&railTint&&railTintOpen&&h("div",{ref:railTintBox},railPalette),
-   customRail(s.railFence)&&mute(!s.rail,compact?div("pb-compactrow",number("railHeight","Высота перил",.5,1.6,.05),railLook(s).baluster?number("railPostStep","Шаг стоек",.8,3,.1):number("railStep","Шаг стоек",.8,3,.1),railLook(s).baluster?number("railStep","Шаг штакет",.20,.50,.05,100,"см"):null):[number("railHeight","Высота перил",.5,1.6,.05),railLook(s).baluster?number("railPostStep","Шаг стоек",.8,3,.1):number("railStep","Шаг стоек",.8,3,.1),railLook(s).baluster?number("railStep","Шаг штакет",.20,.50,.05,100,"см"):null]),
+   customRail(s.railFence)&&mute(!s.rail,compact?div("pb-compactrow pb-widerow",number("railHeight","Высота перил",.5,1.6,.05),railLook(s).baluster?number("railPostStep","Шаг стоек",.8,3,.1):number("railStep","Шаг стоек",.8,3,.1),railLook(s).baluster?number("railStep","Шаг штакет",.20,.50,.05,100,"см"):null):[number("railHeight","Высота перил",.5,1.6,.05),railLook(s).baluster?number("railPostStep","Шаг стоек",.8,3,.1):number("railStep","Шаг стоек",.8,3,.1),railLook(s).baluster?number("railStep","Шаг штакет",.20,.50,.05,100,"см"):null]),
    !compact&&railPalette];
  // A pontoon has sun loungers along its middle in place of the benches at the edge, once the game sends them.
  // A pier has them beside its benches, in a section of their own, once the game says that it can put them there.
@@ -1414,7 +1417,7 @@ function Panel(){
      return h("button",{key:bit,title:label,className:"pb5-button"+((s.seating&bit)?" pb5-active":""),
        onMouseEnter:()=>setHint(label),onMouseLeave:()=>setHint(""),onClick:()=>send("seating:"+bit)},icon(id,bit===2?16:20))
    }))),mute(!s.seating,flag("randomSeats","Случайный спавн")),
-   mute(!s.seating,compact?div("pb-compactrow",number("seatSpacing","Шаг сидений",2.5,15,.5),s.randomSeats&&cycle("skipChance","Шанс пропуска","skipChance",s.skipChance??25,compactSteps.skipChance,1,"%")):number("seatSpacing","Шаг сидений",2.5,15,.5)),
+   mute(!s.seating,compact?div("pb-compactrow pb-widerow",number("seatSpacing","Шаг сидений",2.5,15,.5),s.randomSeats&&cycle("skipChance","Шанс пропуска","skipChance",s.skipChance??25,compactSteps.skipChance,1,"%")):number("seatSpacing","Шаг сидений",2.5,15,.5)),
    !compact&&mute(!s.seating||!s.randomSeats,setting(caption("skipChance","Шанс пропуска"),
      h(PierSlider,{key:"skipChance",field:"skipChance",value:s.skipChance??25,min:0,max:100,step:5,scale:1,unit:"%"})))];
  const marinaBody=()=>{
@@ -1433,12 +1436,19 @@ function Panel(){
    const sides=moorSides.map(([id,name,glyph])=>pick("side:"+id,name+" · "+sideHint,m.side===id,compact?null:id==="both"?"Обе":name,glyph));
    const lies=[["end","Торцом",false],["along","Вдоль",true]].map(([id,name,along])=>
      pick("lie:"+id,name+" к пирсу",m.alongside===along,compact?null:name,along?"lieAlong":"lieEnd"));
+   // The name of a size only filters the cards, a second click shows them all. The box beside it picks the whole size.
+   const sized=id=>m.sizes.find(item=>item.id===id)||{},shownSize=sized(boatSize).count?boatSize:"";
+   const hinted=words=>({title:words,onMouseEnter:()=>setHint(words),onMouseLeave:()=>setHint("")});
    const sizes=boatSizes.map(([id,name,range,glyph])=>{
-     const size=m.sizes.find(item=>item.id===id)||{},all=size.count||0,on=size.picked||0;
-     return pick("size:"+id,name+" · "+range+(all?" · выбрано "+on+" из "+all:" · таких моделей нет"),on>0,compact?null:say(name)+" "+(on>0?on+"/":"")+all,compact?glyph:null,!all);
+     const size=sized(id),all=size.count||0,on=size.picked||0,whole=all>0&&on===all,lit=shownSize===id;
+     return div("pb-boatsize-key"+(lit?" pb-boatsize-on":"")+(all?"":" pb-muted"),
+       h("button",{className:"pb-sizetick"+(whole?" pb-ticked":""),onClick:()=>{if(all)send(to+"size:"+id)},...hinted((whole?"Снять выбор":"Выбрать все")+" · "+name+" · "+range)},
+         div("pb-tickbox",whole?icon("check",12):on>0&&div("pb-tickpart"))),
+       h("button",{className:"pb-sizeshow",onClick:()=>{if(all)setBoatSize(lit?"":id)},...hinted(name+" · "+range+(all?" · выбрано "+on+" из "+all:" · таких моделей нет"))},
+         icon(glyph,16),!compact&&say(name)+" "+on+"/"+all));
    });
    // The compact cards carry no words: the picture tells the size, the hint tells the rest.
-  const cards=m.boats.map(boat=>{
+  const cards=m.boats.filter(boat=>!shownSize||boat.size===shownSize).map(boat=>{
      const state=boat.state==="missing"?"нет в игре":boat.state==="changed"?"размеры изменились":"";
      const named=String(boat.name||"").replace(/\s*\(floating\)/i,"");
      const title=[named,metres(boat.length)+" × "+metres(boat.width),
@@ -1453,56 +1463,62 @@ function Panel(){
    const levels=[level("fill","Заполненность","berthFill",m.fill,100,5,[0,25,50,75,100],"%"),
      level("interval","Интервал","berthGap",m.interval,10,.5,[0,1,2,3,5,8,10],"м")];
    return [...head,
-     div("pb-marinarow",...(m.around?[]:[...sides,h("div",{className:"pb-marinagap"})]),...lies,
+     div("pb-marinarow"+(compact?" pb-marinatight":""),...(m.around?[]:[...sides,h("div",{className:"pb-marinagap"})]),...lies,
      ...(compact?[h("div",{className:"pb-marinagap"}),...sizes]:[])),
-   !compact&&div("pb-marinarow",...sizes),
-     cards.length>0&&div("pb-boats",...cards),
-     ...(compact?[div("pb-compactrow",...levels,turn("random","Случайный выбор судов",m.random,"randomShades",true))]:levels),
+   !compact&&div("pb-marinarow pb-boatsizes",...sizes),
+     cards.length>0&&div("pb-boats"+(compact?" pb-boatsmini":""),...cards),
+     ...(compact?[div("pb-compactrow pb-marinalevels",...levels,turn("random","Случайный выбор судов",m.random,"randomShades",true))]:levels),
      !compact&&turn("random","Случайный выбор судов",m.random,"randomShades")];
  };
  const supports=floats?null:fold(1,compact?"":"Опоры и подкосы",null,"pb-supports",
      div("pb-frame",flag("posts","Сваи"),mute(!s.posts,flag("braces","Подкосы"))),
-     mute(!s.posts,compact?div("pb-compactrow",number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см"),s.braces&&number("braceHeight","Высота подкосов",.5,4.5,.1)):[number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см")]),
+     mute(!s.posts,compact?div("pb-compactrow pb-widerow",number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см"),s.braces&&number("braceHeight","Высота подкосов",.5,4.5,.1)):[number("spacing","Шаг свай",2,12,.5),number("diameter","Диаметр",.15,.8,.01,100,"см")]),
      !compact&&mute(!s.posts||!s.braces,number("braceHeight","Высота подкосов",.5,4.5,.1)),
      mute(!s.posts,textureBlock("post",s.postTextureSlot??0,postTextureTurn)));
  const marinaPart=marina?fold(3,"Марина",null,"pb-supports",...marinaBody(),...(compact?marinaWarnings():[])):null;
  // The compact height is one box with an arrow up and an arrow down. They move by the lift step, but the height keeps only tenths.
- const levelNow=Math.round((s.level||0)*10)/10,levelStep=Math.max(.1,Math.round(liftStep/10)/10);
- const levelArrow=(glyph,title,way)=>{
+ const levelNow=Math.round((s.level||0)*100)/100,levelStep=liftStep/100;
+ const levelArrow=(face,title,way,look="pb-levelarrow")=>{
    const afloat=overWater!==null,step=afloat?.05:levelStep,now=afloat?overWater:levelNow;
-   const next=afloat?Math.max(waterLow,Math.min(waterHigh,Math.round((now+way*step)*100)/100)):Math.max(-5,Math.min(5,Math.round((now+way*step)*10)/10)),off=next===now;
-   return h("button",{className:"pb-levelarrow"+(off?" pb-muted":""),title,onClick:()=>{if(!off)send((afloat?"overWater:":"level:")+next)},
-     onMouseEnter:()=>setHint(title+" на "+meters(step*100)+" · только этот "+(afloat?"понтон":"контур")),onMouseLeave:()=>setHint("")},icon(glyph,12));
+   const next=afloat?Math.max(waterLow,Math.min(waterHigh,Math.round((now+way*step)*100)/100)):Math.max(-5,Math.min(5,Math.round((now+way*step)*100)/100)),off=next===now;
+   return h("button",{className:look+(off?" pb-muted":""),title,onClick:()=>{if(!off)send((afloat?"overWater:":"level:")+next)},
+     onMouseEnter:()=>setHint(title+" на "+meters(step*100)+" · только этот "+(afloat?"понтон":"контур")),onMouseLeave:()=>setHint("")},face);
  };
+ // The detailed height has the control of the top bar, which moves the whole pier, and shares its step.
+ const levelRow=()=>h("div",{className:"pb-levelrow",onMouseEnter:()=>setHint(levelHint),onMouseLeave:()=>setHint("")},
+   setting(caption("level","Высота контура"),div("pb-levelkeys",
+     div("pb-lift",levelArrow(icon("down"),"Опустить контур",-1,"pb5-button"),div("pb-level",(levelNow>0?"+":"")+meters(Math.round(levelNow*100))),levelArrow(icon("up"),"Поднять контур",1,"pb5-button")),
+     liftStepKey())));
  const levelTitle=overWater!==null?"Над водой "+shownOf(overWater,100,"см"):floats?"Высота контура: по уровню воды":"Высота контура "+shownOf(levelNow,1,"м");
+ const levelHint="Высота только этого контура, от общей высоты пирса";
  const waterHint="Высота настила над водой. Понтон держится на уровне воды";
  const levelBox=()=>div("pb-levelbox",
    h("div",{className:"pb-levelface",title:levelTitle,
-     onMouseEnter:()=>setHint(overWater!==null?waterHint:floats?"Понтон держится на уровне воды":"Высота только этого контура, от общей высоты пирса"),onMouseLeave:()=>setHint("")},
+     onMouseEnter:()=>setHint(overWater!==null?waterHint:floats?"Понтон держится на уровне воды":levelHint),onMouseLeave:()=>setHint("")},
      icon("level",16),div("pb-increment",overWater!==null?shownOf(overWater,100,"см"):floats?"вода":shownOf(levelNow,1,"м"))),
-   (!floats||overWater!==null)&&div("pb-levelarrows",levelArrow("chevronUp",floats?"Поднять понтон":"Поднять контур",1),levelArrow("chevronDown",floats?"Опустить понтон":"Опустить контур",-1)));
+   (!floats||overWater!==null)&&div("pb-levelarrows",levelArrow(icon("chevronUp",12),floats?"Поднять понтон":"Поднять контур",1),levelArrow(icon("chevronDown",12),floats?"Опустить понтон":"Опустить контур",-1)),
+   // The step of the whole pier is the step of these arrows too. A pontoon has a step of its own.
+   !floats&&liftStepKey());
  const edgeTitle=moored?"Швартовка и мебель":"Перила и скамейки";
  // Only a walkway has boards that turn with it.
  const turnTitle="Доски по поворотам",turnTip={onMouseEnter:()=>setHint("Доски поворачивают вместе с дорожкой. Выключено — все лежат в одну сторону"),onMouseLeave:()=>setHint("")};
- const turnPart=t.walkway&&typeof t.turnBoards==="boolean"&&(compact
-   ?h("button",{className:"pb5-button pb-liftstep pb-compactstep pb-turnkey"+(t.turnBoards?" pb5-active":""),title:turnTitle,onClick:()=>send("turnBoards"),...turnTip},icon("turnBoards",16))
-   :h("button",{className:"pb-setting pb-switchrow",title:turnTitle,onClick:()=>send("turnBoards"),...turnTip},caption("turnBoards",turnTitle),div("pb-switch"+(t.turnBoards?" pb-on":""),div("pb-ball"))));
+ const turnPart=t.walkway&&typeof t.turnBoards==="boolean"&&h("button",{className:"pb5-button pb-boardturn"+(t.turnBoards?" pb5-active":""),title:turnTitle,onClick:()=>send("turnBoards"),...turnTip},icon("turnBoards",18));
+ // The tone of the wood stands to the right of the boards. An open palette needs that room, so the tone moves to the row below it.
+ const woodTone=()=>cycle("tone","Тон древесины","tone",s.tone,compactSteps.tone,1,"%");
  const deckParts=[
-   fold(0,"Настил и контур",boardTurn,"",
+   fold(0,"Настил и контур",div("pb-boardturns",turnPart,boardTurn),"",
      !compact&&(overWater!==null?h("div",{onMouseEnter:()=>setHint(waterHint),onMouseLeave:()=>setHint("")},
        setting(caption("level","Над водой"),h(PierSlider,{key:"overWater",field:"overWater",rest:.35,value:overWater,min:waterLow,max:waterHigh,step:.05,scale:100,unit:"см"})))
-       :floats?line(caption("level","Высота контура"),text("по уровню воды")):h("div",{onMouseEnter:()=>setHint("Высота только этого контура, от общей высоты пирса"),onMouseLeave:()=>setHint("")},
-       number("level","Высота контура",-5,5,.1))),
+       :floats?line(caption("level","Высота контура"),text("по уровню воды")):levelRow()),
      // A pontoon has an edge of its own.
-     compact?div("pb-compactrow"+(!floats&&turnPart?" pb-tightrow":""),levelBox(),
+     compact?div("pb-compactrow pb-deckrow",levelBox(),
        !floats&&number("rim","Вынос борта",0,1.5,.05,100,"см"),number("width","Ширина доски",.2,1.5,.01,100,"см"),
-       number("gap","Зазор между досками",.01,.10,.01,100,"см"),number("thickness","Толщина",.04,.4,.01,100,"см"),
-       turnPart,cycle("tone","Тон древесины","tone",s.tone,compactSteps.tone,1,"%")):
+       number("gap","Зазор между досками",.01,.10,.01,100,"см"),number("thickness","Толщина",.04,.4,.01,100,"см")):
      [!floats&&number("rim","Вынос борта",0,1.5,.05,100,"см"),number("width","Ширина доски",.2,1.5,.01,100,"см"),
      number("gap","Зазор между досками",.01,.10,.01,100,"см"),number("thickness","Толщина",.04,.4,.01,100,"см"),
-     turnPart,setting(caption("tone","Тон древесины"),
+     setting(caption("tone","Тон древесины"),
        h(PierSlider,{key:"tone",field:"tone",value:s.tone,min:-70,max:50,step:1,scale:1,unit:"%"}))],
-     div("pb-boardrow",
+     div("pb-boardrow"+(compact&&picked<0?" pb-tonerow":""),
        boardCube(0,s.color,picked===0),
        boards>1&&boardCube(1,s.color2,picked===1),
        boards>2&&boardCube(2,s.color3,picked===2),
@@ -1510,8 +1526,8 @@ function Panel(){
          onMouseEnter:()=>setHint("Добавить цвет"),onMouseLeave:()=>setHint("")},"+"),
        boards>1&&h("button",{title:"Убрать цвет",className:"pb-boardcube pb-boardadd",onClick:()=>{send("dropBoard");setBoardPick(-1)},
          onMouseEnter:()=>setHint("Убрать цвет"),onMouseLeave:()=>setHint("")},"−"),
-       palette),
-     picked<0?null:compact?div("pb-compactrow",cycle(picked===2?"shade3":picked===1?"shade2":"shade","Тон доски "+(picked+1),"tone",picked===2?s.shade3:picked===1?s.shade2:s.shade,compactSteps.shade,1,"%")):setting(caption("tone","Тон доски "+(picked+1)),
+       palette,compact&&picked<0&&woodTone()),
+     picked<0?null:compact?div("pb-compactrow pb-widerow",cycle(picked===2?"shade3":picked===1?"shade2":"shade","Тон доски "+(picked+1),"tone",picked===2?s.shade3:picked===1?s.shade2:s.shade,compactSteps.shade,1,"%"),woodTone()):setting(caption("tone","Тон доски "+(picked+1)),
        h(PierSlider,{key:picked===2?"shade3":picked===1?"shade2":"shade",field:picked===2?"shade3":picked===1?"shade2":"shade",value:picked===2?s.shade3:picked===1?s.shade2:s.shade,min:0,max:200,step:1,scale:1,unit:"%"})),
      div("pb-frame pb-shaderow",flag("variation","Оттенки досок"),mute(!s.variation,flag("randomShades","Случайный порядок"))),
      textureBlock("deck",s.textureSlot??0,textureTurn)),
