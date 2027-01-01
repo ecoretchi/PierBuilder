@@ -18,6 +18,8 @@ export function kitPart(p){
    rim:[0,.25,.5,.8,1,1.25,1.5],
    width:[.2,.4,.6,.85,1,1.2,1.5],
    gap:[.01,.02,.03,.04,.06,.08,.1],
+   boardEnds:[0,.005,.01,.02,.03,.05],
+   boardChance:[0,15,30,50,75,100],
    thickness:[.04,.08,.12,.18,.24,.32,.4],
    tone:[-70,-50,-30,-10,0,20,50],
    shade:[0,50,100,150,200],
@@ -41,7 +43,7 @@ export function kitPart(p){
  const cycle=(key,title,glyph,value,steps,scale=1,unit="м",shown)=>{
    const list=steps.slice().sort((a,b)=>a-b);
    const label=shown??shownOf(value,scale,unit);
-   const face=shown??shownOf(value,scale,unit==="см"||glyph==="tone"?"":unit);
+   const face=shown??shownOf(value,scale,unit==="см"||glyph==="tone"||glyph==="boardChance"?"":unit);
    let level=list[0];
    for(const step of list)if(step<=Number(value)+1e-4)level=step;
    return h("button",{className:"pb5-button pb-liftstep pb-compactstep",title:say(title)+" "+say(label)+" · нажмите для смены",

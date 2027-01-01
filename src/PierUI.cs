@@ -553,6 +553,16 @@ namespace PierBuilder
                     break;
                 case "boardTurn":style.boardTurn=!style.boardTurn;break;
                 case "turnBoards":style.turnWide=Turning?0:TurnBoards.Widest;break;
+                case "boardMix":style.boardMix=!style.boardMix;break;
+                case "boardLength":style.boardLength=v;style.Ensure();break;
+                case "boardShortest":style.boardShortest=v;style.Ensure();break;
+                case "boardEnds":style.boardEnds=v;style.Ensure();break;
+                case "boardChance":style.boardChance=Mathf.RoundToInt(v);style.Ensure();break;
+                // Both ends at once: the keys of the compact view and the slider with two knobs.
+                case "boardSizes":case "boardShorts":
+                    if(parts.Length<3||!float.TryParse(parts[2],NumberStyles.Float,CultureInfo.InvariantCulture,out float upper))return;
+                    if(parts[0]=="boardSizes"){style.boardShortest=v;style.boardLength=upper;}else{style.boardShortFrom=v;style.boardShortTo=upper;}
+                    style.Ensure();break;
                 case "textureTurn":style.textureTurn=!style.textureTurn;break;
                 case "postTextureTurn":style.Ensure();style.postTextureTurn=!style.postTextureTurn;break;
                 case "textureGrain":

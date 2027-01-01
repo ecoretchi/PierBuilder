@@ -33,11 +33,13 @@ namespace PierBuilder
         // Thinner leftovers are float noise along the cut, not boards.
         internal const float Sliver=.002f;
         // What is left of one board after the holes: convex pieces wound like the board. The board itself comes back untouched when no hole reaches it.
-        internal static List<Vector2[]> Rest(Vector2[] board,List<List<Vector2>> holes){
+        internal static List<Vector2[]> Rest(Vector2[] board,List<List<Vector2>> holes,Vector2 along=default){
             var left=new List<Vector2[]>{board};
             if(holes==null)return left;
             var length=board[board.Length-1]-board[0];
             if(board.Length>3&&(board[2]-board[1]).sqrMagnitude>length.sqrMagnitude)length=board[2]-board[1];
+            // A short board may be wider than long.
+            if(along!=Vector2.zero)length=along;
             foreach(var hole in holes){
                 if(hole==null||hole.Count<3)continue;
                 float turn=Math.Sign(Twice(hole));

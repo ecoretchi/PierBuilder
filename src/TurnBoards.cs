@@ -5,7 +5,7 @@ using UnityEngine;
 namespace PierBuilder
 {
     // Boards of a narrow walkway that turn together with it: square to every stretch or along it, and aslant only at the turn itself.
-    // Rules in docs/walkway/PRD-boards.md. Only the look of the deck: piles, areas and everything else still come from the outline.
+    // Rules in docs/prd/walkway-boards.md. Only the look of the deck: piles, areas and everything else still come from the outline.
     internal static class TurnBoards
     {
         internal struct Board
@@ -67,7 +67,7 @@ namespace PierBuilder
                 // The cut before the wedge goes through the inner corner, square to the stretch. Without a wedge the boards meet on the line between the corners.
                 cell=Trim(cell,i,true);if(cell!=null)cell=Trim(cell,i+1,false);
                 if(cell==null)return null;
-                if(across)row=Split(cell,u,style.width,row);else Split(cell,v,style.width,0);
+                if(across)row=Split(cell,u,style.width,row);else Split(cell,v,style.width,0,true);
                 Vector2[] Trim(Vector2[] piece,int k,bool first){
                     if(k==0||k==n-1)return piece;
                     if(wedge[k]){
@@ -93,7 +93,7 @@ namespace PierBuilder
                 return true;
             }
             // Cuts a piece into boards that share it evenly from one end to the other. Returns the next row.
-            int Split(Vector2[] piece,Vector2 u,float width,int from){
+            int Split(Vector2[] piece,Vector2 u,float width,int from,bool ahead=false){
                 var v=new Vector2(-u.y,u.x);float low=float.MaxValue,high=float.MinValue;
                 foreach(var q in piece){float x=Vector2.Dot(q-line[0],u);low=Math.Min(low,x);high=Math.Max(high,x);}
                 int count=Math.Max(1,(int)Math.Round((high-low+style.gap)/(width+style.gap)));
@@ -104,7 +104,7 @@ namespace PierBuilder
                     if(board!=null&&k<count-1)board=Deck.Half(board,line[0]+u*(at+each),v,1);
                     if(board==null)continue;
                     if(Twice(board)>0)Array.Reverse(board);
-                    made.Add(new Board{shape=board,along=v,row=from+k,seed=made.Count});
+                    made.Add(new Board{shape=board,along=ahead?-v:v,row=from+k,seed=made.Count});
                 }
                 return from+count;
             }

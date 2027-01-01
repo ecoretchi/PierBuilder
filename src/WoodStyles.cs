@@ -74,7 +74,7 @@ namespace PierBuilder
         internal static Style FreshWood(int wood){
             wood=Math.Max(0,Math.Min(Style.Names.Length-1,wood));
             var style=new Style{color=wood,color2=wood,color3=wood,twoBoards=false,threeBoards=false};
-            style.Ensure();
+            BoardRun.Ready(style,wood).Ensure();
             return style;
         }
 
@@ -92,6 +92,7 @@ namespace PierBuilder
                 var copy=saved[i].Copy();
                 copy.entries=null;copy.level=0;copy.overWater=Afloat.Over;copy.climb=0;
                 copy.color=i;copy.color2=i;copy.color3=i;copy.twoBoards=false;copy.threeBoards=false;
+                if(!copy.boardRun)BoardRun.Ready(copy,i);
                 copy.Ensure();
                 templates[i]=copy;
             }

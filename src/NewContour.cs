@@ -68,7 +68,7 @@ namespace PierBuilder
         // The angle and the edge under the cursor together. A corner under the cursor wins over both.
         bool HoldDrawn(Vector2 raw,Vector2 candidate,Vector2 pos,ref Vector2 q){
             int corner=PointUnder(pos,out int ring,out _,out _);
-            if(corner>=0||!HoldAngle(draft.points,Count,raw,candidate,ring>=0||OnContourEdge(draft.points,raw),out var held))return false;
+            if(corner>=0||!HoldAngle(draft.points,Count,raw,candidate,ring>=0||OnContourEdge(draft.points,raw),out var held,draft.points))return false;
             q=held;return true;
         }
         void PointInput(Mouse mouse,Vector2 pos){

@@ -191,9 +191,10 @@ namespace PierBuilder
             shapes.Clear();adding=drawFloat=false;doorPick.Clear();activeContour=0;startedFrom=-1;dragRing=-1;pathAxis.Clear();ClearHold();ClearBranch();
         }
         internal const float ContourSnap=.45f;
-        Vector2 SnapContour(Vector2 raw){
+        Vector2 SnapContour(Vector2 raw,List<Vector2> own=null){
             float best=ContourSnap*ContourSnap;var found=raw;bool hit=false;
             foreach(var part in shapes){
+                if(own!=null&&part.points==own)continue;
                 foreach(var q in part.points){
                     float d=(q-raw).sqrMagnitude;
                     if(d<best){best=d;found=q;hit=true;}

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using PierBuilder;
 using UnityEngine;
 
-// Boards of a narrow walkway that turn together with it, docs/walkway/PRD-boards.md.
+// Boards of a narrow walkway that turn together with it, docs/prd/walkway-boards.md.
 static class TurnBoardsCheck
 {
     static float Area(IList<Vector2> p){float s=0;for(int i=1;i<p.Count-1;i++){var a=p[i]-p[0];var b=p[i+1]-p[0];s+=a.x*b.y-a.y*b.x;}return Math.Abs(s)*.5f;}

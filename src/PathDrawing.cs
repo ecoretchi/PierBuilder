@@ -9,7 +9,7 @@ using Mask=Game.Tools.Snap;
 namespace PierBuilder
 {
     // The walkway mode. It shares with the contour mode only the finished contours, the cursor point and the preview:
-    // clicks, snaps, undo and finishing are its own. Rules: docs/walkway/PRD.md.
+    // clicks, snaps, undo and finishing are its own. Rules: docs/prd/walkways.md.
     public partial class PierTool
     {
         internal bool pathMode;

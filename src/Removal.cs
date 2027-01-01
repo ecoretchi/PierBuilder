@@ -24,7 +24,9 @@ namespace PierBuilder
         }
         void ApplyStyleReset(){
             style.Ensure();
-            style=new Style{turnWide=TurnBoards.Widest,card=style.card,level=style.level,overWater=style.overWater,climb=style.climb,entryWidth=style.entryWidth,park=style.park,walkWidth=style.walkWidth,tileSize=style.tileSize,entryEdge=style.entryEdge,entryT=style.entryT,openEntry=style.openEntry,entries=style.Copy().entries};
+            var fresh=new Style{turnWide=TurnBoards.Widest,card=style.card,level=style.level,overWater=style.overWater,climb=style.climb,entryWidth=style.entryWidth,park=style.park,walkWidth=style.walkWidth,tileSize=style.tileSize,entryEdge=style.entryEdge,entryT=style.entryT,openEntry=style.openEntry,entries=style.Copy().entries};
+            // A reset of a ready preset gives back the boards of its wood.
+            style=BoardRun.Ready(fresh,readyWood);
         }
         BulldozeToolSystem bulldozer;
         internal bool Removing=>confirming||m_ToolSystem.activeTool is BulldozeToolSystem;

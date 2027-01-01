@@ -3,7 +3,7 @@ import {kitPart} from "./kit.mjs";
 import {factsPart} from "./facts.mjs";
 import {contoursPart} from "./contours.mjs";
 import {presetsPart} from "./presets.mjs";
-import {boardsPart,deckSection} from "./deck.mjs";
+import {boardsPart,lengthPart,deckSection} from "./deck.mjs";
 import {toolbarPart} from "./toolbar.mjs";
 import {parkPart} from "./park.mjs";
 import {controlsPart} from "./controls.mjs";
@@ -23,7 +23,7 @@ import {h} from "./words.mjs";
 import {hover,div} from "./parts.mjs";
 
 const parts=[contoursPart,presetsPart,boardsPart,toolbarPart,parkPart,controlsPart,texturesPart,
- railsPart,furniturePart,marinaSection,doorsPart,samplesPart,supportsPart,deckSection,
+ railsPart,furniturePart,marinaSection,doorsPart,samplesPart,supportsPart,lengthPart,deckSection,
  columnsPart];
 export function Panel(){
  const t=useState(),mine=usePanel(t);

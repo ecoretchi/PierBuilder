@@ -10,6 +10,7 @@ const topics=[
   ["Строительство",[
     ["Пирс любой формы","Draw a pier of any shape","Place the points, close the outline and the deck is there.","Поставьте точки, замкните контур, и настил готов."],
     ["Дорожка","Walkways in a few clicks","Draw a line and set its width, from 1 to 14 metres.","Проведите линию и задайте ширину от 1 до 14 метров."],
+    ["Правка дорожки","Bend a walkway","Drag a corner: the whole turn follows and the width stays.","Потяните за угол: сдвинется весь поворот, ширина останется."],
     ["Привязки","Snap to what is already there","Roads, buildings, zones, right angles and 45° guide lines.","Дороги, здания, зоны, прямые углы и направляющие 45°."],
     ["Несколько контуров","Build it section by section","Join as many decks as you need into one pier.","Соедините сколько угодно настилов в один пирс."],
     ["Разная высота","Decks on different levels","Set the height of every section to the centimetre.","Высота каждой части задаётся с точностью до сантиметра."],
@@ -37,6 +38,7 @@ const topics=[
     ["Генератор текстур","Make your own wood","Grain, knots, noise, waves and sharpness, with a live preview.","Волокно, сучки, шум, волна и чёткость, результат виден сразу."],
     ["Цвета досок","Up to three board colors","Mix the woods, set the tone and shuffle the shades.","Смешайте породы, задайте тон и перемешайте оттенки."],
     ["Промежутки между досками","Mind the gap between boards","Lay them tight or let the water show through, from 1 to 10 cm.","Уложите доски плотно или оставьте просвет, от 1 до 10 см."],
+    ["Длина досок","Boards with real lengths","Set the longest and the shortest board, the gap at the ends and how much they vary.","Задайте самую длинную и самую короткую доску, щель у торцов и разброс длины."],
     ["Доски по поворотам","Boards follow the turns","The planks turn with the walkway, with a neat wedge at each corner.","Доски поворачивают вместе с дорожкой, на углах ровный клин."],
     ["Опоры","Piles and braces","Set their spacing, thickness and height, with a texture of their own.","Шаг, толщина и высота опор, и своя текстура."],
     ["Перила","Railings your way","Combine a middle rail, balusters, V and X braces, or use game fences.","Средняя перекладина, балясины, V и X или ограждения из игры."]

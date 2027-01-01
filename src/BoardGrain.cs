@@ -15,7 +15,8 @@ namespace PierBuilder
     // so the grain never runs on from one board into the next.
     internal static class BoardGrain
     {
-        internal static int Seed(int part,int row)=>unchecked(part*92821+row*68917+17);
+        // number is that of the board in its row.
+        internal static int Seed(int part,int row,int number=0)=>unchecked(part*92821+row*68917+number*49999+17);
         // For a beam or a rail, by its place to the centimetre.
         internal static int Seed(Vector3 at)=>unchecked(Mathf.RoundToInt(at.x*100)*73856093^Mathf.RoundToInt(at.y*100)*19349663^Mathf.RoundToInt(at.z*100)*83492791);
         // The direction of a board. A slanted end does not turn it, nor does an end cut to a point.

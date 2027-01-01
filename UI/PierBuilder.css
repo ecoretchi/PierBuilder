@@ -226,7 +226,15 @@
 .pb-deck .pb-boardrow { margin:6rem 0 4rem; }
 /* No taller than this: with everything open the column just fits the 360rem of the panel. */
 .pb-deck .pb-tonerow { margin:0; }
-.pb-tonerow > .pb-compactstep { width:216rem; height:26rem; margin:0 0 0 auto; justify-content:center; }
+.pb-tonerow > .pb-compactstep { flex:1 1 auto; height:26rem; margin:0 0 0 3rem; justify-content:center; }
+/* The tone and the four keys of the board length share what the colours leave, also with three of them. */
+.pb-tonerow > .pb-boardcube { flex-shrink:0; }
+.pb-deck .pb-tonerow .pb-compactstep,.pb-deck .pb-boardkeys .pb-compactstep { min-width:0; padding:0 1rem; }
+.pb-deck .pb-tonerow .pb-compactstep img,.pb-deck .pb-boardkeys .pb-compactstep img { margin:0 2rem 0 0!important; }
+.pb-deck .pb-tonerow .pb-compactstep .pb-increment,.pb-deck .pb-boardkeys .pb-compactstep .pb-increment { margin-left:2rem!important; }
+.pb-deck .pb-tonerow .pb-bars > div,.pb-deck .pb-boardkeys .pb-bars > div { width:2rem!important; }
+.pb-deck .pb-boardkeys { gap:3rem; }
+.pb-boardkeys > .pb-compactstep { flex:1 1 auto; }
 .pb-deck .pb-switchrow { margin-top:2rem; }
 .pb-shaderow { margin:2rem 0; }
 .pb-deck { width:530rem; }
@@ -284,6 +292,9 @@
 .pb5-fill { position:absolute; top:0; left:0; height:5rem; background-color:#4bc1f5; border-radius:3rem; }
 .pb5-knob { position:absolute; top:-5rem; margin-left:-7rem; }
 .pb5-mark { position:absolute; top:-4rem; width:2rem; height:13rem; margin-left:-1rem; border-radius:1rem; background-color:rgba(255,255,255,.8); pointer-events:none; }
+/* Two numbers need more room, the track gives it. */
+.pb-range .pb-rangeout { width:84rem; white-space:nowrap; }
+.pb-deck .pb-range .pb5-slider { width:139rem; }
 .pb5-slider:hover .pb5-knob { background-color:#aff1ff; }
 .pb5-readout { width:58rem; text-align:right; color:#eff7fa; font-weight:bold; }
 .pb-mode { display:flex; flex-direction:row; align-items:center; height:30rem; background-color:#228dbb; background-image:linear-gradient(180deg,#50c4ef,#1a80a9); border-radius:4rem; padding-left:8rem; margin-bottom:5rem; }

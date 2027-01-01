@@ -65,7 +65,7 @@ namespace PierBuilder
         }
         // A point held by an edge keeps its angle too: it stands where the two meet and does not slide along the edge.
         // Match(raw) has been asked before, and its answer is still there when nothing is found.
-        bool HoldAngle(List<Vector2> nodes,int index,Vector2 raw,Vector2 site0,bool onContour,out Vector2 q){
+        bool HoldAngle(List<Vector2> nodes,int index,Vector2 raw,Vector2 site0,bool onContour,out Vector2 q,List<Vector2> own){
             q=raw;
             bool onSite=site.Label!=null&&site.Axis.sqrMagnitude>.0001f;
             if(!onSite&&(site.Label!=null||!onContour))return false;
@@ -74,7 +74,7 @@ namespace PierBuilder
             if(angles.Count==0)return false;
             var axis=site.Axis;float best=float.MaxValue;int corner=-1;
             List<List<Vector2>> rings=null;
-            if(!onSite){rings=new List<List<Vector2>>();foreach(var part in shapes)if(part.points!=nodes)rings.Add(part.points);}
+            if(!onSite){rings=new List<List<Vector2>>();foreach(var part in shapes)if(part.points!=own)rings.Add(part.points);}
             bool Edge(Vector2 near,out Vector2 at,out Vector2 way){at=Match(near);way=site.Axis;return site.Label!=null;}
             foreach(var (from,dir) in angles){
                 Vector2 hit;
@@ -93,11 +93,12 @@ namespace PierBuilder
             foreach(var part in shapes)if(part.points!=own)rings.Add(part.points);
             return PathAim.Edge(rings,raw,ContourSnap,out var at,out _)&&!rings.Exists(ring=>ring.Contains(at));
         }
-        Vector2 MoveNode(int index,Vector2 raw,List<Vector2> ring=null){
+        // own: the outline the point belongs to when nodes are not it. A point does not hold on to its own contour.
+        Vector2 MoveNode(int index,Vector2 raw,List<Vector2> ring=null,List<Vector2> own=null){
             var nodes=ring??draft.points;
             diagA=diagB=-1;
             Vector2 found=Match(raw);
-            if(!grid&&HoldAngle(nodes,index,raw,found,OnContourEdge(nodes,raw),out var held))return held;
+            if(!grid&&HoldAngle(nodes,index,raw,found,OnContourEdge(own??nodes,raw),out var held,own??nodes))return held;
             if(!grid&&site.Label!=null)return found;
             var followed=Snap.Follow(nodes,index,raw,out int edgeA,out int edgeB,out bool caught);
             if(edgeA>=0||edgeB>=0){diagA=edgeA;diagB=edgeB;}
@@ -118,7 +119,7 @@ namespace PierBuilder
             }
             if(grid)delta=delta.normalized*(lengthStep*System.Math.Max(1,(int)System.Math.Round(delta.magnitude/lengthStep,System.MidpointRounding.AwayFromZero)));
             if(guides&&!grid&&diagA<0&&diagB<0)return Snap.Align(nodes,anchor+delta,out along,out across,index);
-            return SnapContour(anchor+delta);
+            return SnapContour(anchor+delta,own);
         }
     }
 }

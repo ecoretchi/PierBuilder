@@ -49,6 +49,14 @@ namespace PierBuilder
         // The way between the rows, 0 from edge to edge, and whether they begin at the edge they look at.
         public float loungerGap;
         public bool loungerEdge;
+        // The boards of a row: the longest and the shortest one, the gap between their ends, and how much some of them differ from that length. See BoardRun.
+        // An older save has none of them and opens with these.
+        public float boardLength=6,boardShortest=1,boardEnds=.01f,boardShortFrom=.1f,boardShortTo=.5f;
+        public int boardChance=30;
+        // The longest and the shortest board by turns.
+        public bool boardMix;
+        // False marks the ready presets saved before, which get the values of their wood.
+        public bool boardRun;
         internal const float MostLevel=5f;
         internal static float FitLevel(float v)=>float.IsNaN(v)||float.IsInfinity(v)?0:Math.Max(-MostLevel,Math.Min(MostLevel,(float)Math.Round(v*100)/100f));
         // What the next entrance leads down or up by: 0 the mod decides, 1 steps, 2 a ramp, 3 a ladder. The same numbers as Way.
@@ -84,6 +92,8 @@ namespace PierBuilder
             if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
             level=FitLevel(level);overWater=Afloat.Fit(overWater);
             moorStep=Afloat.FitStep(moorStep);moorHeight=Afloat.FitHeight(moorHeight);pileHeight=Afloat.FitPile(pileHeight);turnWide=TurnBoards.Fit(turnWide);
+            boardLength=BoardRun.FitLength(boardLength);boardShortest=BoardRun.FitShortest(boardShortest,boardLength);boardEnds=BoardRun.FitEnds(boardEnds);
+            boardShortFrom=BoardRun.FitError(boardShortFrom);boardShortTo=Math.Max(boardShortFrom,BoardRun.FitError(boardShortTo));boardChance=Math.Max(0,Math.Min(100,(int)Math.Round(boardChance/5.0)*5));boardRun=true;
             loungers&=7;if(loungerRows<=0)loungerRows=loungerLayout==1?2:1;loungerRows=Math.Min(Lounge.Rows,loungerRows);loungerLayout=loungerLayout==2?2:0;
             // Older saves only know whether there are umbrellas.
             parasolKinds&=7;if(!parasols)parasolKinds=0;else if(parasolKinds==0)parasolKinds=1;
@@ -369,20 +379,21 @@ namespace PierBuilder
         public int postTextureGrain=4,postTextureKnots=5,postTextureKnotSize=3,postTextureNoise=3,postTextureWave=3,postTextureSharp=3,postTexturePhoto,postTextureSlot;
         public float postTextureScale=1f;
         public int shadeSeed;
-        internal int BoardSlot(int row){
+        // The colour goes by the row and the shade by the board, number is its place in the row.
+        internal int BoardSlot(int row,int number=0){
             int boards=Boards();
             bool mixed=MixedBoards();
             bool pair=mixed&&boards==2;
             bool trio=mixed&&boards==3;
             if(variation&&randomShades){
-                int roll=ShadeRoll(row,shadeSeed);
+                int roll=ShadeRoll(unchecked(row+number*7919),shadeSeed);
                 if(trio)return (row%3)*2+roll%2;
                 if(!pair)return roll%4;
                 return (row%2==0?0:2)+roll%2;
             }
-            if(trio)return (row%3)*2+(variation?(row/3)%2:0);
-            if(!pair)return (row*13+row/3)%4;
-            return (row%2==0?0:2)+(variation?(row/2)%2:0);
+            if(trio)return (row%3)*2+(variation?(row/3+number)%2:0);
+            if(!pair)return (row*13+row/3+number*2+number/2)%4;
+            return (row%2==0?0:2)+(variation?(row/2+number)%2:0);
         }
         static int ShadeRoll(int row,int seed){
             unchecked{

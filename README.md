@@ -190,10 +190,18 @@ node tools/ReadmeShots.mjs
 
 - [Инструкции для разработчиков](AGENTS.md)
 - [Состояние работы](docs/STATUS.md)
-- [Контуры](docs/contour/PRD.md)
-- [Пешеходные дорожки](docs/walkway/PRD.md)
-- [Требования к марине](docs/PRD-marina.md)
+- [Контуры](docs/prd/contours.md)
+- [Пешеходные дорожки](docs/prd/walkways.md)
+- [Все требования (PRD)](docs/prd/README.md)
+- [Марина](docs/prd/marina.md)
+- [Коммерция и доставка](docs/prd/commerce.md)
 - [План развития марины](docs/PLAN-marina.md)
+
+## Лицензия
+
+Свой код PierBuilder распространяется по лицензии [MIT](LICENSE). При копировании сохраните уведомление об авторстве и текст лицензии.
+
+Чужие части остаются на своих условиях: Harmony и Clipper2 приходят с пакетами NuGet, значки редактора лежат в `tools/vendor/lucide/` с лицензией ISC, выбор цвета — Coloris на MIT, React для предпросмотра без игры — на лицензии React.
 
 ---
 

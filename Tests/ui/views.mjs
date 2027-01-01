@@ -25,7 +25,7 @@ const textureCard=name=>buttons(render()).find(b=>String(b.props.className||"").
 assert.ok(textureCard("Сосна"),"the deck section starts open with its texture cards");
 assert.ok(!zoneControl(render(),"spacing"),"the supports section starts closed");
 const folds=()=>buttons(render().children[1].children[2].children.filter(Boolean)[1]).filter(b=>String(b.props?.className||"").includes("pb-fold"));
-assert.deepEqual(folds().map(b=>b.props.title),["Настил и контур","Опоры и подкосы","Перила и скамейки"],"detailed view folds the deck sections");
+assert.deepEqual(folds().map(b=>b.props.title),["Настил и контур","Длина досок","Опоры и подкосы","Перила и скамейки"],"detailed view folds the deck sections");
 assert.ok(!buttons(render()).some(b=>b.props.title==="Средняя перекладина"),"Перила и скамейки starts closed");
 folds().find(b=>b.props.title==="Перила и скамейки").props.onClick();
 assert.ok(buttons(render()).some(b=>b.props.title==="Средняя перекладина"),"opening Перила и скамейки shows the rails");

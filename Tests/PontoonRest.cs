@@ -77,7 +77,7 @@ static class PontoonRest
         }
 
         // The line over the panel: what is wrong is red, what to do next is not.
-        foreach(var calm in new[]{null,"",Hints.Draw,Hints.Float,Hints.Edit,Hints.Fixed,Hints.Place,Hints.Built,Hints.Resumed,Hints.ResumedEdit,Hints.Shut,Hints.Open,Hints.Ladder+"низ висит",$"Пандусу мало места, будут ступени"})Is(!Hints.Alarm(calm),"a hint in red "+calm);
+        foreach(var calm in new[]{null,"",Hints.Draw,Hints.Float,Hints.Edit,Hints.Bend,Hints.Fixed,Hints.Place,Hints.Built,Hints.Resumed,Hints.ResumedEdit,Hints.Shut,Hints.Open,Hints.Ladder+"низ висит",$"Пандусу мало места, будут ступени"})Is(!Hints.Alarm(calm),"a hint in red "+calm);
         foreach(var bad in new[]{Afloat.Ashore,Afloat.Shoal,Afloat.Unknown,"Контуры пересекаются",Hints.NoWay+"путь перекрыт","Нужно минимум три точки"})Is(Hints.Alarm(bad),"a warning not in red "+bad);
 
         // Loungers keep to the middle: on the deck, apart, with a way on both sides.

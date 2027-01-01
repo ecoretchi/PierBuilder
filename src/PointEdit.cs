@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -16,10 +17,15 @@ namespace PierBuilder
         float holdSince;
         // The hand shakes while the button goes down, movement counts only after this.
         const float ShakeTime=.1f;
-        string EditHint=>PointsOn?Hints.Edit:Hints.Fixed;
+        string EditHint=>!PointsOn?Hints.Fixed:LineOf(activeContour)!=null?Hints.Bend:Hints.Edit;
+        // A walkway as it was when its point was taken. Null: the point moves alone.
+        List<Vector2> holdLine,holdOutline;
+        // With Alt one point of a walkway is changed by itself, and the walkway becomes a contour.
+        static bool Alone=>Keyboard.current!=null&&Keyboard.current.altKey.isPressed;
+        List<Vector2> LineOf(int ring)=>ring>=0&&ring<shapes.Count?PathBend.Line(shapes[ring]):null;
         // A point of a ready contour is on its way.
         internal bool Dragging=>holdRing>=0&&holdMoved;
-        void ClearHold(){holdRing=holdIndex=-1;holdMoved=false;}
+        void ClearHold(){holdRing=holdIndex=-1;holdMoved=false;holdLine=holdOutline=null;}
         void ClearBranch(){branchRing=branchIndex=-1;branchHover=false;}
         void EditPoints(Mouse mouse,Vector2 pos,bool blocked){
             shown=false;InsertionMark=null;ClearBranch();
@@ -42,7 +48,7 @@ namespace PierBuilder
             if(blocked)return;
             int index=PointUnder(pos,out int ring,out int slot,out var point);
             if(index>=0){branchHover=true;branchRing=ring;branchIndex=index;}
-            else if(ring>=0)InsertionMark=new Vector3(point.x,RingHeight(ring),point.y);
+            else if(ring>=0&&!AtEnd(ring,slot))InsertionMark=new Vector3(point.x,RingHeight(ring),point.y);
             if(mouse.rightButton.wasPressedThisFrame){
                 if(index>=0)RemovePoint(ring,index);
                 return;
@@ -52,14 +58,21 @@ namespace PierBuilder
                 if(!PickContour(pos))Status="Здесь нет грани. Новый контур — кнопка «+»";
                 return;
             }
+            // Said before the choice: a new drawing would put the hint over it.
+            if(index<0&&AtEnd(ring,slot)){Status="У торца дорожки точку добавляет клик с Alt, но дорожка станет обычным контуром";return;}
             // Also for the chosen one: its look may have been changed since.
             SelectContour(ring);
             if(index<0){
-                if(!InsertPoint(ring,slot,point))return;
+                if(!InsertPoint(ring,ref slot,point))return;
                 index=slot;
             }
             press=pos;holdSince=UnityEngine.Time.unscaledTime;holdMoved=false;
             holdRing=dragRing=ring;holdIndex=drag=index;
+            holdLine=Alone?null:LineOf(ring);holdOutline=holdLine==null?null:new List<Vector2>(shapes[ring].points);
+        }
+        bool AtEnd(int ring,int slot){
+            var line=Alone?null:LineOf(ring);
+            return line!=null&&PathBend.Stretch(slot-1,line.Count)<0;
         }
         // The chosen contour goes first, so on a shared border its own points are changed.
         int PointUnder(Vector2 pos,out int ring,out int slot,out Vector2 point){
@@ -70,6 +83,8 @@ namespace PierBuilder
         }
         void RemovePoint(int ring,int index){
             var nodes=shapes[ring].points;
+            var line=Alone?null:LineOf(ring);
+            if(line!=null){DropJoint(ring,index,line);return;}
             if(nodes.Count<=3){Status="Нужно минимум 3 точки";return;}
             SelectContour(ring);
             shapes[ring].style.DropPoint(nodes,index);
@@ -78,10 +93,33 @@ namespace PierBuilder
             shapes[ring].axis.Clear();
             ClearBranch();dirty=true;
         }
-        bool InsertPoint(int ring,int slot,Vector2 point){
+        void DropJoint(int ring,int index,List<Vector2> line){
+            if(line.Count<3){Status="У дорожки должны остаться две точки";return;}
+            SelectContour(ring);
+            var part=shapes[ring];
+            var made=PathBend.Drop(line,part.points,part.pathWidth,part.style,index,OtherRings(part),out var outline);
+            if(made==null)return;
+            Lay(part,made,outline);style=part.style.Copy();
+            ClearBranch();
+        }
+        // The same list stays: the panel and the overlay hold on to it.
+        void Lay(Part part,List<Vector2> line,List<Vector2> outline){
+            part.axis=line;part.points.Clear();part.points.AddRange(outline);dirty=true;
+        }
+        List<List<Vector2>> OtherRings(Part part){var rings=PathRings();rings.Remove(part.points);return rings;}
+        bool InsertPoint(int ring,ref int slot,Vector2 point){
             if(ring<0||ring>=shapes.Count||slot<=0)return false;
             var nodes=shapes[ring].points;
             if(nodes.Count>=PointLimit){Status="Максимум "+PointLimit+" точек";return false;}
+            var line=Alone?null:LineOf(ring);
+            if(line!=null){
+                if(nodes.Count+2>PointLimit){Status="Максимум "+PointLimit+" точек";return false;}
+                var made=PathBend.Add(line,nodes,shapes[ring].style,slot,point,out var outline,out slot);
+                if(made==null)return false;
+                Lay(shapes[ring],made,outline);
+                if(ring==activeContour)style=shapes[ring].style.Copy();
+                InsertionMark=null;return true;
+            }
             var a=nodes[slot-1];
             float span=(nodes[slot%nodes.Count]-a).magnitude;
             shapes[ring].style.SplitEdge(slot,span<=.0001f?.5f:(point-a).magnitude/span);
@@ -98,10 +136,23 @@ namespace PierBuilder
             var hit=ray.GetPoint(distance);
             var nodes=shapes[holdRing].points;
             if(holdIndex>=nodes.Count)return;
+            if(holdLine!=null){DragJoint(shapes[holdRing],new Vector2(hit.x,hit.z));return;}
             var q=MoveNode(holdIndex,new Vector2(hit.x,hit.z),nodes);
             if((nodes[holdIndex]-q).sqrMagnitude<=.0001f)return;
             nodes[holdIndex]=q;shapes[holdRing].axis.Clear();dirty=true;
             drag=holdIndex;dragRing=holdRing;
+        }
+        // Always from the walkway as it was taken, so a hand that rests changes nothing.
+        void DragJoint(Part part,Vector2 cursor){
+            int n=holdLine.Count,k=PathBend.Joint(holdIndex,n);
+            var near=PathBend.Around(holdLine,k,out var at);
+            var q=MoveNode(2,PathBend.Under(holdLine,holdOutline,part.pathWidth,holdIndex,cursor),near,part.points);
+            // The guides run along the side that is held.
+            int Side(int i)=>i<0?-1:holdIndex<n?at[i]:2*n-1-at[i];
+            diagA=Side(diagA);diagB=Side(diagB);along=across=-1;
+            drag=holdIndex;dragRing=holdRing;
+            if(part.axis.Count==n&&(part.axis[k]-q).sqrMagnitude<=.0001f)return;
+            if(PathBend.Move(holdLine,holdOutline,part.pathWidth,k,q,OtherRings(part),out var line,out var outline))Lay(part,line,outline);
         }
         void ShowContours(){
             if(!dirty||!PreviewDue)return;

@@ -1,6 +1,6 @@
 # Этап C · Марина
 
-[План](../../PLAN-marina.md) · [PRD](../../PRD-marina.md) · [Соединения](../B/README.md)
+[План](../../PLAN-marina.md) · [PRD](../../prd/marina.md) · [Соединения](../B/README.md)
 
 | Шаг | Результат | Статус |
 |---|---|---|

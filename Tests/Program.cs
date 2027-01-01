@@ -5,8 +5,12 @@ using PierBuilder;
 // `dotnet run --project Tests -- pontoon` runs only the newest part, all of them run without it.
 if(args.Length>0&&args[0]=="pontoon"){PontoonRest.Run();return;}
 if(args.Length>0&&args[0]=="boards"){TurnBoardsCheck.Run();return;}
+if(args.Length>0&&args[0]=="lengths"){BoardRunCheck.Run();return;}
 if(args.Length>0&&args[0]=="words"){WordsCheck.Run();return;}
+if(args.Length>0&&args[0]=="bend"){PathBendCheck.Run();return;}
 WordsCheck.Run();
+PathBendCheck.Run();
+BoardRunCheck.Run();
 static void Test(List<Vector2> p,float expected,Func<Vector2,bool> inside){
     if(Deck.Check(p)!=null)throw new Exception(Deck.Check(p));
     float area=0;int posts=0;

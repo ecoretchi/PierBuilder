@@ -36,10 +36,8 @@ namespace PierBuilder
         Grain grain,deckGrain,postGrain;
         void Cylinder(Vector2 center,float top,float radius,float depth,int sides,int color)=>
             pen.Cylinder(At(center,top),radius,depth,sides,color,BoardGrain.Seed(At(center,0)),postGrain);
-        void Solid(Vector3[] top,float depth,int color)=>Solid(top,top,top[0],BoardGrain.Seed(top[0]),depth,color);
-        // A piece of a cut board keeps the grain of the whole board, measured from the origin.
-        void Solid(Vector3[] top,Vector3[] board,Vector3 origin,int seed,float depth,int color)=>
-            pen.Solid(top,origin,BoardGrain.Length(board),seed,grain,depth,color,color==5?5:4);
+        void Solid(Vector3[] top,float depth,int color)=>
+            pen.Solid(top,top[0],BoardGrain.Length(top),BoardGrain.Seed(top[0]),grain,depth,color,color==5?5:4);
         const int brace=Span-1;
         void Beam(Vector2 a,Vector2 b,float y0,float y1,float width,float depth)=>RailBeam(a,b,y0,y1,width,depth,brace);
         void RailBeam(Vector2 a,Vector2 b,float y0,float y1,float width,float depth,int material){
@@ -170,18 +168,11 @@ namespace PierBuilder
                 // A narrow walkway with turns has boards of its own, everything under them stays the same.
                 var turned=style.Error(part.points)==null?TurnBoards.Of(part):null;
                 // Nothing of a pontoon stands on the bed, its stairs included.
-                var frame=style;
+                var frame=style;var slices=new List<(Vector2[] shape,int row)>();
                 if(part.floats){frame=style.Copy();frame.posts=false;}
                 if(style.Error(part.points)==null)
                     Deck.Generate(part.points,(a,b,c,d,row)=>{
-                        if(turned!=null)return;
-                        float y=h-.003f*(row%2);
-                        int board=style.BoardSlot(row);
-                        var whole=new[]{At(a,y),At(b,y),At(c,y),At(d,y)};
-                        int seed=BoardGrain.Seed(partIndex,row);
-                        if(open.Count==0){Solid(whole,whole,corner,seed,style.thickness,tint+board);return;}
-                        foreach(var piece in Deck.Rest(new[]{a,b,c,d},open))
-                            Solid(Array.ConvertAll(piece,q=>At(q,y)),whole,corner,seed,style.thickness,tint+board);
+                        if(turned==null)slices.Add((new[]{a,b,c,d},row));
                     },q=>{
                         if(!Passage.Stands(q,style.diameter*.5f,open))return;
                         standing.Add(q);
@@ -195,15 +186,10 @@ namespace PierBuilder
                         TimberFrame.Span(a,b,h,style,ground,Beam);
                         grain=deckGrain;
                     });
-                if(turned!=null)foreach(var board in turned){
+                // What a hole leaves of a board keeps its grain, measured from the same corner.
+                if(style.Error(part.points)==null)foreach(var board in turned!=null?BoardRun.Of(turned,style,open):BoardRun.Of(slices,part.points,style,open)){
                     float y=h-.003f*(board.row%2);
-                    var from=board.shape[0];var side=new Vector2(board.along.y,-board.along.x)*.01f;
-                    // Only tells the grain where the board runs.
-                    var grainWay=new[]{At(from,y),At(from+side,y),At(from+side+board.along,y),At(from+board.along,y)};
-                    int seed=BoardGrain.Seed(partIndex,board.seed);
-                    if(open.Count==0)Solid(Array.ConvertAll(board.shape,q=>At(q,y)),grainWay,corner,seed,style.thickness,tint+style.BoardSlot(board.row));
-                    else foreach(var piece in Deck.Rest(board.shape,open))
-                        Solid(Array.ConvertAll(piece,q=>At(q,y)),grainWay,corner,seed,style.thickness,tint+style.BoardSlot(board.row));
+                    pen.Solid(Array.ConvertAll(board.shape,q=>At(q,y)),corner,board.along,BoardGrain.Seed(partIndex,board.seed,board.number),deckGrain,style.thickness,tint+style.BoardSlot(board.row,board.number),4);
                 }
                 if(links!=null&&style.Error(part.points)==null)foreach(var link in links){
                     var flight=link.flight;

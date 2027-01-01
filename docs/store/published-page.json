@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-31T17:57:47.016Z",
+  "at": "2027-01-01T03:56:49.653Z",
   "version": "0.9.10",
   "title": "Pier Builder",
   "short": "Build custom wooden piers, boardwalks, floating pontoons and marinas with configurable decking, supports, railings and pedestrian areas.",
@@ -19,12 +19,15 @@
       "url": "https://ko-fi.com/mcgeenerman"
     }
   ],
-  "icon": "3587b1f52c0e8026",
+  "icon": "260bfab2ac7fbec7",
   "shots": [
-    "9e69d3ecea4830d5",
-    "d43dca3025794329",
-    "997d8e9026a526fa",
-    "69040b487ae02676",
-    "043e904526be4fc6"
+    "648e8630880e80bc",
+    "a4ce76f8b5c874a4",
+    "9c4b206fb36f11e5",
+    "33e099d3df5b79b6",
+    "c29370a34c1488d4",
+    "ef5fd19338ccbaa8",
+    "bcf91d191692062c",
+    "fc9041dd80b3efb7"
   ]
 }

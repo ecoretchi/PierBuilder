@@ -10,7 +10,7 @@ namespace PierBuilder
 {
     public partial class PierTool
     {
-        internal Style style=new Style();
+        internal Style style=BoardRun.Ready(new Style(),1);
         
         internal int along=-1,across=-1;
         internal bool dirty,requestFinish; public bool grid=false,magnet=true,shown,closing;

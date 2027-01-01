@@ -23,7 +23,7 @@ const state={
   ],
   style:{
     overWater:.35,moorPosts:true,guidePiles:true,pileHeight:2,moorStep:5,moorHeight:.6,loungers:1,loungerLayout:0,loungerStep:2.5,loungerRows:3,loungerTurn:0,loungerNoise:0,loungerShift:0,loungerGap:0,loungerEdge:false,parasols:true,parasolKinds:1,posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
-    color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureColor:true,rail:true,railCross:false,railParts:true,railBar:true,railBaluster:false,railV:false,railFence:"custom",
+    color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardLength:4,boardShortest:1,boardEnds:.005,boardShortFrom:.05,boardShortTo:.2,boardChance:30,boardMix:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureColor:true,rail:true,railCross:false,railParts:true,railBar:true,railBaluster:false,railV:false,railFence:"custom",
     railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,openEntry:true,entryWidth:4,climb:0,seating:1,randomSeats:true,seatSpacing:5,
     skipChance:25,park:false,walkWidth:5,tileSize:50,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0,
     textureSlot:2,postTextureTurn:false,postTextureGrain:4,postTextureKnots:5,postTextureKnotSize:3,postTextureNoise:3,postTextureWave:3,postTextureSharp:3,postTexturePhoto:0,postTextureScale:1,postTextureSlot:0,postTextureColor:true
@@ -98,7 +98,7 @@ window["cs2/api"]={
     else if(command==="cancelRemove"){state.confirming=false;state.confirmReset=false;state.deleteContour=0;}
     else if(command==="confirm"&&state.confirmReset){
       const keep={park:style.park,walkWidth:style.walkWidth,tileSize:style.tileSize};
-      Object.assign(style,{posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureColor:true,postTextureColor:true,postTextureKnotSize:3,rail:true,railCross:false,railParts:true,railBar:false,railBaluster:false,railV:false,railFence:"FenceCityParkHigh01",railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,openEntry:true,entryWidth:4,seating:1,randomSeats:true,seatSpacing:5,skipChance:25,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0},keep);
+      Object.assign(style,{posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardLength:4,boardShortest:1,boardEnds:.005,boardShortFrom:.05,boardShortTo:.2,boardChance:30,boardMix:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureColor:true,postTextureColor:true,postTextureKnotSize:3,rail:true,railCross:false,railParts:true,railBar:false,railBaluster:false,railV:false,railFence:"FenceCityParkHigh01",railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,openEntry:true,entryWidth:4,seating:1,randomSeats:true,seatSpacing:5,skipChance:25,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0},keep);
       state.confirming=false;state.confirmReset=false;
     }
     else if(command==="confirm"&&state.deleteContour){
@@ -131,7 +131,11 @@ window["cs2/api"]={
     else if(command==="twoBoards"){style.twoBoards=!style.twoBoards;if(!style.twoBoards){style.threeBoards=false;style.color2=style.color;style.color3=style.color;}}
     else if(command==="variation")style.variation=!style.variation;
     else if(command==="randomShades")style.randomShades=!style.randomShades;
+    else if(command==="boardMix")style.boardMix=!style.boardMix;
     else if(command==="boardTurn")style.boardTurn=!style.boardTurn;
+    else if(parts[0]==="boardSizes"){style.boardShortest=num;style.boardLength=Number(parts[2]);}
+    else if(parts[0]==="boardShorts"){style.boardShortFrom=num;style.boardShortTo=Number(parts[2]);}
+    else if(parts[0]==="boardLength"){style.boardLength=num;style.boardShortest=Math.min(style.boardShortest,Math.floor(num*5+.001)/10);}
     else if(command==="textureTurn")style.textureTurn=!style.textureTurn;
     else if(command==="postTextureTurn")style.postTextureTurn=!style.postTextureTurn;
     else if(command==="closeTexture"){state.textureEdit=-1;state.textureSide=null;}

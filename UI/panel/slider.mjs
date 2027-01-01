@@ -62,3 +62,58 @@ export function PierSlider({field,rest,low,value,min,max,step,scale,unit,locked,
        h("div",{className:"pb5-knob",style:{left:pos}}))),
    h("div",{className:"pb5-readout"},low&&shown<=min?low:+(shown*scale).toFixed(2)+" "+unit))
 }
+// A range with two knobs on one track, sent as one command: field:from:to. The knob nearest to the mouse is taken, and it stops at the other one.
+// The scale is stretched at its beginning, where the values that are used most lie.
+export const rangePlace=(value,max)=>Math.sqrt(Math.max(0,Math.min(1,value/max)));
+export const rangeValue=(x,left,width,max,step)=>{
+ const part=Math.max(0,Math.min(1,(x-left)/Math.max(1,width)));
+ return Number((Math.round(part*part*max/step)*step).toFixed(4));
+};
+export function RangeSlider({field,from,to,rest,max,step,shown}){
+ const [live,setLive]=R.useState(null);
+ const cleanup=R.useRef(null);
+ R.useEffect(()=>()=>{if(cleanup.current)cleanup.current()},[]);
+ const now=live||[from,to];
+ const place=value=>100*rangePlace(value,max)+"%";
+ function start(e){
+   if(e.button!==0)return;
+   e.preventDefault();e.stopPropagation();
+   if(cleanup.current)cleanup.current();
+   const rect=e.currentTarget.getBoundingClientRect();
+   if(!rect.width)return;
+   let pair=[from,to],knob=-1,last="";
+   const part=(e.clientX-rect.left)/rect.width,low=Math.abs(part-rangePlace(from,max)),high=Math.abs(part-rangePlace(to,max));
+   // Two knobs in one place: the way the mouse goes tells which of them is meant.
+   if(from!==to)knob=low<high?0:1;
+   function move(ev){
+     const next=rangeValue(ev.clientX,rect.left,rect.width,max,step);
+     if(knob<0){if(next===from)return;knob=next<from?0:1;}
+     pair=knob===0?[Math.min(next,pair[1]),pair[1]]:[pair[0],Math.max(next,pair[0])];
+     const command=field+":"+pair[0]+":"+pair[1];
+     if(command===last)return;
+     last=command;setLive(pair);send(command);
+   }
+   function clear(){
+     window.removeEventListener("mousemove",move);
+     window.removeEventListener("mouseup",end);
+     window.removeEventListener("blur",end);
+     cleanup.current=null;
+   }
+   function end(ev){
+     if(ev.type==="mouseup")move(ev);
+     clear();setLive(null);
+   }
+   cleanup.current=clear;
+   window.addEventListener("mousemove",move);
+   window.addEventListener("mouseup",end);
+   window.addEventListener("blur",end);
+   move(e);
+ }
+ return h("div",{className:"pb5-sliderow pb-range",style:row},
+   h("div",{className:"pb5-slider",onMouseDown:start,onDoubleClick:()=>send(field+":"+rest[0]+":"+rest[1])},
+     h("div",{className:"pb5-track"},
+       h("div",{className:"pb5-fill",style:{left:place(now[0]),width:100*(rangePlace(now[1],max)-rangePlace(now[0],max))+"%"}}),
+       h("div",{className:"pb5-knob",style:{left:place(now[0])}}),
+       h("div",{className:"pb5-knob",style:{left:place(now[1])}}))),
+   h("div",{className:"pb5-readout pb-rangeout"},shown(now[0],now[1])));
+}
