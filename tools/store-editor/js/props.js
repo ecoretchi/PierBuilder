@@ -1,5 +1,5 @@
 // The panel on the right: settings of what is selected.
-import {state,view,card,item,dropSelection,backgrounds,lost} from "./state.js";
+import {state,view,card,item,backgrounds,lost} from "./state.js";
 import {ico,safe} from "./dom.js";
 import {strokeLook,hasEdge,switchEdge,isPasted,hasFill,switchFill,hasRound,switchRound,hasBlur,switchBlur,textHeight,pictured,keepsRatio} from "./look.js";
 import {glowOf} from "./glow.js";
@@ -80,13 +80,13 @@ function edgeFields(entry){
 }
 export function props(){
   fillProps();
-  // First what is chosen: its type, its name and the bin. Under it the button that folds the rows.
+  // First what is chosen: its type, its name and the button that folds the rows.
   const one=state.sels.length===1?item():null,fold=foldAllPart();
   const title=one?`<span class="kind" title="${typeOf(one)[1]}">${ico(typeOf(one)[0])}</span><input data-layername type="text" maxlength="80" value="${safe(nameOf(one))}" title="Название слоя" aria-label="Название слоя">`:`<span class="many">Выбрано: ${state.sels.length}</span>`;
-  const top=state.sels.length?`<div class="proptop">${title}<button data-act="remove" class="icon" title="Удалить" aria-label="Удалить">${ico("trash-2")}</button></div>`:"";
-  // The name, the bin and the fold stay put. Only the tools under them scroll.
+  const top=state.sels.length?`<div class="proptop">${title}${fold}</div>`:"";
+  // The name and the fold stay put. Only the tools under them scroll.
   const box=document.getElementById("props"),body=box.innerHTML;
-  box.innerHTML=`<div class="propshead">${top}${fold?`<div class="foldrow">${fold}</div>`:""}</div><div class="propsbody">${body}</div>`;
+  box.innerHTML=`<div class="propshead">${top}${!top&&fold?`<div class="foldrow">${fold}</div>`:""}</div><div class="propsbody">${body}</div>`;
   markFoldAll();
 }
 function fillProps(){
@@ -377,6 +377,5 @@ document.getElementById("props").onclick=event=>{
   if(act==="uiRetake"){retake([item()]);return}
   if(act==="cover"){buildCover(event.target.closest("[data-act]"));return}
   if(act==="cancelSize"){cancelSize();return}
-  if(act==="remove")dropSelection();
   draw();
 };

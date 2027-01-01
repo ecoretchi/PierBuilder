@@ -1,5 +1,5 @@
 // Buttons above the canvas: panel, zoom, grid, align, layers, help and new elements.
-import {W,H,state,view,card,setSelection} from "./state.js";
+import {W,H,state,view,card,setSelection,dropSelection} from "./state.js";
 import {text,pair,rect,dots,light,logo} from "./items.js";
 import {setZoom,paintGrid,draw} from "./view.js";
 
@@ -40,11 +40,17 @@ export function syncTools(){
   document.getElementById("alignV").disabled=!on;
   document.getElementById("layerUp").disabled=!canShift(true);
   document.getElementById("layerDown").disabled=!canShift(false);
+  document.getElementById("dropLayer").disabled=!on;
 }
 document.getElementById("alignH").onclick=()=>alignCenter(true);
 document.getElementById("alignV").onclick=()=>alignCenter(false);
 document.getElementById("layerUp").onclick=()=>{if(canShift(true)){shiftLayer(true);draw()}};
 document.getElementById("layerDown").onclick=()=>{if(canShift(false)){shiftLayer(false);draw()}};
+document.getElementById("dropLayer").onclick=()=>{
+  if(!state.sels.length)return;
+  dropSelection();
+  draw();
+};
 
 document.getElementById("toggleLeft").onclick=()=>{
   const left=document.getElementById("left");
@@ -56,8 +62,8 @@ document.getElementById("toggleLeft").onclick=()=>{
   button.setAttribute("aria-label",button.title);
   setZoom(view.zoom);
 };
-document.getElementById("zoomOut").onclick=()=>setZoom(view.zoom-10);
-document.getElementById("zoomIn").onclick=()=>setZoom(view.zoom+10);
+document.getElementById("zoomOut").onclick=()=>setZoom(view.zoom-5);
+document.getElementById("zoomIn").onclick=()=>setZoom(view.zoom+5);
 export const helpBox=document.getElementById("help");
 function showHelp(){helpBox.hidden=false}
 export function hideHelp(){helpBox.hidden=true}
@@ -67,6 +73,7 @@ helpBox.onclick=event=>{if(event.target===helpBox)hideHelp()};
 document.getElementById("zoom").oninput=event=>setZoom(event.target.value);
 function showGridSlider(){
   const on=view.gridOn;
+  document.getElementById("gridSize").hidden=!on;
   document.getElementById("gridAlpha").hidden=!on;
   document.getElementById("gridAlphaValue").hidden=!on;
 }
@@ -98,7 +105,8 @@ document.getElementById("gridAlpha").oninput=event=>{
 document.querySelector(".stagewrap").addEventListener("wheel",event=>{
   if(!event.ctrlKey)return;
   event.preventDefault();
-  setZoom(view.zoom+(event.deltaY<0?10:-10));
+  // The wheel goes no further than the slider, only the button does.
+  setZoom(event.deltaY<0?Math.max(view.zoom,Math.min(200,view.zoom+10)):view.zoom-10);
 },{passive:false});
 // New elements are laid out for a card. On another canvas they go to its middle.
 function middle(entry){
@@ -108,3 +116,5 @@ function middle(entry){
 }
 const makers={addText:()=>text("New text",200,36,700),addPair:()=>pair("Heading","Line under the heading.",200),addRect:rect,addDots:dots,addGlow:light,addLogo:logo};
 for(const [button,make] of Object.entries(makers))document.getElementById(button).onclick=()=>{const entry=make();middle(entry);card().items.push(entry);setSelection([entry.id]);draw()};
+// The same page the listing of the mod links to.
+document.getElementById("donateBtn").onclick=()=>window.open("https://ko-fi.com/mcgeenerman","_blank","noopener");

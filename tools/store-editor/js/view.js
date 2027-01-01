@@ -204,5 +204,11 @@ export function draw(keepProps){
   else if(!state.sels.length&&current.glow?.on)showSpot(current.glow,{w:W,h:H});
   syncTools();
   if(!keepProps)props();
+  syncPropsHead();
   touched();
 }
+function syncPropsHead(){
+  const zoom=document.querySelector(".zoombar"),head=document.querySelector(".propshead");
+  if(zoom&&head)head.style.height=zoom.offsetHeight+"px";
+}
+new ResizeObserver(syncPropsHead).observe(document.querySelector(".zoombar"));

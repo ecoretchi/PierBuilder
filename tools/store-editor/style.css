@@ -2,24 +2,37 @@ html{color-scheme:dark;scrollbar-color:#35556c #0e1c28;scrollbar-width:thin}
 html,body{margin:0;height:100%;background:#101820;color:#e7eef4;font:14px/1.35 "Segoe UI",Arial,sans-serif}
 body{display:flex;flex-direction:column}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#0b1824;border-bottom:1px solid #243444}
-/* A row of cells from edge to edge, 36px and a gap of 8 or a little more. headgroups.js says in which the two groups stand. */
+/* A row of cells from edge to edge, 36px and a gap of 8 or a little more. headgroups.js says in which the groups stand. */
 .tools,.toolgroup{display:flex;gap:var(--gap,8px);align-items:center}
 .tools{position:relative;flex:1 1 0;min-width:0;height:36px}
 .toolgroup{position:absolute;top:0}
+/* What is wider than a button takes several whole cells. */
+.tools .toolgroup>*{box-sizing:border-box;flex:none;margin:0;width:calc(var(--cells,1)*(36px + var(--gap,8px)) - var(--gap,8px))}
+.tools .toolgroup>span{text-align:center;white-space:nowrap;font-size:13px}
 .glide .toolgroup:not(.dragging){transition:left .16s}
-.toolgroup.dragging{z-index:2;filter:drop-shadow(0 6px 10px #0009)}
-.toolspot{display:none;position:absolute;top:-3px;height:40px;margin-left:-3px;padding-right:4px;border:1px dashed #67dcff;border-radius:10px;background:#67dcff1f}
-.moving{background:repeating-linear-gradient(90deg,#ffffff12 0 36px,transparent 36px calc(36px + var(--gap,8px)))}
-.moving .toolspot{display:block}
+.moving>.toolgroup.dragging{z-index:30;filter:drop-shadow(0 6px 10px #0009)}
+.toolspot{position:absolute;top:-3px;height:40px;margin-left:-3px;padding-right:4px;border:1px dashed #67dcff;border-radius:10px;background:#67dcff1f}
+/* The cells, seen while a group is moved. */
+.tools{user-select:none;-webkit-user-select:none}
+.cellmark{position:absolute;top:0;width:36px;height:36px;border-radius:8px;background:#ffffff12}
+/* The second row is offered over the canvas. */
+.cellmore{position:absolute;left:-12px;right:-12px;height:52px;background:#0e1c28;border-bottom:1px solid #243444;z-index:5}
+.moving>.cellmark,.moving>.toolspot{z-index:6}
+.moving>.toolgroup,.moving>[data-locked]{z-index:7}
+/* One that is added on the way waits until its neighbours have moved over. */
+.cellmark.late{animation:cellmark .1s .16s backwards}
+@keyframes cellmark{from{opacity:0}}
+.glide .cellmark{transition:left .16s}
+.toolspot[hidden]{display:none}
+.moving #status{visibility:hidden}
 .stacked{height:auto;flex-wrap:wrap}
-.stacked .toolgroup{position:static}
+.stacked .toolgroup:not(.dragging){position:static;flex-wrap:wrap}
+.stacked [data-end]{margin-left:auto}
 .groupgrip{display:flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;background:none;color:#7f93a5;cursor:grab;touch-action:none}
-.stacked .groupgrip{cursor:default}
 .groupgrip:hover,.dragging .groupgrip{background:none;color:#fff}
 .dragging .groupgrip{cursor:grabbing}
 /* No frame around the dots: reached with Tab, they take a colour instead. */
 .groupgrip:focus-visible{outline:none;color:#67dcff}
-.history{display:flex;gap:8px;margin-left:auto}
 button,select,input,textarea{font:inherit;color:inherit}
 button{background:#1b3144;border:1px solid #35556c;border-radius:8px;padding:6px 10px;cursor:pointer}
 button:hover{background:#24445c}
@@ -28,9 +41,9 @@ main{flex:1;display:flex;min-height:0}
 aside{width:250px;background:#0e1c28;border-right:1px solid #243444;overflow:auto;padding:10px}
 aside.left[hidden]{display:none}
 aside.right{border-right:0;border-left:1px solid #243444;width:280px;display:flex;flex-direction:column;overflow:hidden;padding:0;min-height:0}
-.propshead{flex:none;padding:10px 10px 0;background:#0e1c28}
+.propshead{flex:none;box-sizing:border-box;min-height:53px;padding:0 10px;display:flex;align-items:center;background:#0e1c28;border-bottom:1px solid #243444}
 .propshead:empty{display:none}
-.propsbody{flex:1;min-height:0;overflow:auto;padding:0 10px 10px}
+.propsbody{flex:1;min-height:0;overflow:auto;padding:10px 10px 10px}
 .propshead:empty+.propsbody{padding-top:10px}
 button.icon{width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 button.icon:disabled{opacity:.38;cursor:default}
@@ -80,12 +93,14 @@ button.icon:disabled:hover{background:#1b3144}
 .cardrow .card{margin:0;flex:1;width:auto}
 .rename{flex:1;margin:0}
 .stagecol{flex:1;min-width:0;display:flex;flex-direction:column}
-.zoombar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#0e1c28;border-bottom:1px solid #243444}
-.zoombar input[type=range]{width:180px;flex:none}
-.zoombar span{min-width:48px}
-.zoombar input[type=number]{width:64px;flex:none}
-#gridAlpha{width:110px}
-#gridAlphaValue{min-width:36px}
+/* A narrow slot, not a whole cell; the mouse may be a little beside it. */
+.tools .toolgroup>.groupgrip{position:relative;width:14px}
+.groupgrip::after{content:"";position:absolute;inset:0 -4px}
+.groupgrip .ico{flex:none}
+/* A locked button keeps the first cell: no dots, nothing moves it. */
+[data-locked]{flex:none}
+.tools:not(.stacked)>[data-locked]{position:absolute;left:0;top:0}
+.zoombar{display:flex;gap:8px;padding:8px 12px;background:#0e1c28;border-bottom:1px solid #243444}
 #gridBtn.on{background:#1d6f96;border-color:#3aa7d4}
 label.check .ico{flex:none}
 .stageframe{flex:1;min-height:0;display:flex}
@@ -248,7 +263,10 @@ input[type=range]{width:100%}
 .thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .thumbs button{width:72px;height:48px;padding:0;background-size:cover;background-position:center;border-radius:6px}
 .note{color:#9bb0bf;font-size:12px;margin-top:8px}
-#status{flex:1 1 0;min-width:0;max-height:36px;line-height:18px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;text-align:right;color:#b7c9d6}
+.tools:not(.stacked)>#status{position:absolute;top:50%;transform:translateY(-50%)}
+.stacked>#status{order:9998}
+#status:empty{display:none}
+#status{flex:1 1 150px;min-width:0;max-height:36px;line-height:18px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;text-align:right;color:#b7c9d6}
 .swatches{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .swatches button{width:28px;height:28px;padding:0;border-radius:6px;border:1px solid #4a6578}
 .swatches button.on{outline:2px solid #4cc3f0}
@@ -264,14 +282,14 @@ input[type=range]{width:100%}
 .tool{margin:0 0 4px;border-radius:8px;background:#14232f}
 :not(.tool)+.tool{margin-top:10px}
 .toolhead{display:flex;align-items:center;gap:8px;padding-left:10px;border-radius:8px;background:#1b2935}
-.proptop{display:flex;gap:6px;align-items:center;margin:0 0 6px}
+.proptop{display:flex;gap:6px;align-items:center;margin:0;width:100%}
 .proptop .icon,.foldrow .icon{width:28px;height:28px;flex:none}
 .proptop .kind{flex:none;color:#4cc3f0}
 .proptop input{flex:1;min-width:0;height:28px;box-sizing:border-box;padding:2px 4px;font-weight:600;text-overflow:ellipsis}
 /* A plain title until it is clicked. */
 .proptop input:not(:focus){border-color:transparent;background:transparent;cursor:pointer}
 .proptop .many{flex:1;font-weight:600}
-.foldrow{display:flex;margin:0 0 6px}
+.foldrow{display:flex;margin:0;width:100%}
 .tool{clear:both}
 .toolhead:hover{background:#24394a}
 .toolhead input{flex:none;width:auto;margin:0}
@@ -285,3 +303,4 @@ input[type=range]{width:100%}
 .tool>.fx:disabled{opacity:.45}
 .fx:disabled :is(input,button){cursor:default}
 .tool>.fx[hidden]{display:none}
+#donateBtn{color:#ffb454}
