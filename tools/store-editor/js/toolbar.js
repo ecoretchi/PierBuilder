@@ -1,6 +1,6 @@
 // Buttons above the canvas: panel, zoom, grid, align, layers, help and new elements.
 import {W,H,state,view,card,setSelection} from "./state.js";
-import {text,rect,dots,light,logo} from "./items.js";
+import {text,pair,rect,dots,light,logo} from "./items.js";
 import {setZoom,paintGrid,draw} from "./view.js";
 
 function chosen(){
@@ -103,8 +103,8 @@ document.querySelector(".stagewrap").addEventListener("wheel",event=>{
 // New elements are laid out for a card. On another canvas they go to its middle.
 function middle(entry){
   if(!card().cover)return;
-  if(entry.kind==="text"){entry.w=Math.min(entry.w,W-entry.x*2);return}
+  if(entry.kind==="text"||entry.kind==="pair"){entry.w=Math.min(entry.w,W-entry.x*2);return}
   entry.x=Math.round((W-entry.w)/2);entry.y=Math.round((H-entry.h)/2);
 }
-const makers={addText:()=>text("New text",200,36,700),addRect:rect,addDots:dots,addGlow:light,addLogo:logo};
+const makers={addText:()=>text("New text",200,36,700),addPair:()=>pair("Heading","Line under the heading.",200),addRect:rect,addDots:dots,addGlow:light,addLogo:logo};
 for(const [button,make] of Object.entries(makers))document.getElementById(button).onclick=()=>{const entry=make();middle(entry);card().items.push(entry);setSelection([entry.id]);draw()};

@@ -37,6 +37,9 @@ namespace PierBuilder
         static readonly Color White=new Color(1,1,1,.83f);
         // Around a built pier, so the deck under it stays visible.
         static readonly Color Outline=new Color(1,1,1,.4f);
+        // Under the cursor only a hint of a line, around the choice a clearer one. Nothing else has an outline.
+        static readonly Color Faint=new Color(1,1,1,.2f);
+        static readonly Color Chosen=new Color(.12f,.92f,1,.5f);
         static readonly Color Blue=new Color(.69f,.86f,1,.95f);
         static readonly Color Green=new Color(.28f,.92f,.38f,.95f);
         static readonly Color Red=new Color(1,.28f,.19f,.95f);
@@ -60,6 +63,11 @@ namespace PierBuilder
                 var b=At(q,h);
                 Line(a,b,color,width);a=b;
             }
+        }
+        // The corners have heights of their own.
+        internal void Ring(List<Vector3> ring,Color color,float weight){
+            float width=Width(ring[0])*weight;
+            for(int i=0;i<ring.Count;i++)Line(ring[i],ring[(i+1)%ring.Count],color,width);
         }
         internal void Gate(Vector2 a,Vector2 b,float h,Color color){
             var p=At(a,h+.04f);var q=At(b,h+.04f);
@@ -128,14 +136,16 @@ namespace PierBuilder
             var selected=t.Selected;var hovered=t.Hovered;
             if(selected!=null)for(int i=0;i<selected.Borders.Count;i++)Border(selected.Borders[i],selected.Plan.Level(i),t.Removing?Red:Outline,3);
             if(hovered!=null&&hovered!=selected)
-                for(int i=0;i<hovered.Borders.Count;i++)Border(hovered.Borders[i],hovered.Plan.Level(i),t.Removing?Red:selected==null?Outline:Blue,3);
+                for(int i=0;i<hovered.Borders.Count;i++)Border(hovered.Borders[i],hovered.Plan.Level(i),t.Removing?Red:Faint,3);
             if(!t.Active||selected!=null)return;
             if(t.zonePreview!=null)
                 for(int i=0;i<t.zonePreview.boundaries.Count;i++)
                     Border(t.zonePreview.boundaries[i],t.zonePreview.boundaryLevels[i]+.05f,Green,1.4f);
             if(t.marina!=null&&!t.Dragging)Marina(t.marina,t.overBerth);
-            if(t.Placing){t.DrawEntrance(this);return;}
-            t.DrawOpenDoor(this);
+            if(t.Placing)t.DrawEntrance(this);
+            t.DrawOpenDoors(this,Chosen);
+            if(t.hoverDoor>=0&&!t.DoorChosen(t.hoverRing,t.hoverDoor))t.DrawDoor(this,t.hoverRing,t.hoverDoor,Faint,2.4f);
+            if(t.Placing)return;
             int rings=t.ShapeCount+(t.Count>0?1:0);
             for(int ring=0;ring<rings;ring++){
                 var nodes=t.Ring(ring);
@@ -144,15 +154,17 @@ namespace PierBuilder
                 float width=Width(new Vector3(nodes[0].x,level,nodes[0].y));
                 bool open=ring==t.ShapeCount;
                 bool focus=!open&&ring==(t.removingContour>=0?t.removingContour:t.activeContour);
-                var stroke=focus?(t.removingContour>=0?Red:new Color(.12f,.92f,1,1)):Blue;
-                float strokeWidth=focus?width*2.4f:width;
+                bool over=!open&&!focus&&t.hoverDoor<0&&ring==t.hoverRing;
+                var stroke=focus?(t.removingContour>=0?Red:Chosen):over?Faint:Blue;
+                bool lined=open||focus||over;
+                float strokeWidth=focus||over?width*2.4f:width;
                 bool cursor=open&&t.PointsOn&&t.shown&&!t.closing&&nodes.Count<EdgePick.Limit&&t.segment>=.3f;
                 var first=new Vector3(nodes[0].x,level,nodes[0].y)+Vector3.up*.055f;
                 var prev=first;
                 for(int i=0;i<nodes.Count;i++){
                     var p=new Vector3(nodes[i].x,level,nodes[i].y)+Vector3.up*.055f;
-                    if(i>0)Line(prev,p,stroke,strokeWidth);
-                    if(open||((t.PointsOn||i==0)&&!t.Adding)){
+                    if(i>0&&lined)Line(prev,p,stroke,strokeWidth);
+                    if(open||t.PointsOn&&!t.Adding){
                         bool ready=t.branchHover&&ring==t.branchRing&&i==t.branchIndex;
                         Point(p,ready?Color.green:Blue,width*(ready||i==0?6:5));
                     }
@@ -162,7 +174,7 @@ namespace PierBuilder
                     var p=t.top+Vector3.up*.055f;
                     Line(prev,p,Blue,width);prev=p;
                 }
-                if(!open||nodes.Count+(cursor?1:0)>=3)Line(prev,first,stroke,strokeWidth);
+                if(lined&&(!open||nodes.Count+(cursor?1:0)>=3))Line(prev,first,stroke,strokeWidth);
             }
             if(t.pathMode){
                 var axis=t.PathPoints;

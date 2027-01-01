@@ -9,6 +9,8 @@ namespace PierBuilder
         internal Style style=new Style();
         internal List<Vector2> axis=new List<Vector2>();
         internal float pathWidth;
+        // The line of a walkway that was made a contour. It can be taken back until the outline is changed. Never saved.
+        internal FormerLine former;
         // Stays with the contour through editing and saving: its boats are known by it.
         internal string id=Fresh();
         internal MarinaSettings boats=new MarinaSettings();
@@ -25,10 +27,14 @@ namespace PierBuilder
             points=new List<Vector2>(points),
             style=style==null?new Style():style.Copy(),
             axis=axis==null?new List<Vector2>():new List<Vector2>(axis),
-            pathWidth=pathWidth
+            pathWidth=pathWidth,former=former
         };
     }
 
+    internal sealed class FormerLine
+    {
+        internal List<Vector2> axis,points;
+    }
     internal sealed class Plan
     {
         internal float height;

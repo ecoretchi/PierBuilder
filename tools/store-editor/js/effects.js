@@ -1,17 +1,19 @@
 // What a layer throws around and into itself: a shadow, an outer glow and an inner glow.
 // view.js takes CSS and SVG filters from here, render.js paints the same on a canvas. A plate works with its frame, everything else with its shape.
-import {hex,strokeLook,pictured} from "./look.js";
+import {hex,strokeLook,pictured,edgeOut} from "./look.js";
 
 export const fxOf={
   shadow:()=>({on:true,color:"#000000",alpha:.55,x:0,y:18,blur:36}),
   outer:()=>({on:true,color:"#4cc3f0",alpha:.9,size:50,dense:30}),
-  inner:()=>({on:true,color:"#4cc3f0",alpha:.9,size:50,dense:30})
+  inner:()=>({on:true,color:"#4cc3f0",alpha:.9,size:50,dense:30}),
+  // A colour over a picture, only where the picture is.
+  tint:()=>({on:true,color:"#4cc3f0",alpha:.5})
 };
 export const fxLimits={alpha:[0,100],blur:[0,160],x:[-120,120],y:[-120,120],size:[2,160],dense:[0,90]};
 export const has=(entry,key)=>!!entry[key]?.on&&entry[key].alpha>0;
-export const byShape=entry=>pictured(entry)||entry.kind==="dots"||entry.kind==="text";
+export const byShape=entry=>pictured(entry)||entry.kind==="dots"||entry.kind==="text"||entry.kind==="pair";
 // A contour that is a part of the shape, or lies around it.
-const edgeOf=entry=>byShape(entry)?strokeLook(entry).stroke:0;
+const edgeOf=entry=>byShape(entry)?edgeOut(entry):0;
 const tint=fx=>hex(fx.color,fx.alpha);
 // Density: a plate grows the light by a part of its size, a shape makes the soft light stronger.
 const grown=fx=>fx.size/2*fx.dense/100;
@@ -19,7 +21,7 @@ const gain=fx=>1/(1-fx.dense/100);
 
 // A plate. The first shadow of the list lies on top. Nothing of an outer one is seen inside, a clear glass stays clean.
 export function plateShadows(entry,scale){
-  const out=[],px=value=>value*scale+"px",edge=strokeLook(entry).stroke;
+  const out=[],px=value=>value*scale+"px",edge=edgeOut(entry);
   if(has(entry,"inner"))out.push(`inset 0 0 ${px(entry.inner.size)} ${px(grown(entry.inner))} ${tint(entry.inner)}`);
   if(has(entry,"outer"))out.push(`0 0 ${px(entry.outer.size)} ${px(edge+grown(entry.outer))} ${tint(entry.outer)}`);
   if(has(entry,"shadow")){const {x,y,blur}=entry.shadow;out.push(`${px(x)} ${px(y)} ${px(blur)} ${px(edge)} ${tint(entry.shadow)}`)}
@@ -46,12 +48,17 @@ export function aroundCss(entry,scale,box,defs){
   return `url(#around-${entry.id})`;
 }
 export function insideCss(entry,scale,box,defs){
-  if(!has(entry,"inner"))return "";
+  const over=has(entry,"tint")?`<feFlood flood-color="${entry.tint.color}" flood-opacity="${entry.tint.alpha}"/><feComposite in2="SourceGraphic" operator="atop" result="art"/>`:"";
+  if(!has(entry,"inner")){
+    if(!over)return "";
+    defs.push(filter("inside-"+entry.id,4,box,over));
+    return `url(#inside-${entry.id})`;
+  }
   const fx=entry.inner;
-  defs.push(filter("inside-"+entry.id,(fx.size*1.5+edgeOf(entry))*scale+4,box,
+  defs.push(filter("inside-"+entry.id,(fx.size*1.5+edgeOf(entry))*scale+4,box,over+
     `<feComponentTransfer in="SourceAlpha" result="rest"><feFuncA type="linear" slope="-1" intercept="1"/></feComponentTransfer>`
     +soft(fx,"rest",scale,"wide")+flood(fx,"wide","light")
-    +`<feComposite in="light" in2="SourceAlpha" operator="in" result="own"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="own"/></feMerge>`));
+    +`<feComposite in="light" in2="SourceAlpha" operator="in" result="own"/><feMerge><feMergeNode in="${over?"art":"SourceGraphic"}"/><feMergeNode in="own"/></feMerge>`));
   return `url(#inside-${entry.id})`;
 }
 
@@ -97,12 +104,20 @@ export async function paintAround(ctx,entry,box,draw){
   if(has(entry,"outer"))ctx.drawImage(light(sheet,outer,false),left,top);
   ctx.drawImage(sheet,left,top);
 }
+// The colour over a picture. It is laid on a sheet of its own, so what is already on the canvas keeps its colours.
+export async function paintTint(ctx,entry,box,draw){
+  if(!has(entry,"tint"))return draw(ctx);
+  const {sheet,left,top}=await sheetOf(box,1,draw),own=sheet.getContext("2d");
+  own.setTransform(1,0,0,1,0,0);own.globalCompositeOperation="source-atop";
+  own.fillStyle=tint(entry.tint);own.fillRect(0,0,sheet.width,sheet.height);
+  ctx.drawImage(sheet,left,top);
+}
 // alpha fades the shape together with the light inside it.
 export async function paintInside(ctx,entry,box,alpha,draw){
   ctx.save();
   const inner=has(entry,"inner");
   // Faded dots must not let their own contour through, so they are faded together with it.
-  if(!inner&&!(entry.kind==="dots"&&alpha<1&&edgeOf(entry)>0)){
+  if(!inner&&!(entry.kind==="dots"&&alpha<1&&strokeLook(entry).stroke>0)){
     ctx.globalAlpha=alpha;
     await draw(ctx);
   }else{
@@ -119,7 +134,7 @@ export async function paintInside(ctx,entry,box,alpha,draw){
 }
 // frame(grow) traces the frame of the plate, larger or smaller by so much.
 export function paintPlateAround(ctx,entry,frame){
-  const edge=strokeLook(entry).stroke;
+  const edge=edgeOut(entry);
   const cast=(look,grow)=>{
     ctx.save();
     ctx.beginPath();

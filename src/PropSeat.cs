@@ -25,9 +25,12 @@ namespace PierBuilder
                 controlPoints=AccessTools.Field(typeof(ObjectToolSystem),"m_ControlPoints");
                 harmony=new Harmony("PierBuilder.PropSeat");
                 var raycast=AccessTools.Method(typeof(ToolBaseSystem),"GetRaycastResult",new[]{typeof(ControlPoint).MakeByRefType(),typeof(bool).MakeByRefType()});
+                // A press of a button asks for the point without the second answer: the right one that turns the object, the left one that places it.
+                var press=AccessTools.Method(typeof(ToolBaseSystem),"GetRaycastResult",new[]{typeof(ControlPoint).MakeByRefType()});
                 var definitions=AccessTools.Method(typeof(ObjectToolSystem),"UpdateDefinitions",new[]{typeof(Unity.Jobs.JobHandle)});
-                if(raycast==null||definitions==null||controlPoints==null)throw new InvalidOperationException("prop seat patch target missing");
+                if(raycast==null||press==null||definitions==null||controlPoints==null)throw new InvalidOperationException("prop seat patch target missing");
                 harmony.Patch(raycast,postfix:new HarmonyMethod(typeof(PropSeat),nameof(AfterRaycast)));
+                harmony.Patch(press,postfix:new HarmonyMethod(typeof(PropSeat),nameof(AfterRaycast)));
                 harmony.Patch(definitions,prefix:new HarmonyMethod(typeof(PropSeat),nameof(BeforeDefinitions)),postfix:new HarmonyMethod(typeof(PropSeat),nameof(AfterDefinitions)));
                 PierLog.Info("prop seat ready");
             }catch(Exception error){

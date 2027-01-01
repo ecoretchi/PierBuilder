@@ -9,6 +9,7 @@ import {fileURLToPath} from "node:url";
 import {shoot,sweep,uiStamp,gameFonts} from "./shoot.mjs";
 import {readVersion,readLogo,saveLogo,noteCards,buildCover,readCover,saveCover} from "./cover.mjs";
 import {describe,progress,runListing} from "./listing.mjs";
+import {keepPicture} from "./pasted.mjs";
 const root=fileURLToPath(new URL("../../",import.meta.url)),port=Number(process.argv[2])||8770;
 const store=path.join(root,"docs","store"),layout=path.join(store,"cards.json"),editor="/tools/store-editor/index.html";
 // UI, images, lang and one sample of the tests are there for the live panel.
@@ -34,12 +35,13 @@ function saveLayout(body){
  fs.renameSync(layout+".tmp",layout);
  sweep(body.toString("utf8")+JSON.stringify(readCover()));
 }
+// A card whose picture has gone keeps the JPG it was built into before: keep is the name of that file.
 // New pictures are written in full first. Old ones go only after that.
 function exportPictures(files){
  fs.mkdirSync(store,{recursive:true});
  const place=file=>path.join(store,file.name);
  try{
-  for(const file of files)fs.writeFileSync(place(file)+".tmp",Buffer.from(file.data.split(",")[1],"base64"));
+  for(const file of files)fs.writeFileSync(place(file)+".tmp",file.keep?fs.readFileSync(path.join(store,file.keep)):Buffer.from(file.data.split(",")[1],"base64"));
   for(const file of files)fs.renameSync(place(file)+".tmp",place(file));
  }finally{
   for(const file of files)fs.rmSync(place(file)+".tmp",{force:true});
@@ -53,7 +55,8 @@ http.createServer(async(req,res)=>{
   if(!own(req))return send(res,403,"forbidden","text/plain");
   const url=new URL(req.url,"http://127.0.0.1");
   if(url.pathname==="/"||url.pathname==="/tools/store-editor.html"){res.writeHead(302,{location:editor});return res.end()}
-  if(url.pathname==="/api/library")return send(res,200,JSON.stringify({ready:pictures(""),originals:pictures("originals"),hold:pictures("hold"),previous:pictures("previous")}));
+  if(url.pathname==="/api/library")return send(res,200,JSON.stringify({ready:pictures(""),originals:pictures("originals"),hold:pictures("hold"),previous:pictures("previous"),pasted:pictures("pasted")}));
+  if(url.pathname==="/api/pasted"&&req.method==="POST")return send(res,200,JSON.stringify({src:keepPicture(await read(req))}));
   if(url.pathname==="/api/cards"&&req.method==="GET"){
    if(!fs.existsSync(layout))return send(res,200,"null");
    const body=fs.readFileSync(layout,"utf8");
@@ -101,9 +104,9 @@ http.createServer(async(req,res)=>{
    const body=JSON.parse((await read(req)).toString("utf8"));
    const files=Array.isArray(body.files)?body.files:[];
    if(!files.length)return send(res,400,JSON.stringify({error:"Нет карточек для публикации"}));
-   for(const file of files)if(!safeName(file.name)||typeof file.data!=="string"||!file.data.startsWith("data:image/jpeg"))return send(res,400,JSON.stringify({error:"Неверное имя или файл: "+file.name}));
+   for(const file of files)if(!safeName(file.name)||(file.keep?!safeName(file.keep)||!fs.existsSync(path.join(store,file.keep)):typeof file.data!=="string"||!file.data.startsWith("data:image/jpeg")))return send(res,400,JSON.stringify({error:"Неверное имя или файл: "+file.name}));
    exportPictures(files);
-   noteCards(files.filter(file=>file.logo).map(file=>({file:file.name,id:String(file.card)})));
+   noteCards(files.filter(file=>file.logo).map(file=>({file:file.name,id:String(file.card),...file.keep&&{keep:true}})));
    return send(res,200,JSON.stringify({ok:true,files:files.map(file=>file.name)}));
   }
   const file=path.join(root,decodeURIComponent(url.pathname));

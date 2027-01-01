@@ -69,9 +69,9 @@ namespace PierBuilder
             var own=plan.parts[aim.part];var next=plan.parts[bank.part];
             var home=own.style.Border(own.points);var ring=next.style.Border(next.points);
             var a=ring[bank.edge];var b=ring[(bank.edge+1)%ring.Count];
-            var wish=Wish(plan,aim);if(wish==Way.Auto)wish=Facing(next,bank.edge,aim.At(0,bank.axis));
+            var wish=Wish(plan,aim);int angle=Angle(plan,aim);if(wish==Way.Auto)wish=Facing(next,bank.edge,aim.At(0,bank.axis),out angle);
             // The choice of the player comes first, and steps where a ramp has no room.
-            var groups=rise<=Flight.FlatRise+.0001f?new[]{new[]{0}}:wish==Way.Ramp?new[]{new[]{Slope},new[]{0}}:new[]{Shapes(rise,wish)};
+            var groups=rise<=Flight.FlatRise+.0001f?new List<float[]>{new[]{0f}}:Groups(rise,wish,angle);
             string why=null;float whole=aim.width,last=0;
             foreach(float share in Slims){
                 aim.width=Math.Max(Math.Min(whole,Flight.MinWidth),whole*share);
@@ -101,7 +101,7 @@ namespace PierBuilder
                     }
                 }
                 // Over the gap, else inside the own contour, else inside the other one when the two sides are parallel.
-                foreach(var shapes in groups)for(int place=0;place<3;place++)foreach(int steepness in shapes){
+                foreach(var shapes in groups)for(int place=0;place<3;place++)foreach(float steepness in shapes){
                     Flight trial;bool back=place==2;
                     if(rise<=Flight.FlatRise+.0001f){
                         if(place>0)continue;

@@ -60,7 +60,6 @@ Object.assign(paths,{
  wood:"M3 4h18v16H3zM3 9c7-5 9 5 18 0M3 15c6-5 10 5 18 0",
  variation:"M4 4h6v16H4zM10 14l6-10 5 3-7 12H9M6 17h2",
  boardLength:"M2 4h20v7H2zM2 17h20M5 14l-3 3 3 3M19 14l3 3-3 3",
- boardShortest:"M7 4h10v7H7zM2 17h6M22 17h-6M5 14l3 3-3 3M19 14l-3 3 3 3",
  boardEnds:"M1 8h7v8H1zM16 8h7v8h-7zM12 2v3M12 8v2M12 14v2M12 19v3",
  boardShort:"M2 3h15v4H2zM2 10h9v4H2zM2 17h12v4H2zM21 3v3M21 10.500v3M21 18v3",
  boardChance:"M2 3h20v5H2zM7 12h10v10H7zM10 15h.01M14 19h.01",

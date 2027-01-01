@@ -3,15 +3,14 @@ import assert from "node:assert/strict";
 import {buttons,find,game,listen,openFold,slots,still} from "./rig.mjs";
 import {RangeSlider,rangePlace,rangeValue} from "../../UI/panel/slider.mjs";
 const render=()=>slots.Game(),view=()=>buttons(render()).find(b=>b.props.className?.includes("pb-view"));
-game.state={ready:true,active:true,editing:true,style:{boardLength:4,boardShortest:1,boardEnds:.005,boardShortFrom:.05,boardShortTo:.2,boardChance:30}};
+game.state={ready:true,active:true,editing:true,style:{boardLength:4,boardEnds:.005,boardShortFrom:.05,boardShortTo:.2,boardChance:30}};
 const slider=field=>find(render(),n=>n.props?.field===field)?.props;
 if(view().props.title!=="Компактно")view().props.onClick();
 openFold("Длина досок");
-for(const [field,value,min,max,step] of [["boardLength",4,2,12,.5],["boardShortest",1,.5,2,.1],["boardEnds",.005,0,.05,.005],["boardChance",30,0,100,5]]){
+for(const [field,value,min,max,step] of [["boardLength",4,2,12,.5],["boardEnds",.005,0,.05,.005],["boardChance",30,0,100,5]]){
  const now=slider(field);assert.ok(now,"a slider for "+field);assert.deepEqual([now.value,now.min,now.max,now.step],[value,min,max,step],field);
 }
-game.state.style.boardLength=5.5;assert.equal(slider("boardShortest").max,2.7,"the shortest board is at most half of the longest");
-game.state.style.boardLength=12;assert.equal(slider("boardShortest").max,3);
+assert.equal(slider("boardShortest"),undefined,"the shortest board is always half of the longest");
 const mix=()=>buttons(render()).filter(b=>b.props.title==="Чередовать длину досок");
 for(const name of ["detailed","compact"]){
  assert.equal(mix().length,1,"one key to alternate, "+name);assert.ok(!mix()[0].props.className.includes("pb5-active"));
@@ -22,9 +21,7 @@ for(const name of ["detailed","compact"]){
 const key=title=>buttons(render()).find(b=>String(b.props.title||"").startsWith(title)).props;
 const press=(title,command)=>{key(title).onClick();assert.equal(game.events.at(-1),command);};
 const look=game.state.style;
-look.boardLength=4;press("Мин. и макс. длина доски","boardSizes:1.5:5");
-look.boardShortest=3;look.boardLength=12;press("Мин. и макс. длина доски","boardSizes:1:3");
-look.boardShortest=2;look.boardLength=4.5;press("Мин. и макс. длина доски","boardSizes:1.5:5");
+look.boardLength=4;press("Макс. длина доски","boardLength:5");look.boardLength=12;press("Макс. длина доски","boardLength:3");look.boardLength=4.5;press("Макс. длина доски","boardLength:5");
 press("Щель у торцов","boardEnds:0.01");look.boardEnds=.05;press("Щель у торцов","boardEnds:0");
 press("Погрешность длины","boardShorts:0.1:0.5");look.boardShortFrom=.5;look.boardShortTo=2;press("Погрешность длины","boardShorts:0:0.1");
 look.boardShortTo=10;press("Погрешность длины","boardShorts:0:0.1");

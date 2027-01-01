@@ -29,6 +29,7 @@ namespace PierBuilder
             updateSystem.UpdateBefore<PierBulldoze,ToolSystem>(SystemUpdatePhase.MainLoop);
             updateSystem.UpdateAt<PierTool>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAfter<PierPropLift,Game.Common.ModificationBarrier1>(SystemUpdatePhase.Modification1);
+            updateSystem.UpdateAfter<PierPropParts,Game.Common.ModificationBarrier2B>(SystemUpdatePhase.Modification2B);
             updateSystem.UpdateBefore<PierRoutesOn,TrafficRoutesSystem>(SystemUpdatePhase.Modification2);updateSystem.UpdateAfter<PierRoutesOff,TrafficRoutesSystem>(SystemUpdatePhase.Modification2);
             updateSystem.UpdateAt<PierSpotSweep>(SystemUpdatePhase.ModificationEnd);
             updateSystem.UpdateAt<PierOverlay>(SystemUpdatePhase.Rendering);

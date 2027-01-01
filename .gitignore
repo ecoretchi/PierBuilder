@@ -3,5 +3,8 @@ obj/
 Tests/bin/
 Tests/obj/
 
+# Pictures pasted into the store editor.
+/docs/store/pasted/
+
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/

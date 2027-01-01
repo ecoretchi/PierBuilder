@@ -25,7 +25,7 @@ export function doorsPart(p){
    return div("pb-doorset",
      h("div",{className:"pb-doorline",...doorTip(many?who+" · настройка идёт на все выбранные":who+" · "+doorNote(item))},h("strong",null,who),div("pb-doornote",many?(sameWidth?"":"ширина разная"):item.missed?item.note:doorFact(item))),
      div("pb-doorline",...doorWays.map((name,way)=>h("button",{key:way,title:who+": "+name.toLowerCase(),className:"pb5-button pb-doorpick"+(sameWay&&item.way===way?" pb5-active":""),
-       onClick:()=>send("doorWay:"+i+":"+way),...doorTip(way===0?"Авто"+where+": до 1,8 м ступени, выше пандус":way===1?"Ступени"+where:way===2?"Пандус"+where+", а где он не помещается — ступени":"Вертикальная лестница"+where+", жители по ней не ходят")},icon(["auto","stairs","ramp","ladder"][way],25))),
+       onClick:()=>send("doorWay:"+i+":"+way),...doorTip(way===0?"Авто"+where+": до 1,8 м ступени, выше пандус":way===1?"Ступени"+where:way===2?"Пандус"+where+". Где он не помещается, станет круче, до 25°, а если и так тесно — ступени":"Вертикальная лестница"+where+", жители по ней не ходят")},icon(["auto","stairs","ramp","ladder"][way],25))),
        // Nothing to put rails on, no tick.
        own.some(d=>d.railable)&&div("pb-doorspace"),
        own.some(d=>d.railable)&&h("button",{className:"pb-tick"+(railed?" pb-ticked":""),title:who+": перила",onClick:()=>send("doorRail:"+i+":"+(railed?0:1)),
@@ -36,6 +36,8 @@ export function doorsPart(p){
        h(PierSlider,{key:"doorShift"+i,field:"doorShift:"+i,rest:0,value:t.doors[movable].shift,min:0,max:100,step:10,scale:1,unit:"%"}),
        h("button",{className:"pb5-button pb-shiftauto"+(own.some(d=>d.movable&&d.shifted)?"":" pb5-active"),title:who+": место перехода выбирает мод",onClick:()=>send("doorShift:"+i+":-1"),
          ...doorTip("Мод сам выбирает место: сначала верхний настил, потом нижний")},"Авто")),
+     // A gangway to a pontoon has no angle of its own.
+     own.some(d=>d.way===2&&d.angle>0)&&h("div",{className:"pb-doorline pb-doorwidth pb-doorangle",...doorTip("Угол пандуса"+where+". Если пандус не помещается, мод сделает его круче, но не больше 25°")},text("Угол пандуса"),h(PierSlider,{key:"doorAngle"+i,field:"doorAngle:"+i,rest:11,value:(own.find(d=>d.way===2&&d.angle>0)).angle,min:5,max:25,step:1,scale:1,unit:"°"})),
      // Only where a ladder stands or is asked for.
      item.length>0&&own.some(d=>d.way===3||d.kind==="ladder")&&h("div",{className:"pb-doorline pb-doorwidth pb-doorladder",...doorTip("Наибольшая длина лестницы"+where+". Если до низа дальше, она висит в воздухе")},text("Длина до"),h(PierSlider,{key:"doorLadder"+i,field:"doorLadder:"+i,rest:2.5,value:item.length,min:1,max:10,step:.5,scale:1,unit:"м"})));
  };

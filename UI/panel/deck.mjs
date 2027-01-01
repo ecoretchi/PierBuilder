@@ -27,8 +27,8 @@ export function boardsPart(p){
     h("button",{title:"Готово",className:"pb5-button pb-boardok",onClick:()=>setBoardPick(-1)},icon("check",12))));
  return {boards,boardCube,picked,palette};
 }
-// Both ends of a range with one key: the shortest and the longest board in metres, the error in metres from and to.
-const boardSizes=[[1,3],[1,4],[1.5,5],[1,6],[2,8],[3,12]],boardShorts=[[0,.1],[.05,.2],[.1,.5],[.3,1],[.5,2]];
+// Both ends of the error with one key, in metres.
+const boardShorts=[[0,.1],[.05,.2],[.1,.5],[.3,1],[.5,2]];
 // The length of the boards in a row: sliders of their own section, or keys beside the tone of the wood.
 export function lengthPart(p){
  const {s,setHint,cycle,compactSteps,stepBars,fold,compact}=p;
@@ -42,17 +42,16 @@ export function lengthPart(p){
      onClick:()=>send(key+":"+next[0]+":"+next[1]),onMouseEnter:()=>setHint(title+" · нажмите для смены"),onMouseLeave:()=>setHint("")},
      icon(glyph,16),div("pb-bars",...stepBars(level,list.map((_,i)=>i))),div("pb-increment",face));
  };
- const boardKeys=()=>[range("boardSizes","Мин. и макс. длина доски","boardLength",boardSizes,s.boardShortest,s.boardLength,1,"м"),
+ const boardKeys=()=>[cycle("boardLength","Макс. длина доски","boardLength",s.boardLength,compactSteps.boardLength),
    cycle("boardEnds","Щель у торцов","boardEnds",s.boardEnds,compactSteps.boardEnds,100,"см"),
    range("boardShorts","Погрешность длины","boardShort",boardShorts,s.boardShortFrom,s.boardShortTo,100,"см"),
    cycle("boardChance","Шанс погрешности","boardChance",s.boardChance,compactSteps.boardChance,1,"%")];
  const slider=(key,title,glyph,min,max,step,scale,unit,rest)=>setting(caption(glyph,title),
    h(PierSlider,{key,field:key,rest,value:s[key],min,max,step,scale,unit}));
  const boardMix=h("button",{title:"Чередовать длину досок",className:"pb5-button pb-boardturn"+(s.boardMix?" pb5-active":""),onClick:()=>send("boardMix"),
-   onMouseEnter:()=>setHint("В каждом ряду по очереди доска макс. и мин. длины"),onMouseLeave:()=>setHint("")},icon("boardMix",18));
+   onMouseEnter:()=>setHint("Макс. и мин. доска по очереди, стыки соседних рядов не совпадают"),onMouseLeave:()=>setHint("")},icon("boardMix",18));
  const lengths=compact?null:fold(5,"Длина досок",div("pb-boardturns",boardMix),"",
    slider("boardLength","Макс. длина доски","boardLength",2,12,.5,1,"м",6),
-   slider("boardShortest","Мин. длина доски","boardShortest",.5,Math.min(3,Math.floor(s.boardLength*5+.001)/10),.1,1,"м",1),
    slider("boardEnds","Щель у торцов","boardEnds",0,.05,.005,100,"см",.01),
    setting(caption("boardShort","Погрешность длины"),h(RangeSlider,{key:"boardShorts",field:"boardShorts",from:s.boardShortFrom,to:s.boardShortTo,rest:[.1,.5],max:10,step:.05,
      // Metres from one metre on: in centimetres both ends would not fit beside the track.

@@ -2,8 +2,18 @@
 import {canvasUrl} from "./png.mjs";
 import {h} from "./words.mjs";
 import {warpKnotGrain,woodKnot,woodNoise} from "../PierBuilderKnotGrain.mjs";
-export const presetTextures=[{name:"Мелкое",preset:true,photo:1,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:2,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:0,grain:3,knots:4,knotSize:3,noise:4,wave:3,sharp:4,scale:1},{name:"Кедр",preset:true,photo:0,grain:2,knots:2,knotSize:3,noise:2,wave:4,sharp:3,scale:1},{name:"Тик",preset:true,photo:0,grain:3,knots:1,knotSize:3,noise:5,wave:2,sharp:3,scale:1},{name:"Ясень",preset:true,photo:0,grain:1,knots:0,knotSize:3,noise:2,wave:5,sharp:4,scale:1}];
+export const presetTextures=[{name:"Мелкое",preset:true,photo:1,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:2,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Причал 1",preset:true,photo:3,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Причал 2",preset:true,photo:4,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Сосна",preset:true,photo:0,grain:4,knots:5,knotSize:3,noise:3,wave:3,sharp:3,scale:1},{name:"Дуб",preset:true,photo:0,grain:3,knots:4,knotSize:3,noise:4,wave:3,sharp:4,scale:1},{name:"Кедр",preset:true,photo:0,grain:2,knots:2,knotSize:3,noise:2,wave:4,sharp:3,scale:1},{name:"Тик",preset:true,photo:0,grain:3,knots:1,knotSize:3,noise:5,wave:2,sharp:3,scale:1},{name:"Ясень",preset:true,photo:0,grain:1,knots:0,knotSize:3,noise:2,wave:5,sharp:4,scale:1}];
 const textureSrc=card=>card.photo===1?"woodFine.jpg":card.photo===2?"woodOak.jpg":"";
+// The woods of the game have no file in the mod, the game sends their pictures, src/GameWood.cs.
+let sent={raw:null,pictures:{}};
+export const takePictures=raw=>{
+ if(raw===sent.raw)return;
+ let pictures=null;
+ try{pictures=(typeof raw==="string"?JSON.parse(raw):raw)?.pictures}catch{}
+ sent={raw,pictures:pictures||{}};
+};
+const gameWood=card=>card.photo>=3;
+export const textureShown=card=>!gameWood(card)||!!sent.pictures[card.photo];
 export const woodColors=[0xE3BE8A,0xAB7749,0x865332,0x593728,0x9D9485,0x485055,0xC56A3C,0xF0E0C4];
 export const boardPaint=(style,posts)=>{
  const look=style||{};
@@ -16,6 +26,7 @@ export const boardPaint=(style,posts)=>{
  return [r*shade,g*shade,b*shade];
 };
 export const texturePreview=(card,tint)=>{
+ if(gameWood(card))return textureShown(card)?{src:sent.pictures[card.photo],gen:false,color:!tint}:null;
  const file=textureSrc(card);
  if(file)return {src:"coui://ui-mods/images/pierbuilder/"+file,gen:false,color:!tint};
  const map=woodMap(card,tint);

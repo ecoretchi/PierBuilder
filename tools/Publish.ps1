@@ -30,10 +30,20 @@ if ($PageOnly) {
     $Changelog = $last.changelog
     $GameVersion = $last.gameVersion
 }
+# What is new comes from the section of this version, the same way the store editor reads it.
+if (-not $PageOnly -and -not $Changelog) {
+    $news = Join-Path $root 'docs\store\whats-new.md'
+    if (Test-Path -LiteralPath $news) {
+        foreach ($part in @([regex]::Split((Get-Content -LiteralPath $news -Raw -Encoding UTF8).Replace("`r`n", "`n"), '(?m)^## ') | Select-Object -Skip 1)) {
+            $title, $text = $part -split "`n", 2
+            if ($title.Trim() -eq $version) { $Changelog = "$text".Trim(); break }
+        }
+    }
+}
 $config.Publish.ModVersion.SetAttribute('Value', $version)
 if ($GameVersion) { $config.Publish.GameVersion.SetAttribute('Value', $GameVersion) }
 if ($Changelog) { $config.Publish.ChangeLog.SetAttribute('Value', $Changelog) }
-if (($Publish -or $PageOnly) -and $modId -and -not $Changelog) { throw 'Specify -Changelog for a new version.' }
+if (($Publish -or $PageOnly) -and $modId -and -not $Changelog) { throw "Write what is new in docs/store/whats-new.md, section ## $version." }
 
 function Invoke-Checked([string]$Executable, [string[]]$Arguments) {
     & $Executable @Arguments

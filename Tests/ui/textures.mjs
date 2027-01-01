@@ -27,6 +27,19 @@ const hoverTexture=(name,left,width)=>{
  const block={offsetWidth:320,getBoundingClientRect:()=>({left:0,width:320})};
  card.props.onMouseEnter({currentTarget:{offsetWidth:26,getBoundingClientRect:()=>({left,width}),closest:()=>block}});
 };
+{
+ // The woods of the game are in the row only once the game has sent their pictures.
+ const wharf=name=>buttons(slots.Game()).find(b=>b.props.title===name);
+ assert.ok(!wharf("Причал 1")&&!wharf("Причал 2"),"no card without a picture");
+ game.state.pictures={3:"data:image/png;base64,AAAA"};
+ assert.ok(wharf("Причал 1")&&!wharf("Причал 2"),"one picture, one card");
+ assert.ok(JSON.stringify(wharf("Причал 1")).includes("base64,AAAA"),"the card shows the picture of the game");
+ wharf("Причал 1").props.onClick();
+ assert.equal(game.events.at(-1),"pickTexture:deck:2");
+ delete game.state.pictures;
+ assert.ok(!wharf("Причал 1"));
+ console.log("PASS the woods of the game");
+}
 hoverTexture("Мелкое",0,26);
 assert.ok(JSON.stringify(slots.Game()).includes("pb-texturetip")&&JSON.stringify(slots.Game()).includes("woodFine.jpg"),"hovering a file texture shows the larger map");
 assert.ok(!JSON.stringify(slots.Game()).includes("pb-texturetipgen"),"file texture hover keeps the full map size");
@@ -40,13 +53,13 @@ textureCard(slots.Game(),"Мелкое").props.onClick();
 assert.equal(game.events.at(-1),"pickTexture:deck:0");
 game.state.style.textureSlot=0;game.state.style.texturePhoto=1;
 textureCard(slots.Game(),"Ясень").props.onClick();
-assert.equal(game.events.at(-1),"editTexture:deck:6");
-game.state.textureEdit=6;game.state.style.textureSlot=6;game.state.style.texturePhoto=0;
+assert.equal(game.events.at(-1),"editTexture:deck:8");
+game.state.textureEdit=8;game.state.style.textureSlot=8;game.state.style.texturePhoto=0;
 assert.ok(JSON.stringify(slots.Game()).includes("Волокно"),"clicking a generator texture opens the third-column settings");
 assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Сбросить до дефолта"),"the open generator preset can reset to its default");
 assert.ok(!buttons(slots.Game()).some(b=>b.props.title==="Удалить текстуру"),"a ready generator preset has no delete icon");
 buttons(slots.Game()).find(b=>b.props.title==="Сбросить до дефолта").props.onClick();
-assert.equal(game.events.at(-1),"resetTexture:deck:6");
+assert.equal(game.events.at(-1),"resetTexture:deck:8");
 buttons(slots.Game()).find(b=>b.props.title==="Закрыть").props.onClick();
 assert.equal(game.events.at(-1),"closeTexture");
 game.state.textureEdit=-1;

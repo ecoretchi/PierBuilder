@@ -19,6 +19,9 @@ namespace PierBuilder
             return Hit(objects,origin,direction,out var pier,out _,out _)?pier:null;
         }
 
+        // Something the ray meets before the deck, or that lies on it. What is under the deck does not count.
+        internal static bool Before(Vector3 origin,Vector3 met,float deck)=>Vector3.Distance(origin,met)<deck+.1f;
+
         internal static bool Hit(IEnumerable<Pier> objects,Vector3 origin,Vector3 direction,out Pier pier,out Vector3 point,out float distance){
             pier=null;point=default;distance=float.MaxValue;
             if(System.Math.Abs(direction.y)<.00001f)return false;

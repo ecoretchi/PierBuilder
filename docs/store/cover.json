@@ -2,7 +2,8 @@
  "stroke": {
   "stroke": 7,
   "strokeColor": "#009dff",
-  "strokeAlpha": 0.54
+  "strokeAlpha": 0.7,
+  "edgeIn": false
  },
  "items": [
   {

@@ -3,7 +3,7 @@ import {div,text} from "./parts.mjs";
 import {h} from "./words.mjs";
 import {FoldScroll} from "./scroll.mjs";
 export function samplesPart(p){
- const {compact,sampleShut,t,setSampleShut,foldHead,openSample,contours,chosen,doors,doorsMany,saved,savedLabel,boards,boardLabel,s,woodLabel,styleCards,
+ const {compact,sampleShut,t,setSampleShut,foldHead,openSample,contours,line,chosen,doors,doorsMany,saved,savedLabel,boards,boardLabel,s,woodLabel,styleCards,
   railView}=p;
  const openSamples=[];
  const sampleFold=(title,aside,...body)=>{
@@ -16,7 +16,7 @@ export function samplesPart(p){
    return [foldHead(title,open,open?close:()=>openSample(title),"",aside),open?div("pb-foldbody",...body):null];
  };
  const samples=[
-   ...(contours?sampleFold("Понтоны и контуры",null,contours,chosen?.note&&!t.adding&&div("pb-note pb-warning",chosen.note)):[]),
+   ...(contours?sampleFold("Понтоны и контуры",null,contours,line,chosen?.note&&!t.adding&&div("pb-note pb-warning",chosen.note)):[]),
    ...(doors?sampleFold("Входы",doorsMany,...doors):[]),
    ...sampleFold("Пресеты",h("div",{className:"pb-samplename"},text(t.styleSlot>=0&&saved[t.styleSlot]?savedLabel(saved[t.styleSlot]):(boards>1?boardLabel(s):woodLabel(s.color)),"#5ad5fc")),
    div("pb-stylerow",div("pb-styles",div("pb-styleitems",...styleCards)))),

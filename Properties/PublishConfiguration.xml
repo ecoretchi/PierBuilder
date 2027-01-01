@@ -37,7 +37,7 @@ Thank you for your support!
   </LongDescription>
   <Thumbnail Value="Properties/Thumbnail.png" />
   <Tag Value="Code Mod" />
-  <ModVersion Value="0.9.10" />
+  <ModVersion Value="0.9.11" />
   <GameVersion Value="1.7.0f1" />
   <ChangeLog Value="Initial Paradox Mods release." />
   <ExternalLink Type="github" Url="https://github.com/ecoretchi/PierBuilder" />

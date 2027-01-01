@@ -18,15 +18,15 @@ namespace PierBuilder
         // Lamps and signs are thinner than this, people walk around them.
         const float Thin=.6f;
 
-        internal void Around(IEnumerable<Vector2> exits,float lowest,float highest,System.Func<Vector2,float> ground,Site site){
+        internal void Around(List<Vector2> exits,List<float> far,float lowest,float highest,System.Func<Vector2,float> ground,Site site){
             site.lanes=new List<Lane>();site.roads=new List<List<Vector2>>();site.obstacles=new List<List<Vector2>>();
             // The game's index of lanes holds only those with a model of their own, such as markings. Those people walk
             // and cars drive on are listed by the roads, crossings and buildings they belong to.
             var tree=roads.GetNetSearchTree(true,out var jobs);jobs.Complete();
             var things=objects.GetStaticSearchTree(true,out jobs);jobs.Complete();
             var nets=new HashSet<Entity>();var regions=new List<Bounds2>();hits.Clear();
-            foreach(var exit in exits){
-                float reach=Stairs.Reach+Flight.Clear+2;
+            for(int i=0;i<exits.Count;i++){
+                var exit=exits[i];float reach=far[i]+Flight.Clear+2;
                 var at=new float2(exit.x,exit.y);var region=new Bounds2(at-reach,at+reach);regions.Add(region);
                 var near=new Nearby{ids=nets,region=region};tree.Iterate(ref near);
                 near=new Nearby{ids=hits,region=region};things.Iterate(ref near);
@@ -108,18 +108,18 @@ namespace PierBuilder
             bool known=waters.Loaded&&surface.isCreated&&surface.hasDepths;
             site.dry=q=>known?WaterUtils.SampleDepth(ref surface,new float3(q.x,plan.height,q.y))<.05f:(bool?)null;
             site.water=q=>known?WaterUtils.SampleHeight(ref surface,ref land,new float3(q.x,plan.height,q.y)):float.NaN;
-            var exits=Stairs.Exits(plan);
+            var exits=Stairs.Exits(plan,out var far);
             if(exits.Count>0){
                 float low=float.MaxValue,high=float.MinValue;
                 var key=new System.Text.StringBuilder();
                 foreach(var part in plan.parts){float level=plan.Level(part);low=Mathf.Min(low,level);high=Mathf.Max(high,level);}
                 // Half a metre is less than the margin around the region.
-                foreach(var q in exits)key.Append(Mathf.RoundToInt(q.x*2)).Append(',').Append(Mathf.RoundToInt(q.y*2)).Append(';');
+                for(int i=0;i<exits.Count;i++)key.Append(Mathf.RoundToInt(exits[i].x*2)).Append(',').Append(Mathf.RoundToInt(exits[i].y*2)).Append(',').Append(Mathf.RoundToInt(far[i])).Append(';');
                 key.Append(Mathf.RoundToInt(low)).Append(',').Append(Mathf.RoundToInt(high));
                 string name=key.ToString();
                 if(now||around==null||name!=aroundKey||UnityEngine.Time.frameCount-aroundFrame>Fresh){
                     around=new Site();aroundKey=name;aroundFrame=UnityEngine.Time.frameCount;
-                    this.site.Around(exits,low-Stairs.Most,high,site.ground,around);
+                    this.site.Around(exits,far,low-Stairs.Most,high,site.ground,around);
                 }
                 site.lanes=around.lanes;site.roads=around.roads;site.obstacles=new List<List<Vector2>>(around.obstacles);
                 // Other piers are the mod's own, the game does not list them.

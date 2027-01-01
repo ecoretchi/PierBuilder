@@ -49,13 +49,15 @@ namespace PierBuilder
             int index=PointUnder(pos,out int ring,out int slot,out var point);
             if(index>=0){branchHover=true;branchRing=ring;branchIndex=index;}
             else if(ring>=0&&!AtEnd(ring,slot))InsertionMark=new Vector3(point.x,RingHeight(ring),point.y);
+            // A click here is for the point or the edge.
+            if(ring>=0){hoverRing=ring;hoverDoor=-1;}
             if(mouse.rightButton.wasPressedThisFrame){
                 if(index>=0)RemovePoint(ring,index);
                 return;
             }
             if(!mouse.leftButton.wasPressedThisFrame)return;
             if(ring<0){
-                if(!PickContour(pos))Status="Здесь нет грани. Новый контур — кнопка «+»";
+                if(!PickUnder(pos))Status="Здесь нет грани. Новый контур — кнопка «+»";
                 return;
             }
             // Said before the choice: a new drawing would put the hint over it.

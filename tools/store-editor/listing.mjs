@@ -10,6 +10,14 @@ import {readVersion,staleCards,writeWhole} from "./cover.mjs";
 const root=fileURLToPath(new URL("../../",import.meta.url)),store=path.join(root,"docs","store");
 const template=path.join(root,"Properties","PublishConfiguration.xml"),released=path.join(store,"published.json");
 const sentPage=path.join(store,"published-page.json"),icon=path.join(root,"images","PierBuilder-logo-version.png");
+// What is new, a section for every version. The only place the words of a release come from.
+const news=path.join(store,"whats-new.md");
+export function newsOf(version){
+  if(!fs.existsSync(news))return "";
+  const parts=fs.readFileSync(news,"utf8").replaceAll("\r\n","\n").split(/^## /m).slice(1);
+  const own=parts.find(part=>part.split("\n",1)[0].trim()===version);
+  return own?own.slice(own.split("\n",1)[0].length).trim():"";
+}
 const shots=()=>fs.readdirSync(store).filter(name=>/\.jpg$/i.test(name)).sort();
 // Everything the mod is built from and tested with.
 const sources=["src","UI","lang","Tests","images/pierbuilder","PierBuilder.csproj"];
@@ -21,7 +29,7 @@ function* filesOf(place){
 // Changes with anything that would be sent. Only what has been checked and shown may be sent.
 function ticket(order){
   const sum=createHash("sha256").update(JSON.stringify([readVersion(),order.mode,order.changelog,order.gameVersion]));
-  const files=[...shots().map(name=>path.join(store,name)),path.join(store,"logo.json"),path.join(store,"cover.json"),template,released];
+  const files=[...shots().map(name=>path.join(store,name)),path.join(store,"logo.json"),path.join(store,"cover.json"),template,released,news];
   if(order.mode==="release")for(const place of sources)files.push(...filesOf(path.join(root,place)));
   for(const file of files)sum.update(path.relative(root,file)).update(fs.existsSync(file)?fs.readFileSync(file):"");
   return sum.digest("hex");
@@ -61,11 +69,12 @@ export function describe(){
   const releaseTrouble=!id&&last?"Мод уже публиковали, но номера в проекте нет. Впишите его в ModId в Properties/PublishConfiguration.xml."
     :id&&!last?"Нет записи о последнем выпуске: docs/store/published.json."
     :id&&!newer(version,last.version)?`Версия ${last.version} уже опубликована, а в проекте ${version}. Для нового выпуска поднимите версию в PierBuilder.csproj.`
+    :!newsOf(version)?`В docs/store/whats-new.md нет раздела «## ${version}» с текстом. Напишите там, что нового.`
     :pictures;
   const note=names.length&&fs.existsSync(layout)&&fs.statSync(layout).mtimeMs>Math.min(...built)+5000?"Раскладку сохраняли после сборки карточек. Если вы меняли карточки, соберите их заново.":"";
   const sent=fs.existsSync(sentPage)?JSON.parse(fs.readFileSync(sentPage,"utf8")):null;
   // An update of the page repeats the changelog and the game version of the last release.
-  return {version,id,...wordsOf(page),last,sent,icon:print(icon),trouble:{page:pageTrouble,release:releaseTrouble},note,shots:names.map((name,i)=>({name,hash:print(path.join(store,name)),url:`/docs/store/${name}?${Math.round(built[i])}`}))};
+  return {version,id,news:newsOf(version),...wordsOf(page),last,sent,icon:print(icon),trouble:{page:pageTrouble,release:releaseTrouble},note,shots:names.map((name,i)=>({name,hash:print(path.join(store,name)),url:`/docs/store/${name}?${Math.round(built[i])}`}))};
 }
 let running=false,checked="",parts=[];
 // The publisher names the account. It has no business in a window that may be on a screenshot.
@@ -85,8 +94,8 @@ function script(send,order){
 }
 function orderOf(raw){
   if(raw.mode!=="release")return {mode:"page",changelog:"",gameVersion:""};
-  const changelog=String(raw.changelog||"").replaceAll("\r\n","\n").trim(),gameVersion=String(raw.gameVersion||"").trim();
-  if(!changelog)throw new Error("Напишите, что нового в этой версии");
+  const changelog=newsOf(readVersion()),gameVersion=String(raw.gameVersion||"").trim();
+  if(!changelog)throw new Error("В docs/store/whats-new.md нет раздела этой версии");
   if(changelog.length>8000)throw new Error("Список изменений слишком длинный");
   if(!/^\d[\w.*]*$/.test(gameVersion))throw new Error("Неверная версия игры");
   return {mode:"release",changelog,gameVersion};

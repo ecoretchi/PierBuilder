@@ -97,12 +97,15 @@ namespace PierBuilder
 
         internal static List<Link> Of(Plan plan,Site site=null)=>Of(plan,site,out _);
         // Middles of all exits.
-        internal static List<Vector2> Exits(Plan plan){
-            plan.Ensure();var exits=new List<Vector2>();
+        internal static List<Vector2> Exits(Plan plan)=>Exits(plan,out _);
+        // reach: how far from each of them its way may go.
+        internal static List<Vector2> Exits(Plan plan,out List<float> reach){
+            plan.Ensure();var exits=new List<Vector2>();reach=new List<float>();
             foreach(var part in plan.parts){
                 if(part.points.Count<3)continue;
                 part.style.Ensure(part.points.Count);
-                foreach(var entry in part.style.entries){var aim=new Aim();if(Spot(part,entry,aim))exits.Add(aim.center);}
+                foreach(var entry in part.style.entries){var aim=new Aim();if(!Spot(part,entry,aim))continue;
+                    exits.Add(aim.center);reach.Add(part.style.DoorWay(entry)==Way.Ramp?Incline.Long:Reach);}
             }
             return exits;
         }
@@ -214,15 +217,22 @@ namespace PierBuilder
         // What a flight should be. A ladder is no flight, so without it the mod decides.
         static Way Wish(Plan plan,Aim aim)=>Flying(Asked(plan,aim));
         static Way Flying(Way way)=>way==Way.Ladder?Way.Auto:way;
+        static int Angle(Plan plan,Aim aim)=>Incline.Of(plan.parts[aim.part].style.entries[aim.entry]);
+        // What is tried one after another. A ramp that was asked for gets steeper sooner than it gives way to steps.
+        static List<float[]> Groups(float rise,Way wish,int angle){
+            if(wish!=Way.Ramp)return new List<float[]>{Shapes(rise,wish)};
+            var groups=Incline.Tries(angle).ConvertAll(slope=>new[]{slope});
+            groups.Add(new[]{0f});return groups;
+        }
         // The nearest entrance of the neighbour on the shared side.
-        static Way Facing(Part next,int edge,Vector2 at){
-            var way=Way.Auto;float best=float.MaxValue;
+        static Way Facing(Part next,int edge,Vector2 at,out int angle){
+            var way=Way.Auto;angle=Incline.Rest;float best=float.MaxValue;
             next.style.Ensure(next.points.Count);
             foreach(var entry in next.style.entries){
                 var there=new Aim();
                 if(entry.edge!=edge||!Spot(next,entry,there))continue;
                 float d=(there.center-at).magnitude;
-                if(d<best){best=d;way=Flying(next.style.DoorWay(entry));}
+                if(d<best){best=d;way=Flying(next.style.DoorWay(entry));angle=Incline.Of(entry);}
             }
             return way;
         }
@@ -284,20 +294,24 @@ namespace PierBuilder
                     // A walkway that meets the contour at a slant has no room for its whole width, so narrower ones
                     // are tried too, anywhere within the exit.
                     // The choice of the player comes first, and steps where a ramp has no room.
-                    var wish=Wish(plan,aim);if(wish==Way.Auto)wish=Facing(next,k,aim.center);
+                    var wish=Wish(plan,aim);int angle=Angle(plan,aim);if(wish==Way.Auto)wish=Facing(next,k,aim.center,out angle);
                     if(wish==Way.Ramp&&Math.Abs(contact.delta)<=Flight.FlatRise+.0001f)wish=Way.Auto;
                     var places=Places(own,next,k,aim,width);
                     // Down to a pontoon a gangway takes the place of a ramp, all of it on the lower deck. A place chosen by the player waits for steps.
                     bool hung=(own.floats||next.floats)&&Math.Abs(contact.delta)>Flight.FlatRise+.0001f&&(wish==Way.Ramp||wish==Way.Auto&&Math.Abs(contact.delta)>Flight.StairRise+.0001f);
-                    var ways=new List<(Way way,bool truss)>();
-                    if(hung)ways.Add((Way.Ramp,true));
-                    ways.Add((wish,false));if(wish==Way.Ramp)ways.Add((Way.Steps,false));
-                    foreach(var (way,truss) in ways)foreach(float share in Shares){
+                    var ways=new List<(Way way,bool truss,float slope)>();
+                    if(hung)ways.Add((Way.Ramp,true,Slope));
+                    if(wish!=Way.Ramp)ways.Add((wish,false,Slope));
+                    else{
+                        foreach(float slope in Incline.Tries(angle))ways.Add((Way.Ramp,false,slope));
+                        ways.Add((Way.Steps,false,Slope));
+                    }
+                    foreach(var (way,truss,slope) in ways)foreach(float share in Shares){
                         float slim=Math.Max(Flight.MinWidth,width*share),spare=(width-slim)*.5f/whole.magnitude;
                         foreach(float shift in Shifts){
                             if(shift!=0&&spare<.0001f)break;
                             foreach(float place in truss?Whole:places){
-                                aim.flight=Flight.Create(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),way,slim,out var why,others,seat+spare*shift,false,Slope,place,truss);
+                                aim.flight=Flight.Create(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),way,slim,out var why,others,seat+spare*shift,false,slope,place,truss);
                                 if(aim.flight!=null){aim.reason=null;return true;}
                                 aim.reason=aim.reason??why;
                             }
@@ -358,9 +372,9 @@ namespace PierBuilder
             }
             var wish=Wish(plan,aim);
             if(plan.parts[aim.part].floats&&wish!=Way.Steps&&Span(plan,aim,edge,site,others,lane,free,far,level,Close,out flight)==null)return null;
-            // A ramp that was asked for goes into the pier sooner than it gives way to steps.
+            // Each angle is tried before the path and inside the pier.
             string why=null;
-            foreach(var shapes in wish==Way.Ramp?new[]{new[]{Slope},new[]{0}}:new[]{Shapes(rise,wish)}){
+            foreach(var shapes in Groups(rise,wish,Angle(plan,aim))){
                 string no=Climb(plan,aim,edge,site,others,lane,free,far,level,shapes,Close,out flight);
                 if(no==null)return null;
                 why=no;
@@ -421,9 +435,9 @@ namespace PierBuilder
             return why??"Под выходом вода";
         }
         // Before the path when there is room, else inside the pier.
-        static string Climb(Plan plan,Aim aim,int edge,Site site,List<Flight> others,Lane lane,float free,float far,float level,int[] shapes,Func<Flight,float,string> close,out Flight flight){
+        static string Climb(Plan plan,Aim aim,int edge,Site site,List<Flight> others,Lane lane,float free,float far,float level,float[] shapes,Func<Flight,float,string> close,out Flight flight){
             flight=null;string why=null;float deck=plan.Level(aim.part);
-            foreach(int steepness in shapes){
+            foreach(float steepness in shapes){
                 var trial=Flight.Out(edge,aim.center,aim.Along,aim.outward,aim.width,deck,level,steepness,free);
                 // The steps end before the path begins, the floor after them may lie on the path.
                 float need=trial.Steps+Flight.Clear;
@@ -434,7 +448,7 @@ namespace PierBuilder
             }
             // Never over the path: where there is no room before it, the climb goes back into the pier and ends at its edge.
             float whole=aim.width;var ring=plan.parts[aim.part];var border=ring.style.Border(ring.points);
-            foreach(int steepness in shapes)foreach(float share in new[]{1,.85f,.7f,.55f}){
+            foreach(float steepness in shapes)foreach(float share in new[]{1,.85f,.7f,.55f}){
                 aim.width=Math.Max(Math.Min(whole,Flight.MinWidth),whole*share);
                 if(!Ahead(aim,lane,out float gap,out _,out _,out _))continue;
                 var trial=Flight.Into(edge,aim.center,aim.Along,aim.outward,aim.width,deck,level,steepness,gap);
@@ -569,7 +583,7 @@ namespace PierBuilder
             return Nearest(moved,strip,0,out depth,out _);
         }
         // Above the limit for steps a ramp is tried first. The last shape is the shortest one, so its refusal tells the least that would do.
-        static int[] Shapes(float rise,Way wish)=>wish==Way.Auto&&rise>Flight.StairRise+.0001f?new[]{Slope,0}:new[]{0};
+        static float[] Shapes(float rise,Way wish)=>wish==Way.Auto&&rise>Flight.StairRise+.0001f?new[]{Slope,0f}:new[]{0f};
         static string Meets(Flight flight,List<Flight> others)=>
             others.Exists(o=>Join.InteriorsOverlap(o.Body(),flight.zone)||Join.InteriorsOverlap(flight.Body(),o.zone)||Join.InteriorsOverlap(flight.Body(),o.Body()))?"Проход пересекается с соседним":null;
         // Free floor on the deck right inside the exit.
@@ -641,21 +655,23 @@ namespace PierBuilder
             }
             else{
                 var wish=Wish(plan,aim);
-                why=Land(aim,edge,site,deck,0,Flight.FlatRise,out var steps);
+                why=Land(aim,edge,site,deck,0,Reach,Flight.FlatRise,out var steps);
                 if(why!=null)return why;
                 // A long ramp needs a long beach, steps take over where there is none.
-                float least=wish==Way.Ramp?Flight.FlatRise:Flight.StairRise;
-                if(wish!=Way.Steps&&deck-steps.low>least+.0001f&&Land(aim,edge,site,deck,Slope,least,out var ramp)==null&&Stand(plan,aim,site,others,ramp,ramp.low)==null)return null;
+                bool asked=wish==Way.Ramp;float least=asked?Flight.FlatRise:Flight.StairRise;
+                if(wish!=Way.Steps&&deck-steps.low>least+.0001f)
+                    foreach(float slope in asked?Incline.Tries(Angle(plan,aim)):new List<float>{Slope})
+                        if(Land(aim,edge,site,deck,slope,asked?Incline.Long:Reach,least,out var ramp)==null&&Stand(plan,aim,site,others,ramp,ramp.low)==null)return null;
                 why=Stand(plan,aim,site,others,steps,steps.low);
             }
             return why;
         }
         // The further a flight goes, the lower it gets. The first length that reaches the land will do.
-        static string Land(Aim aim,int edge,Site site,float deck,int steepness,float least,out Flight flight){
+        static string Land(Aim aim,int edge,Site site,float deck,float steepness,float most,float least,out Flight flight){
             flight=null;
             for(float rise=least+.01f;;rise=Math.Min(rise+.02f,Most)){
                 var trial=Flight.Out(edge,aim.center,aim.Along,aim.outward,aim.width,deck,deck-rise,steepness);
-                if(steepness>0&&trial.run>Reach)return "Пандус длиннее "+Flight.Metres(Reach);
+                if(steepness>0&&trial.run>most)return "Пандус длиннее "+Flight.Metres(most);
                 float land=site.ground(trial.foot),low=land;
                 foreach(float side in new[]{-.5f,.5f})low=Math.Min(low,site.ground(trial.At(aim.width*side,0)));
                 if(float.IsNaN(land)||float.IsNaN(low))return Unknown;

@@ -27,7 +27,7 @@ namespace PierBuilder
                 var aim=previewAims?.Find(a=>a.part==part&&a.entry==hoverEntry);
                 note=ExitNote(look,look.entries[hoverEntry],aim);
                 if(aim?.ladder!=null)note=Hints.Ladder+char.ToLower(note[0])+note.Substring(1);
-                else if(note!=null)note=aim.reason!=null?Hints.NoWay+char.ToLower(note[0])+note.Substring(1):note+(Stairs.Kind(aim)=="ramp"?", будет пандус":", будут ступени");
+                else if(note!=null)note=aim.reason!=null?Hints.NoWay+char.ToLower(note[0])+note.Substring(1):note.StartsWith(Hints.Steep,System.StringComparison.Ordinal)?note:note+(Stairs.Kind(aim)=="ramp"?", будет пандус":", будут ступени");
             }
             if(note==exitNote)return;
             exitNote=note;Status=note??PlaceHint;
@@ -70,6 +70,11 @@ namespace PierBuilder
                     dirty=true;nextGateCheck=0;Status=PlaceHint;
                 }
             }
+            // Away from the edge a click goes to the stairs of any contour.
+            else if(candidate<0&&!blocked&&DoorUnder(pos) is Aim door){
+                hoverRing=door.part;hoverDoor=door.entry;
+                if(mouse.leftButton.wasPressedThisFrame){PickUnder(pos);return;}
+            }
             if(!dirty||!PreviewDue){NoteExit(look);return;}
             DrawPreview();
             if(Editing)store.Visible(editing,false);
@@ -83,7 +88,7 @@ namespace PierBuilder
             look.Ensure(nodes.Count);
             var ring=look.Border(nodes);
             float deck=host!=null?draft.Level(host):draftHeight;
-            lines.Border(ring,deck,new Color(.69f,.86f,1,.95f));
+            lines.Border(ring,deck,new Color(.12f,.92f,1,.5f));
             void Mark(int edge,float t,float width,Color color){
                 if(edge<0||edge>=nodes.Count)return;
                 var a=ring[edge];var span=ring[(edge+1)%nodes.Count]-a;

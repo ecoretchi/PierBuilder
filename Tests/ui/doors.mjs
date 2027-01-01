@@ -36,6 +36,10 @@ named("Вход 2: место перехода выбирает мод").props.o
 game.state.doors[1].length=2.5;assert.ok(!said().includes("doorLadder:1"),"no ladder, no length of it");
 game.state.doors[1].kind="ladder";assert.ok(said().includes("doorLadder:1")&&said().includes("Длина до"),"the length of the ladder of this entrance");
 game.state.doors[1].kind="ramp";delete game.state.doors[1].length;
+assert.ok(!said().includes("doorAngle"),"no angle from the game, no slider");
+game.state.doors[1].angle=14;assert.ok(said().includes("doorAngle:1")&&said().includes("Угол пандуса")&&said().includes("\"value\":14"),"the angle of the ramp of this entrance");
+game.state.doors[1].way=0;assert.ok(!said().includes("doorAngle"),"only for a ramp that was asked for");
+Object.assign(game.state.doors[1],{way:2,angle:0});assert.ok(!said().includes("doorAngle"),"a gangway has no angle");delete game.state.doors[1].angle;
 const tick=()=>named("Выбирать несколько входов");assert.ok(!tick().props.className.includes("pb-ticked"),"one entrance at a time by default");
 let stopped=false;tick().props.onClick({stopPropagation(){stopped=true}});assert.equal(game.events.at(-1),"doorsMany");assert.ok(stopped,"the tick does not fold the section");
 game.state.doorsMany=true;assert.ok(tick().props.className.includes("pb-ticked"));delete game.state.doorsMany;

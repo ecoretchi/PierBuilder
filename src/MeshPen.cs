@@ -77,14 +77,22 @@ namespace PierBuilder
                 Triangle(color,a,a+2,a+3);Triangle(color,a,a+3,a+1);
             }
         }
-        // The pointed end of a pile.
-        internal void Cone(Vector3 rim,float radius,float height,int sides,int color){
-            for(int i=0;i<sides;i++){
-                double a=i*Math.PI*2/sides,b=(i+1)*Math.PI*2/sides;int start=vertices.Count;
-                Add(rim+Vector3.up*height,new Vector2(.5f,1));
-                Add(rim+new Vector3((float)Math.Cos(b),0,(float)Math.Sin(b))*radius,new Vector2((i+1f)/sides,0));
-                Add(rim+new Vector3((float)Math.Cos(a),0,(float)Math.Sin(a))*radius,new Vector2(i/(float)sides,0));
-                Flat(start,color);
+        // The round end of a pile: half a ball of the same radius, smooth like the side of the pile.
+        internal void Dome(Vector3 rim,float radius,int sides,int rings,int color){
+            int start=vertices.Count,row=sides+1;
+            for(int k=0;k<=rings;k++){
+                double rise=k*Math.PI*.5/rings;float wide=k==rings?0:(float)Math.Cos(rise),tall=(float)Math.Sin(rise);
+                for(int i=0;i<=sides;i++){
+                    double angle=i*Math.PI*2/sides;float x=(float)Math.Cos(angle),z=(float)Math.Sin(angle);
+                    var out1=new Vector3(x*wide,tall,z*wide);
+                    Add(rim+out1*radius,new Vector2(i/(float)sides,k/(float)rings));
+                    normals.Add(out1);tangents.Add(new Vector4(-z,0,x,-1));
+                }
+            }
+            for(int k=0;k<rings;k++)for(int i=0;i<sides;i++){
+                int low=start+k*row+i,high=low+row;
+                if(k<rings-1)Triangle(color,high,high+1,low+1);
+                Triangle(color,high,low+1,low);
             }
         }
         // The direction of the texture over a face, w tells whether it lies there mirrored.

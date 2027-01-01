@@ -21,6 +21,7 @@
 ["Перепад больше 5.0 м","The height difference is over 5.0 m"],
 ["Перепад больше 5 м","The height difference is over 5 m"],
 ["Сторона короче 1.0 м","The side is shorter than 1.0 m"],
+["Пандус круче выбранного: 19°","The ramp is steeper than chosen: 19°"],
 ["Пандус длиннее 12.0 м","The ramp is longer than 12.0 m"],
 ["Для перехода внутри пирса нужно 3.0 м","The way needs 3.0 m inside the pier"],
 ["Проход уже 1.2 м","The passage is narrower than 1.2 m"],

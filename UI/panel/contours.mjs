@@ -1,6 +1,7 @@
 // The contours of the pier and what is known about the chosen one.
 import {h} from "./words.mjs";
 import {send,div,icon,asset} from "./parts.mjs";
+import {PierSlider} from "./slider.mjs";
 export function contoursPart(p){
  const {t,s,setHint}=p;
  // The game leaves the kind out until a contour can float. Until then there is one plain plus, afterwards one for each kind.
@@ -31,5 +32,12 @@ export function contoursPart(p){
        onClick:()=>{setHint("");send("removeContour:"+i)}},icon("trash",14)))),
    // The only way to start one more contour: a click on a ready one just changes its points.
    ...pluses):null;
- return {chosen,floats,overWater,moored,marina,contours};
+ // Only for a ready walkway: its width, and the tick that makes it a plain contour. Without a line there is nothing to show.
+ const walkway=t.lineWidth>0,line=chosen&&!t.adding&&!t.pathMode&&(walkway||t.lineLost)?div("pb-doorset pb-lineset",div("pb-doorline pb-doorwidth",
+   h("button",{className:"pb-tick"+(walkway?" pb-ticked":""),title:walkway?"Сделать дорожку обычным контуром":"Вернуть дорожку",
+     onMouseEnter:()=>setHint(walkway?"Снять: дорожка станет обычным контуром, каждая точка двигается отдельно":"Вернуть линию дорожки. Можно, пока точки контура не менялись"),onMouseLeave:()=>setHint(""),
+     onClick:()=>{setHint("");send("lineTick")}},div("pb-tickbox",walkway&&icon("check",12)),"Дорожка"),
+   walkway&&h("div",{className:"pb-linewidth",onMouseEnter:()=>setHint("Ширина дорожки"),onMouseLeave:()=>setHint("")},
+     h(PierSlider,{key:"lineWidth"+t.contours.indexOf(chosen),field:"lineWidth",rest:2.4,value:t.lineWidth,min:1,max:14,step:.1,scale:1,unit:"м"})))):null;
+ return {line,chosen,floats,overWater,moored,marina,contours};
 }

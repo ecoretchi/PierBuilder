@@ -5,6 +5,7 @@ import {draw} from "./view.js";
 import {starter} from "./items.js";
 import {paint} from "./render.js";
 import {fitLogo} from "./logo.js";
+import {lostIn} from "./images.js";
 
 const layout=()=>JSON.stringify({stroke:state.stroke,cards:state.cards});
 // The cover goes to the repository without the cards, so it keeps the shared edge it is drawn with.
@@ -33,6 +34,8 @@ export async function load(){
   }catch(error){
     broken=true;
     document.body.classList.add("broken");
+    // All the rest is hidden then, the line has to stay.
+    document.querySelector("header").append(document.getElementById("status"));
     status("Раскладка не открылась, файл не тронут. "+error.message);
     return false;
   }
@@ -51,9 +54,10 @@ async function save(){
   saved=body;
   status("Раскладка сохранена");
 }
+const two=index=>String(index+1).padStart(2,"0");
 function slug(name,index){
   const clean=name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"card";
-  return String(index+1).padStart(2,"0")+"-"+clean+".jpg";
+  return two(index)+"-"+clean+".jpg";
 }
 const picked=()=>state.cards.filter((entry,index)=>document.querySelector(`#pickList [data-pick="${index}"]`).checked);
 function showGone(ready){
@@ -74,14 +78,24 @@ async function exportCards(){
   state.cards.forEach(entry=>{entry.publish=chosen.includes(entry)});
   document.getElementById("pick").hidden=true;
   const withGrid=document.getElementById("pickGrid").checked;
+  // A canvas without one of its pictures is not painted: the JPG it was built into before stays.
+  const ready=(await answerOf(fetch("/api/library"))).ready.map(file=>file.name),kept=new Map();
+  for(const one of chosen){
+    const gone=await lostIn(one);
+    if(!gone.length)continue;
+    const names=chosen.map((entry,index)=>slug(entry.name,index)),name=names[chosen.indexOf(one)];
+    const old=ready.includes(name)?name:ready.find(file=>file.slice(3)===name.slice(3)&&!names.includes(file));
+    if(!old){status(`Ничего не собрано. На холсте «${one.name}» нет файла картинки, и прежнего JPG тоже нет. Вставьте картинку заново или скройте этот слой`);return}
+    kept.set(one,old);
+  }
   // The version may have been raised since the page was opened.
   state.version=(await answerOf(fetch("/api/logo"))).version;
   draw(true);
   await save();
   const files=[];
-  for(let i=0;i<chosen.length;i++)files.push({name:slug(chosen[i].name,i),card:chosen[i].id,logo:chosen[i].items.some(entry=>entry.kind==="logo"&&!entry.hidden),data:await paint(chosen[i],withGrid)});
+  for(let i=0;i<chosen.length;i++)files.push({name:slug(chosen[i].name,i),card:chosen[i].id,logo:chosen[i].items.some(entry=>entry.kind==="logo"&&!entry.hidden),...kept.has(chosen[i])?{keep:kept.get(chosen[i])}:{data:await paint(chosen[i],withGrid)}});
   const result=await answerOf(fetch("/api/export",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({files})}));
-  status("В docs/store: "+result.files.join(", "));
+  status("В docs/store: "+result.files.join(", ")+(kept.size?". Остались прежними, нет файла картинки: "+[...kept.keys()].map(one=>one.name).join(", "):""));
 }
 document.getElementById("save").onclick=()=>save().catch(error=>status(error.message));
 document.getElementById("export").onclick=()=>askExport().catch(error=>status(error.message));

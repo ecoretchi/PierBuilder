@@ -1,5 +1,7 @@
 using Game;
+using Game.Common;
 using Game.Tools;
+using Unity.Entities;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -36,11 +38,31 @@ namespace PierBuilder
             if(mouse==null||!mouse.leftButton.wasPressedThisFrame)return;
             var pos=mouse.position.ReadValue();
             if(Controller.OverUI(pos))return;
-            var item=store.Pick(Cam.ScreenPointToRay(pos));
+            var item=PickToRemove(Cam.ScreenPointToRay(pos));
             if(item==null)return;
             m_ToolSystem.activeTool=this;
             if(!Active)return;
             selected=item;bulldozer=tool;AskRemoval();
+        }
+        // The pier under the bulldozer. An object of the player on the deck goes first, and the bulldozer of the game takes it.
+        Pier PickToRemove(Ray ray){
+            if(!Picking.Hit(store.Items,ray.origin,ray.direction,out var pier,out _,out float deck))return null;
+            if(!m_ToolRaycastSystem.GetRaycastResult(out var met)||!EntityManager.Exists(met.m_Owner)||EntityManager.HasComponent<Deleted>(met.m_Owner))return pier;
+            Vector3 at=met.m_Hit.m_HitPosition;
+            return Picking.Before(ray.origin,at,deck)&&!OfPier(met.m_Owner)?null:pier;
+        }
+        // Benches, rails, boats, paths and areas the mod has made itself.
+        bool OfPier(Entity entity){
+            for(int i=0;i<8&&EntityManager.Exists(entity);i++){
+                if(EntityManager.HasComponent<PierRecord>(entity)||EntityManager.HasComponent<PierBoat>(entity)||EntityManager.HasComponent<PierWalk>(entity)||EntityManager.HasComponent<PierTie>(entity))return true;
+                foreach(var area in surfaces.Values){
+                    foreach(var link in Links(area))if(link.bench==entity)return true;
+                    foreach(var link in RailLinks(area))if(link.item==entity)return true;
+                }
+                if(!EntityManager.HasComponent<Owner>(entity))return false;
+                entity=EntityManager.GetComponentData<Owner>(entity).m_Owner;
+            }
+            return false;
         }
         void AskRemoval(){
             if(selected==null&&!Editing&&!HasDraft)return;

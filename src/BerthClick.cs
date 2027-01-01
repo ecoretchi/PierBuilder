@@ -30,7 +30,7 @@ namespace PierBuilder
                 var p=ray.GetPoint(far);return new Vector2(p.x,p.z);
             });
             // The deck covers the water behind it, and a point or an edge is easier to miss than a place.
-            if(berth==null||ContourUnder(pos)>=0)return null;
+            if(berth==null||ContourUnder(pos)>=0||DoorUnder(pos)!=null)return null;
             if(PointsOn){PointUnder(pos,out int ring,out _,out _);if(ring>=0)return null;}
             return berth;
         }

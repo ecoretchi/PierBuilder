@@ -13,11 +13,13 @@ namespace PierBuilder
         public int way;
         // The greatest length of its ladder in metres. Zero until the player sets it.
         public float ladder;
+        // Degrees of its ramp, see Incline. Zero until the player sets them.
+        public float angle;
         // Rails of its stairs or ramp: 0 as the contour has them, 1 yes, 2 no.
         public int rail;
         // Where its stairs or ramp to the next contour lie: 0 the mod decides, otherwise 1 plus the share of the climb on that contour.
         public float shift;
-        internal Opening Copy()=>new Opening{edge=edge,t=t,width=width,way=way,ladder=ladder,rail=rail,shift=shift};
+        internal Opening Copy()=>new Opening{edge=edge,t=t,width=width,way=way,ladder=ladder,angle=angle,rail=rail,shift=shift};
     }
     [Serializable] internal sealed class Style
     {
@@ -49,10 +51,12 @@ namespace PierBuilder
         // The way between the rows, 0 from edge to edge, and whether they begin at the edge they look at.
         public float loungerGap;
         public bool loungerEdge;
-        // The boards of a row: the longest and the shortest one, the gap between their ends, and how much some of them differ from that length. See BoardRun.
+        // The boards of a row: the longest one, the gap between their ends, and how much some of them differ from that length. See BoardRun.
         // An older save has none of them and opens with these.
-        public float boardLength=6,boardShortest=1,boardEnds=.01f,boardShortFrom=.1f,boardShortTo=.5f;
+        public float boardLength=6,boardEnds=.01f,boardShortFrom=.1f,boardShortTo=.5f;
         public int boardChance=30;
+        // The shortest board is always half of the longest one.
+        internal float boardShortest=>boardLength*.5f;
         // The longest and the shortest board by turns.
         public bool boardMix;
         // False marks the ready presets saved before, which get the values of their wood.
@@ -92,7 +96,7 @@ namespace PierBuilder
             if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
             level=FitLevel(level);overWater=Afloat.Fit(overWater);
             moorStep=Afloat.FitStep(moorStep);moorHeight=Afloat.FitHeight(moorHeight);pileHeight=Afloat.FitPile(pileHeight);turnWide=TurnBoards.Fit(turnWide);
-            boardLength=BoardRun.FitLength(boardLength);boardShortest=BoardRun.FitShortest(boardShortest,boardLength);boardEnds=BoardRun.FitEnds(boardEnds);
+            boardLength=BoardRun.FitLength(boardLength);boardEnds=BoardRun.FitEnds(boardEnds);
             boardShortFrom=BoardRun.FitError(boardShortFrom);boardShortTo=Math.Max(boardShortFrom,BoardRun.FitError(boardShortTo));boardChance=Math.Max(0,Math.Min(100,(int)Math.Round(boardChance/5.0)*5));boardRun=true;
             loungers&=7;if(loungerRows<=0)loungerRows=loungerLayout==1?2:1;loungerRows=Math.Min(Lounge.Rows,loungerRows);loungerLayout=loungerLayout==2?2:0;
             // Older saves only know whether there are umbrellas.
@@ -168,7 +172,7 @@ namespace PierBuilder
             }
             if(textureSharp<=0)textureSharp=3;
             textureSharp=Math.Max(1,Math.Min(6,textureSharp));
-            texturePhoto=Math.Max(0,Math.Min(2,texturePhoto));
+            texturePhoto=Math.Max(0,Math.Min(Photos,texturePhoto));
             if(!texturePick){
                 textureSlot=texturePhoto==1?1:texturePhoto==2?2:texturePhoto==0&&textureGrain==4&&textureKnots==5&&textureKnotSize==3&&textureNoise==3&&textureWave==3&&textureSharp==3&&Math.Abs(textureScale-1f)<.001f?0:-1;
                 texturePick=true;
@@ -182,6 +186,11 @@ namespace PierBuilder
                 textureSlot=ShiftFileSlot(textureSlot,texturePhoto);
                 postTextureSlot=ShiftFileSlot(postTextureSlot,postTexturePhoto);
                 textureRev=2;
+            }
+            if(textureRev<3){
+                textureSlot=ShiftGameSlot(textureSlot);
+                postTextureSlot=ShiftGameSlot(postTextureSlot);
+                textureRev=3;
             }
             if(textureSlot< -1)textureSlot=-1;
             // The board color always tints the pier. Older saves could switch it off, and nothing can switch it back.
@@ -198,7 +207,7 @@ namespace PierBuilder
             postTextureWave=Math.Max(1,Math.Min(6,postTextureWave<=0?3:postTextureWave));
             postTextureSharp=Math.Max(1,Math.Min(6,postTextureSharp<=0?3:postTextureSharp));
             postTextureScale=SnapTextureScale(postTextureScale);
-            postTexturePhoto=Math.Max(0,Math.Min(2,postTexturePhoto));
+            postTexturePhoto=Math.Max(0,Math.Min(Photos,postTexturePhoto));
             if(postTextureSlot< -1)postTextureSlot=-1;
         }
         void FitRailMid(){
@@ -228,6 +237,10 @@ namespace PierBuilder
             if(slot>=0)return slot+2;
             return slot;
         }
+        // The two woods of the game stand after the two files.
+        internal static int ShiftGameSlot(int slot)=>slot>=2?slot+2:slot;
+        // Kinds of texturePhoto: two files of the mod and two woods of the game, 0 is the generator.
+        internal const int Photos=4;
         internal static int SnapTileSize(float value){
             int[] steps={0,1,2,4,5,10,15,20,25,50,100,125,150,175,200,250,300};
             int next=Mathf.Clamp(Mathf.RoundToInt(value),0,300);

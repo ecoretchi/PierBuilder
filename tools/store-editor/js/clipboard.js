@@ -3,7 +3,8 @@ import {state,card,setSelection,logoOf} from "./state.js";
 import {status} from "./dom.js";
 import {uid} from "./items.js";
 import {draw} from "./view.js";
-import {loadImage} from "./images.js";
+import {settingsOpen} from "./settings.js";
+import {pastePicture} from "./images.js";
 
 const CLIP="pierbuilder-items:";
 let clip=null,clipShift=0,clipCard="";
@@ -28,6 +29,8 @@ function pasteSelection(){
   for(const source of clip.items){
     const entry=structuredClone(source);
     entry.id=uid();
+    // A copy has to be put in its place first.
+    delete entry.locked;
     entry.x=Math.round(entry.x+clipShift);
     entry.y=Math.round(entry.y+clipShift);
     card().items.push(entry);
@@ -45,7 +48,7 @@ window.addEventListener("copy",event=>{
   event.clipboardData.setData("text/plain",CLIP+JSON.stringify(clip));
 });
 window.addEventListener("paste",event=>{
-  if(typing(event.target))return;
+  if(typing(event.target)||settingsOpen())return;
   const text=event.clipboardData.getData("text/plain")||"";
   if(text.startsWith(CLIP)){
     try{clip=JSON.parse(text.slice(CLIP.length))}catch{clip=null}
@@ -54,8 +57,5 @@ window.addEventListener("paste",event=>{
   const file=[...event.clipboardData.items].find(entry=>entry.type.startsWith("image/"));
   if(!file)return;
   event.preventDefault();
-  const reader=new FileReader();
-  reader.onload=()=>loadImage(reader.result);
-  reader.readAsDataURL(file.getAsFile());
-  status("Картинка вставлена");
+  pastePicture(file.getAsFile()).catch(error=>status(error.message));
 });

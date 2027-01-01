@@ -2,7 +2,24 @@ html{color-scheme:dark;scrollbar-color:#35556c #0e1c28;scrollbar-width:thin}
 html,body{margin:0;height:100%;background:#101820;color:#e7eef4;font:14px/1.35 "Segoe UI",Arial,sans-serif}
 body{display:flex;flex-direction:column}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#0b1824;border-bottom:1px solid #243444}
-header strong{margin-right:8px}
+/* A row of cells from edge to edge, 36px and a gap of 8 or a little more. headgroups.js says in which the two groups stand. */
+.tools,.toolgroup{display:flex;gap:var(--gap,8px);align-items:center}
+.tools{position:relative;flex:1 1 0;min-width:0;height:36px}
+.toolgroup{position:absolute;top:0}
+.glide .toolgroup:not(.dragging){transition:left .16s}
+.toolgroup.dragging{z-index:2;filter:drop-shadow(0 6px 10px #0009)}
+.toolspot{display:none;position:absolute;top:-3px;height:40px;margin-left:-3px;padding-right:4px;border:1px dashed #67dcff;border-radius:10px;background:#67dcff1f}
+.moving{background:repeating-linear-gradient(90deg,#ffffff12 0 36px,transparent 36px calc(36px + var(--gap,8px)))}
+.moving .toolspot{display:block}
+.stacked{height:auto;flex-wrap:wrap}
+.stacked .toolgroup{position:static}
+.groupgrip{display:flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;background:none;color:#7f93a5;cursor:grab;touch-action:none}
+.stacked .groupgrip{cursor:default}
+.groupgrip:hover,.dragging .groupgrip{background:none;color:#fff}
+.dragging .groupgrip{cursor:grabbing}
+/* No frame around the dots: reached with Tab, they take a colour instead. */
+.groupgrip:focus-visible{outline:none;color:#67dcff}
+.history{display:flex;gap:8px;margin-left:auto}
 button,select,input,textarea{font:inherit;color:inherit}
 button{background:#1b3144;border:1px solid #35556c;border-radius:8px;padding:6px 10px;cursor:pointer}
 button:hover{background:#24445c}
@@ -10,7 +27,11 @@ button.primary{background:#1d6f96;border-color:#3aa7d4}
 main{flex:1;display:flex;min-height:0}
 aside{width:250px;background:#0e1c28;border-right:1px solid #243444;overflow:auto;padding:10px}
 aside.left[hidden]{display:none}
-aside.right{border-right:0;border-left:1px solid #243444;width:280px}
+aside.right{border-right:0;border-left:1px solid #243444;width:280px;display:flex;flex-direction:column;overflow:hidden;padding:0;min-height:0}
+.propshead{flex:none;padding:10px 10px 0;background:#0e1c28}
+.propshead:empty{display:none}
+.propsbody{flex:1;min-height:0;overflow:auto;padding:0 10px 10px}
+.propshead:empty+.propsbody{padding-top:10px}
 button.icon{width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 button.icon:disabled{opacity:.38;cursor:default}
 button.icon:disabled:hover{background:#1b3144}
@@ -31,6 +52,15 @@ button.icon:disabled:hover{background:#1b3144}
 #preview{position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;z-index:30}
 #preview[hidden]{display:none}
 #preview canvas{max-width:100%;max-height:100%;width:auto;height:auto}
+#settings{position:fixed;inset:0;overflow:auto;background:#0e1c28;z-index:25}
+#settings[hidden]{display:none}
+.settingspage{max-width:720px;margin:0 auto;padding:24px 16px}
+.settingshead{display:flex;align-items:center;justify-content:space-between}
+.settingspage h1{margin:0;font-size:22px}
+.settingspage h2{margin:24px 0 0;font-size:15px}
+#insideSave{display:block;width:calc(100% - 20px);margin:8px 10px 0}
+#props [data-tolibrary]{display:block;margin:8px 0}
+#insideSave[hidden]{display:none}
 #help{position:fixed;inset:0;background:rgba(4,10,16,.62);display:flex;align-items:center;justify-content:center;z-index:25}
 #help[hidden]{display:none}
 .helpbox{width:min(520px,calc(100% - 32px));max-height:calc(100% - 48px);overflow:auto;background:#0e1c28;border:1px solid #35556c;border-radius:10px;padding:16px}
@@ -58,9 +88,11 @@ button.icon:disabled:hover{background:#1b3144}
 #gridAlphaValue{min-width:36px}
 #gridBtn.on{background:#1d6f96;border-color:#3aa7d4}
 label.check .ico{flex:none}
-.stageframe{position:relative;flex:1;min-height:0;display:flex}
+.stageframe{flex:1;min-height:0;display:flex}
+.stageview{position:relative;flex:1;min-width:0;display:flex}
+.layercol{flex:none;padding:8px;overflow:hidden auto;scrollbar-gutter:stable;background:#0e1c28;border-left:1px solid #243444}
 .stagewrap{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;background:#0a1218;padding:16px}
-.canvascol{position:relative;margin:auto}
+.canvascol{position:relative;margin:auto;user-select:none}
 #dropCard{position:absolute;top:8px;right:8px;z-index:3;background:rgba(11,24,36,.82)}
 .fold{margin:0 -10px 6px}
 .fold>summary{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#1b2935;font-weight:600;cursor:pointer;list-style:none;user-select:none}
@@ -70,9 +102,16 @@ label.check .ico{flex:none}
 .fold>summary:hover{background:#24394a}
 .fold>div{padding:8px 10px 4px;margin:0}
 .count{margin-left:auto;color:#9bb0bf;font-weight:400;font-size:12px}
-#layers .card{min-width:0;min-height:36px;box-sizing:border-box;gap:8px;padding:3px 8px}
-#layers .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#layers .card .ico{flex:none;width:16px;height:16px;margin:0 9px}
+#layers{width:78px}
+#layers .card{position:relative;width:52px;height:52px;flex:none;box-sizing:border-box;justify-content:center;padding:3px}
+#layers .card>.ico{width:20px;height:20px}
+#layers .lostface{color:#f0a04a}
+#layers .layerface{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+#layers .layeracts{display:flex;flex-direction:column;justify-content:center;gap:2px;flex:none}
+#layers .eye{width:22px;height:22px;border-radius:6px;background:transparent;color:#d5dee6;opacity:.72}
+#layers .eye:hover,#layers .eye:focus-visible{opacity:1;color:#fff;background:#1b3144}
+#stage .locked,#stage .locked *{pointer-events:none!important}
+#layers .eye .ico{width:14px;height:14px}
 .layerface{flex:none;width:34px;height:26px;border-radius:4px;background:#0b1824 center/contain no-repeat}
 #topics button{display:block;width:100%;text-align:left;padding:5px 8px;margin:0 0 5px}
 #topics strong{display:block}
@@ -100,8 +139,7 @@ label.check .ico{flex:none}
 .uiend{flex:none;justify-content:flex-end}
 .uiend button{flex:none;min-width:130px}
 .cardrow{user-select:none}
-#layers .eye .ico{margin:0}
-.unseen .name,.unseen .layerface,.unseen .card>.ico{opacity:.4}
+.unseen .layerface,.unseen .card>.ico{opacity:.4}
 .cardrow.ghost{position:fixed;z-index:4;margin:0;pointer-events:none;opacity:.96;filter:drop-shadow(0 8px 14px rgba(0,0,0,.65))}
 .cardrow.ghost .card{background:#2b5573;outline:2px solid #4cc3f0}
 .cardrow.slot{border-radius:8px;outline:2px dashed #4cc3f0;outline-offset:-2px;background:rgba(76,195,240,.14)}
@@ -110,10 +148,13 @@ label.check .ico{flex:none}
 #stage{position:relative;width:960px;height:540px;background:#0b1824;box-shadow:0 0 0 1px #2a4254;overflow:hidden}
 #stage .pic,#stage .txt,#stage .box{position:absolute;box-sizing:border-box}
 #stage .box{cursor:move}
+#stage .box .sheet{position:absolute;inset:0;border-radius:inherit;pointer-events:none}
 #stage .pic .body{position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+#stage .lostmark{position:absolute;inset:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:2px dashed #f0a04a;background:rgba(20,14,8,.78);color:#f0a04a;font-weight:600;pointer-events:none}
+#props .lostnote{color:#f0a04a}
 #stage .dots,#stage .words{pointer-events:none}
 #stage .dots{position:absolute;left:0;top:0}
-#stage .words{position:relative}
+#stage .words{position:relative;white-space:pre}
 #stage .outline{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;fill:none;stroke-linejoin:round;white-space:pre}
 #stage .letters{position:relative}
 #effects{position:absolute;width:0;height:0}
@@ -207,7 +248,7 @@ input[type=range]{width:100%}
 .thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .thumbs button{width:72px;height:48px;padding:0;background-size:cover;background-position:center;border-radius:6px}
 .note{color:#9bb0bf;font-size:12px;margin-top:8px}
-#status{margin-left:auto;color:#b7c9d6}
+#status{flex:1 1 0;min-width:0;max-height:36px;line-height:18px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;text-align:right;color:#b7c9d6}
 .swatches{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .swatches button{width:28px;height:28px;padding:0;border-radius:6px;border:1px solid #4a6578}
 .swatches button.on{outline:2px solid #4cc3f0}
@@ -220,3 +261,27 @@ input[type=range]{width:100%}
 .picklist-gone:empty{display:none}
 .broken main,.broken header button{display:none}
 .broken #status{color:#f0a04a}
+.tool{margin:0 0 4px;border-radius:8px;background:#14232f}
+:not(.tool)+.tool{margin-top:10px}
+.toolhead{display:flex;align-items:center;gap:8px;padding-left:10px;border-radius:8px;background:#1b2935}
+.proptop{display:flex;gap:6px;align-items:center;margin:0 0 6px}
+.proptop .icon,.foldrow .icon{width:28px;height:28px;flex:none}
+.proptop .kind{flex:none;color:#4cc3f0}
+.proptop input{flex:1;min-width:0;height:28px;box-sizing:border-box;padding:2px 4px;font-weight:600;text-overflow:ellipsis}
+/* A plain title until it is clicked. */
+.proptop input:not(:focus){border-color:transparent;background:transparent;cursor:pointer}
+.proptop .many{flex:1;font-weight:600}
+.foldrow{display:flex;margin:0 0 6px}
+.tool{clear:both}
+.toolhead:hover{background:#24394a}
+.toolhead input{flex:none;width:auto;margin:0}
+.toolhead button{flex:1;min-width:0;display:flex;align-items:center;padding:7px 10px 7px 0;border:0;background:transparent;text-align:left}
+.toolhead button:first-child{font-weight:600}
+.tool .tool{background:#101f2b}
+.toolhead button:hover{background:transparent}
+.toolhead button[aria-expanded]::after{content:"";margin-left:auto;border:4px solid transparent;border-left:6px solid #b7c9d6;border-right:0}
+.toolhead button[aria-expanded=true]::after{transform:rotate(90deg)}
+.tool>.fx{min-width:0;margin:0;padding:2px 10px 10px;border:0}
+.tool>.fx:disabled{opacity:.45}
+.fx:disabled :is(input,button){cursor:default}
+.tool>.fx[hidden]{display:none}

@@ -79,6 +79,22 @@ static class PathBendCheck
             Is(near.Count==5&&at[2]==k&&at.All(i=>Math.Abs(i-k)<=2)&&near[2]==axis[k],"neighbours of "+k);
         }
         Is(PathBend.Around(new List<Vector2>{new(0,0),new(9,0)},0,out var pair).Count==5&&pair.All(i=>i<2),"two points");
+        // Another width: the line and the number of points stay, every stretch is as wide as asked, an end at a contour stays on it.
+        foreach(float wide in new[]{1f,2.4f,6f}){
+            var ring=PathBend.Widen(axis,pier.points,2.4f,wide,rings);
+            Is(ring!=null&&ring.Count==8&&Math.Abs(ring[0].y)<.01f&&Math.Abs(ring[7].y)<.01f&&!Join.InteriorsOverlap(ring,quay),"width "+wide+" at a contour");
+            Is(Math.Abs((ring[3]-ring[4]).magnitude-wide)<.01f,"width of the end "+wide);
+            Is(wide!=2.4f||ring.SequenceEqual(pier.points),"the same width changes nothing");
+            var made=new Part{axis=axis,points=ring,pathWidth=wide};Is(PathBend.Line(made)!=null,"a wider walkway has lost its line");
+            var narrow=PathBend.Widen(axis,ring,wide,2.4f,rings);for(int i=0;i<8;i++)Is(Same(narrow[i],pier.points[i],.01f),"there and back "+wide);
+        }
+        // A walkway made a contour and back, until a point is moved.
+        var plain=pier.Copy();
+        Is(PathBend.Forget(plain)&&PathBend.Line(plain)==null&&plain.points.SequenceEqual(pier.points)&&PathBend.CanReturn(plain.Copy()),"made a contour");
+        Is(!PathBend.Forget(plain),"a contour has no line to lose");
+        var changed=plain.Copy();changed.points[2]+=new Vector2(.5f,0);Is(!PathBend.Return(changed),"its points have moved");
+        Is(PathBend.Return(plain)&&PathBend.Line(plain).SequenceEqual(PathBend.Line(pier))&&!PathBend.CanReturn(plain),"a walkway again");
+        Is(!PathBend.CanReturn(new Part()),"never a walkway");
         // One point moved alone is a contour again.
         pier.axis.Clear();Is(PathBend.Line(pier)==null,"a contour has no line");
         Console.WriteLine($"PASS walkway bent by its points: {moved} moves, {worst} at a contour, joints added and dropped with the exits in place");

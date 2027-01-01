@@ -8,7 +8,7 @@ namespace PierBuilder
 {
     public partial class PierUI : UISystemBase
     {
-        ValueBinding<string> binding,words;
+        ValueBinding<string> binding,words,pictures;
         string previous;
         // The whole state is written anew each time, prices and all, so ten times a second is enough. A command shows at once.
         const float Rest=.1f;
@@ -18,6 +18,7 @@ namespace PierBuilder
             AddBinding(binding=new ValueBinding<string>("PierBuilder","state","{}"));
             Language.Follow();
             AddBinding(words=new ValueBinding<string>("PierBuilder","words",Language.Json));
+            AddBinding(pictures=new ValueBinding<string>("PierBuilder","pictures","{}"));
             AddBinding(new TriggerBinding<string>("PierBuilder","action",Dispatch));
         }
         void Dispatch(string action){
@@ -32,6 +33,7 @@ namespace PierBuilder
             next=UnityEngine.Time.unscaledTime+Rest;
             if(Language.Follow())words.Update(Language.Json);
             var t=PierTool.Instance;
+            if(t!=null && t.Ready && GameWood.Step())pictures.Update(GameWood.Json);
             string json=t!=null && t.Ready?t.State():"{}";
             if(json!=previous){binding.Update(json);previous=json;}
         }
@@ -65,6 +67,8 @@ namespace PierBuilder
             public bool adding,doorsMany;public DoorMark[] doors;
             public bool pathMode;
             public float pathWidth;
+            // Of the chosen ready walkway, zero for a contour. lineLost: it was a walkway and can be one again.
+            public float lineWidth;public bool lineLost;
             // The chosen contour is a walkway, or one is being drawn.
             public bool walkway;
             // Its boards turn with it.
@@ -262,7 +266,7 @@ namespace PierBuilder
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
                 area=selected?.Area??quote.area,height=clearLow,heightTop=clearHigh,
                 status=Line,alarm=Hints.Alarm(Line),surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
-                deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding||pathMode&&drawFloat,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,walkway=Walkway,turnBoards=Turning,
+                deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding||pathMode&&drawFloat,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,lineWidth=LineWidth(),lineLost=LineLost(),walkway=Walkway,turnBoards=Turning,
                 textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide,
                 marina=selected==null?MarinaNow()?.State():null
             });
@@ -365,6 +369,11 @@ namespace PierBuilder
             if(parts[0]=="removeContour"&&parts.Length==2&&int.TryParse(parts[1],out int removeIndex)){AskContourRemoval(removeIndex);return;}
             if(parts[0]=="contour"&&parts.Length>1&&int.TryParse(parts[1],out int contour)){ChooseContour(contour);return;}
             if(DoorCommand(parts))return;
+            if(parts[0]=="lineTick"){LineCommand("lineTick",0);return;}
+            if(parts[0]=="lineWidth"&&parts.Length>1&&float.TryParse(parts[1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float line)){
+                if(!float.IsNaN(line))LineCommand("lineWidth",line);
+                return;
+            }
             if(command=="path"){
                 if(placing)SetPlacement(false);
                 TogglePath();return;
@@ -555,13 +564,12 @@ namespace PierBuilder
                 case "turnBoards":style.turnWide=Turning?0:TurnBoards.Widest;break;
                 case "boardMix":style.boardMix=!style.boardMix;break;
                 case "boardLength":style.boardLength=v;style.Ensure();break;
-                case "boardShortest":style.boardShortest=v;style.Ensure();break;
                 case "boardEnds":style.boardEnds=v;style.Ensure();break;
                 case "boardChance":style.boardChance=Mathf.RoundToInt(v);style.Ensure();break;
                 // Both ends at once: the keys of the compact view and the slider with two knobs.
-                case "boardSizes":case "boardShorts":
+                case "boardShorts":
                     if(parts.Length<3||!float.TryParse(parts[2],NumberStyles.Float,CultureInfo.InvariantCulture,out float upper))return;
-                    if(parts[0]=="boardSizes"){style.boardShortest=v;style.boardLength=upper;}else{style.boardShortFrom=v;style.boardShortTo=upper;}
+                    style.boardShortFrom=v;style.boardShortTo=upper;
                     style.Ensure();break;
                 case "textureTurn":style.textureTurn=!style.textureTurn;break;
                 case "postTextureTurn":style.Ensure();style.postTextureTurn=!style.postTextureTurn;break;

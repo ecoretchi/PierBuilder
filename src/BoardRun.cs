@@ -16,48 +16,47 @@ namespace PierBuilder
             // row picks the colour and number the shade, seed and number the place in the texture.
             internal int row,seed,number;
         }
-        internal const float Shortest=.5f,Longest=12,Scrap=.4f;
+        internal const float Longest=12,Scrap=.4f;
         // Numbers of the boards in the next part of the same row.
         const int Part=64;
         const float Loose=.002f;
 
-        // Limits of the settings. The shortest board is never more than half of the longest one.
+        // Limits of the settings.
         internal static float FitLength(float v)=>Snap(v,.5f,2,Longest,6);
-        internal static float FitShortest(float v,float length){
-            v=Snap(v,.1f,Shortest,3,1);
-            return v>length*.5f+1e-4f?(float)Math.Round(Math.Floor(length*5+.001)*.1,2):v;
-        }
         internal static float FitEnds(float v)=>Snap(v,.005f,0,.05f,.01f);
         internal static float FitError(float v)=>Snap(v,.05f,0,10,0);
         static float Snap(float v,float step,float min,float max,float rest)=>
             float.IsNaN(v)||float.IsInfinity(v)?rest:Math.Max(min,Math.Min(max,(float)Math.Round(Math.Round(v/step)*step,3)));
-        // What the ready presets begin with, in the order of Style.Names: shortest, longest, gap, error from and to, its chance.
+        // What the ready presets begin with, in the order of Style.Names: longest, gap, error from and to, its chance.
         static readonly float[][] Woods={
-            new[]{1,6,.01f,.1f,.5f,30},new[]{1,4,.005f,.05f,.2f,30},new[]{1,3,.005f,.05f,.2f,15},new[]{1,3,.005f,.1f,.5f,50},
-            new[]{1,4,.01f,.1f,.5f,30},new[]{1.5f,5,.005f,0,.1f,0},new[]{2,8,.01f,.3f,1,30},new[]{1,4,.01f,.3f,1,50}};
+            new[]{6,.01f,.1f,.5f,30},new[]{4,.005f,.05f,.2f,30},new[]{3,.005f,.05f,.2f,15},new[]{3,.005f,.1f,.5f,50},
+            new[]{4,.01f,.1f,.5f,30},new[]{5,.005f,0,.1f,0},new[]{8,.01f,.3f,1,30},new[]{4,.01f,.3f,1,50}};
         internal static Style Ready(Style style,int wood){
             if(wood<0||wood>=Woods.Length)return style;
             var set=Woods[wood];
-            style.boardShortest=set[0];style.boardLength=set[1];style.boardEnds=set[2];style.boardShortFrom=set[3];style.boardShortTo=set[4];style.boardChance=(int)set[5];style.boardRun=true;
+            style.boardLength=set[0];style.boardEnds=set[1];style.boardShortFrom=set[2];style.boardShortTo=set[3];style.boardChance=(int)set[4];style.boardRun=true;
             return style;
         }
 
         // Where the boards of a row of this length begin and end, from 0. Pairs in one list.
-        internal static List<float> Lay(float length,Style style,int seed,int number=0){
+        // By turns a board is the longest or half of it, so the ends of a row stand on a grid of halves. Every second row begins
+        // with three quarters of the longest board, which puts its ends half way between those of its neighbours.
+        internal static List<float> Lay(float length,Style style,int seed,int number=0,bool second=false){
+            second&=style.boardMix;
             var at=new List<float>();float from=0,gap=style.boardEnds,most=style.boardLength,least=style.boardShortest;
             for(int k=number;;k++){
-                float left=length-from;bool small=style.boardMix&&(k-number)%2==1;
+                float left=length-from;int turn=k-number-(second?1:0);bool first=turn<0,small=style.boardMix&&turn%2==1;
                 // The second case is a row with no room for two boards of the least length and the gap between them.
                 if(left<=(small?least:most)+Loose||left<least*2+gap){at.Add(from);at.Add(length);return at;}
-                float board=small?least:most;
+                float whole=first?most*.75f:most,board=small?least:whole;
                 if(style.boardChance>0&&KnotGrain.Hash(unchecked(seed+k*7919),41)*100<style.boardChance)
 {
                     // A long board gets shorter and a short one longer.
                     float error=style.boardShortFrom+(style.boardShortTo-style.boardShortFrom)*KnotGrain.Hash(unchecked(seed+k*7919),53);
-                    board=small?Math.Min(most,least+error):Math.Max(least,most-error);
+                    board=small?Math.Min(most,least+error):Math.Max(least,whole-error);
                 }
-                // The board at the edge takes what it lacks from the one before it.
-                if(left-board-gap<least)board=left-gap-least;
+                // The board at the edge takes what it lacks from the one before it. By turns that one becomes a short one, which keeps the grid.
+                if(left-board-gap<least)board=style.boardMix&&!first?least:left-gap-least;
                 at.Add(from);at.Add(from+board);from+=board+gap;
             }
         }
@@ -103,7 +102,7 @@ namespace PierBuilder
                 float x=Vector2.Dot(q-o,u),z=Vector2.Dot(q-o,v);
                 low=Math.Min(low,x);high=Math.Max(high,x);near=Math.Min(near,z);far=Math.Max(far,z);
             }
-            var at=Lay(high-low,style,unchecked(seed*68917+17),number);
+            var at=Lay(high-low,style,unchecked(seed*68917+17),number,(row&1)==1);
             if(holes!=null&&holes.Count>0)
                 for(int k=at.Count-2;k>0;k-=2)
                     if(Left(at[k-1]+low,-1,at[k-2]+low)||Left(at[k]+low,1,at[k+1]+low))at.RemoveRange(k-1,2);

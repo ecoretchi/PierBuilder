@@ -17,10 +17,11 @@ namespace PierBuilder
             Resumed="Начатый пирс на месте: продолжайте. Начать заново — корзина",
             ResumedEdit="Правки пирса на месте: продолжайте. «Отмена» вернёт пирс как был",
             Shut="Клик закроет это место: вода достанется судам соседнего контура",Open="Клик вернёт это место судам",
-            NoWay="Перехода не будет: ",Ladder="Здесь вертикальная лестница, ";
+            NoWay="Перехода не будет: ",Ladder="Здесь вертикальная лестница, ",Steep="Пандус круче выбранного: ";
         static readonly string[] Calm={Draw,Float,Edit,Bend,Fixed,Place,Again,Start,Shore,Built,Walk,Resumed,ResumedEdit,Shut,Open};
         internal static bool Alarm(string text)=>!string.IsNullOrEmpty(text)&&Array.IndexOf(Calm,text)<0&&
             // Something else than asked for is built at this exit, but there is a way.
-            !text.StartsWith(Ladder,StringComparison.Ordinal)&&!text.EndsWith(", будет пандус",StringComparison.Ordinal)&&!text.EndsWith(", будут ступени",StringComparison.Ordinal);
+            !text.StartsWith(Ladder,StringComparison.Ordinal)&&!text.EndsWith(", будет пандус",StringComparison.Ordinal)&&!text.EndsWith(", будут ступени",StringComparison.Ordinal)&&
+            !text.StartsWith(Steep,StringComparison.Ordinal);
     }
 }

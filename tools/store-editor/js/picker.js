@@ -1,6 +1,7 @@
 // Colours: the background swatches and the Coloris palette.
 import {state,card,item,backgrounds} from "./state.js";
 import {draw,paintGrid} from "./view.js";
+import {touched} from "./history.js";
 
 function markBackground(){
   const current=card().background;
@@ -13,6 +14,7 @@ export function setBackground(color){
   card().background=color.toLowerCase();
   paintGrid();
   markBackground();
+  touched();
 }
 // The element the palette was opened for. A click elsewhere changes the selection before the palette closes.
 let pickerEntry=null;

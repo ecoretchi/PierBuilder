@@ -1,12 +1,12 @@
 // The rows of textures and the window of the generator.
-import {presetTextures,boardPaint,texturePreview,woodMap} from "./woodmap.mjs";
+import {presetTextures,boardPaint,texturePreview,textureShown,woodMap} from "./woodmap.mjs";
 import {h,say} from "./words.mjs";
 import {send,icon,div,asset,closeMark,setting,caption} from "./parts.mjs";
 import {PierSlider} from "./slider.mjs";
 export function texturesPart(p){
  const {t,s,setHint,setTextureTip,setTextureTipSide,textureTip,textureTipSide,textureMapTint,renaming,setRenaming,textureFocus,floats,setTextureMapTint}=p;
  const textures=(t.textures&&t.textures.length)?t.textures:presetTextures;
- const presetCount=textures.filter(card=>card.preset).length||7;
+ const presetCount=textures.filter(card=>card.preset).length||9;
  const editCard=t.textureEdit>=2?textures[t.textureEdit]:null;
  const grain=Math.max(1,Math.min(4,(editCard?editCard.grain:s.textureGrain)||4));
  const knots=Math.max(0,Math.min(5,editCard?editCard.knots??5:s.textureKnots??5));
@@ -35,7 +35,7 @@ export function texturesPart(p){
    const custom=textures.length>presetCount;
    const tint=textureTint(side);
    return div("pb-textureline",div("pb-texturerow pb-texturepick",
-     ...textures.map((card,index)=>h("button",{key:side+index,title:card.preset?card.name:card.name+" · нажмите ещё раз, чтобы настроить",
+     ...textures.map((card,index)=>textureShown(card)&&h("button",{key:side+index,title:card.preset?card.name:card.name+" · нажмите ещё раз, чтобы настроить",
        className:"pb5-button pb-texturepic"+(slot===index?" pb5-active":""),
        onClick:()=>send(card.photo===0?"editTexture:"+side+":"+index:"pickTexture:"+side+":"+index),
        onMouseEnter:e=>{

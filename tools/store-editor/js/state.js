@@ -17,7 +17,7 @@ export function coverOf(raw){
     get glow(){return state.logo.glow},set glow(glow){state.logo.glow=glow},
     items:Array.isArray(raw?.items)?raw.items:[{id:"coverlogo",kind:"logo",x:0,y:0,w:1024,h:1024,radius:0,stroke:0,strokeColor:"#bad6e8",strokeAlpha:1,shareStroke:false,alpha:1,plate:false}]};
 }
-export const state={cards:[],card:0,sel:null,sels:[],edit:null,sizeEdit:null,keepRatio:false,stroke:defaultStroke(),logo:defaultLogo(),version:"",cover:coverOf(),library:{originals:[],hold:[],previous:[]}};
+export const state={cards:[],card:0,sel:null,sels:[],edit:null,sizeEdit:null,keepRatio:false,stroke:defaultStroke(),logo:defaultLogo(),version:"",cover:coverOf(),library:{originals:[],hold:[],previous:[],pasted:[]}};
 export const logoOf=entry=>lookOf(entry,state.logo,state.cover.items.includes(entry));
 // A new logo starts like the one on the cover and then goes its own way.
 export function newLogoLook(){
@@ -28,7 +28,9 @@ export function newLogoLook(){
 export function partLogos(){
   for(const one of [state.cover,...state.cards])for(const entry of one.items)if(entry.kind==="logo")entry.logo=fitLogo(entry.logo||state.logo);
 }
-// Real sizes of pictures by address.
+// Pictures whose file is not there.
+export const lost=new Set();
+// Real sizes of pictures by address, and the picture itself: while the page is open it outlives its file.
 export const pixels=new Map();
 export const backgrounds=["#0b1824","#000000","#10283a","#0e3a52","#1a3d32","#3a2418","#c4a574","#e8eef2"];
 export const card=()=>state.card<0?state.cover:state.cards[state.card];

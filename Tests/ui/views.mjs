@@ -44,11 +44,11 @@ assert.equal(buttons(render()).filter(b=>b.props.title==="Добавить те�
 const supportPick=find(render(),n=>String(n.props?.className||"").includes("pb-textureline"));
 assert.equal(supportPick.children.at(-1).props.title,"Развернуть текстуру опор на 90°","support texture turn sits at the right of the support row");
 textureCard("Ясень").props.onClick();
-assert.equal(game.events.at(-1),"editTexture:post:6");
+assert.equal(game.events.at(-1),"editTexture:post:8");
 game.state.textureEdit=-1;
 buttons(render()).find(b=>b.props.title==="Развернуть текстуру опор на 90°").props.onClick();
 assert.equal(game.events.at(-1),"postTextureTurn");
-game.state.style.textureSlot=2;game.state.style.postTextureSlot=6;
+game.state.style.textureSlot=4;game.state.style.postTextureSlot=8;
 folds().find(b=>b.props.title==="Настил и контур").props.onClick();
 assert.ok(String(textureCard("Сосна").props.className).includes("pb5-active"),"choosing a support texture leaves the deck texture");
 assert.ok(!String(textureCard("Ясень").props.className).includes("pb5-active"),"the deck row keeps its own card");

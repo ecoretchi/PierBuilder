@@ -3,6 +3,8 @@ import {glowOf} from "./glow.js";
 import {newLogoLook} from "./state.js";
 export const uid=()=>Math.random().toString(36).slice(2,9);
 export const text=(value,y,size,weight)=>({id:uid(),kind:"text",text:value,x:56,y,w:1600,h:size+16,size,font:"Segoe UI",weight,color:weight>700?"#ffffff":"#d5ecf7"});
+// Title and the line under it, one layer. Gap 8 matches the old pair of two texts.
+export const pair=(title,line,y)=>({id:uid(),kind:"pair",text:title,line,x:56,y,w:1600,h:52+4+8+24+4+12,size:52,lineSize:24,gap:8,font:"Segoe UI",weight:800,lineWeight:600,color:"#ffffff",lineColor:"#d5ecf7"});
 export const picture=(src,x,y,w,h)=>({id:uid(),kind:"image",src,x,y,w,h,radius:22,stroke:7,strokeColor:"#bad6e8",strokeAlpha:0.08,shareStroke:true,alpha:1});
 export const rect=()=>({id:uid(),kind:"rect",x:750,y:420,w:420,h:240,radius:16,stroke:4,strokeColor:"#4cc3f0",strokeAlpha:1,color:"#4cc3f0",alpha:0.35,shareStroke:true});
 // Light alone: a rectangle without a fill and an edge.

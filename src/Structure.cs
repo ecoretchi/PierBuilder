@@ -278,7 +278,7 @@ namespace PierBuilder
             foreach(var q in guides){
                 Piles++;
                 pen.Cylinder(At(q,top),Afloat.PileRadius,Math.Max(1,top-ground(q)+.6f),14,Metal,0,postGrain);
-                pen.Cone(At(q,top),Afloat.PileRadius+.03f,.35f,14,Metal);
+                pen.Dome(At(q,top),Afloat.PileRadius,14,5,Metal);
             }
             Pour(view.fixedMesh);
         }

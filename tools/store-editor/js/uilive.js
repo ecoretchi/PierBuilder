@@ -52,6 +52,7 @@ function tools(){
   document.getElementById("uiCursor").checked=!!mark?.cursor;
   say(mode==="part"?"Щёлкните часть панели, которая нужна на картинке.":mode==="mark"?"Щёлкните кнопку или строку, на которую надо показать.":live.part()?"На картинку попадёт часть в пунктирной рамке.":"На картинку попадёт вся панель.");
 }
+export const uiBusy=()=>busy;
 export const uiOpen=()=>!box.hidden;
 export function closeUi(){visit++;box.hidden=true;frame.removeAttribute("src");layer=null}
 function openPreset(one){

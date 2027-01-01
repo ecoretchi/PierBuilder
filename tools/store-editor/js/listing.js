@@ -6,7 +6,6 @@ import {pageView,textView,changesOf,changesView} from "./listingpage.js";
 const box=document.getElementById("listing"),by=id=>document.getElementById(id);
 const check=by("listingCheck"),send=by("listingSend"),log=by("listingLog"),note=by("listingNote"),sure=by("listingSure");
 const changes=by("listingChanges"),game=by("listingGame"),modes=[...box.querySelectorAll("[name=listingMode]")];
-const DRAFT="store-editor-changelog";
 const view=by("listingView"),tabs=by("listingTabs");
 let ticket="",busy=false,page=null,mode="page",shown="page",shot=0;
 // An update of the page repeats the words of the last release.
@@ -27,7 +26,7 @@ async function freshCover(){
 const ready=()=>!!page&&!page.trouble[mode]&&(mode==="page"||!!changes.value.trim()&&!!game.value.trim());
 function tools(){
   check.disabled=busy||!ready();send.disabled=busy||!ticket;
-  by("listingClose").disabled=changes.disabled=game.disabled=busy;
+  by("listingClose").disabled=game.disabled=busy;
   for(const one of modes)one.disabled=busy;
 }
 const say=(text,bad)=>{note.textContent=text;note.classList.toggle("bad",!!bad)};
@@ -38,10 +37,11 @@ function fresh(){
   ticket="";sure.hidden=true;
   for(const one of modes)one.checked=one.value===mode;
   by("listingRelease").hidden=mode!=="release";
+  changes.value=page.news;
   const trouble=page.trouble[mode];
   say(trouble||[unsaved()?"Есть несохранённые правки, они не уйдут.":"",page.note].filter(Boolean).join(" ")
     ||(mode==="page"?"Сначала проверка, она ничего не отправляет."
-      :changes.value.trim()?"Сначала проверка: сборка и все тесты, это около минуты. Она ничего не отправляет.":"Напишите, что нового: этот текст увидят игроки."),!!trouble);
+      :"Сначала проверка: сборка и все тесты, это около минуты. Она ничего не отправляет."),!!trouble);
   tools();paint();
 }
 async function show(){
@@ -51,9 +51,6 @@ async function show(){
     page=await look();
     if(old)page.note=[old,page.note].filter(Boolean).join(" ");
     by("listingReleaseName").textContent=page.id?`Новая версия мода: ${page.version}`:`Первая публикация мода: ${page.version}`;
-    changes.placeholder=`${page.version}: What is new in this version.`;
-    // The draft belongs to one version: the words of the last release must not go out with the next one.
-    try{const kept=JSON.parse(localStorage.getItem(DRAFT));changes.value=kept?.version===page.version?kept.text:""}catch{changes.value=""}
     game.value=page.gameVersion;
     mode=page.trouble.page&&!page.trouble.release?"release":"page";
     fresh();
@@ -67,7 +64,7 @@ async function work(go){
     :go?"Отправляю страницу в Paradox Mods. Не закрывайте окно сервера…":"Проверяю и собираю иконку…");
   const watch=setInterval(async()=>{try{const now=await answerOf(fetch("/api/listing/log"));if(busy&&now.running)putLog(now.log)}catch{}},1000);
   try{
-    const result=await answerOf(fetch("/api/listing",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({send:go,ticket,mode,changelog:changes.value,gameVersion:game.value})}));
+    const result=await answerOf(fetch("/api/listing",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({send:go,ticket,mode,gameVersion:game.value})}));
     putLog(result.log);
     // The icon is new, and after a sending there is nothing left to change.
     try{page=await look();paint()}catch{}
@@ -93,7 +90,6 @@ window.addEventListener("focus",async()=>{
   if(!now||busy||box.hidden||JSON.stringify(now)===JSON.stringify(page))return;
   page=now;fresh();
 });
-changes.oninput=()=>{if(!page)return;localStorage.setItem(DRAFT,JSON.stringify({version:page.version,text:changes.value}));fresh()};
 game.oninput=()=>{if(page)fresh()};
 check.onclick=()=>work(false);
 send.onclick=()=>{

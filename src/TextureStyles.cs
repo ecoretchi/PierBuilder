@@ -44,12 +44,14 @@ namespace PierBuilder
 
     internal static class TextureStyles
     {
-        internal const int PresetCount=7;
+        internal const int PresetCount=9;
         internal static string DefaultPath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"AppData\LocalLow\Colossal Order\Cities Skylines II\Mods\PierBuilder\texture-styles.json");
 
         internal static TextureCard[] Presets()=>new[]{
             Photo("Мелкое",1),
             Photo("Дуб",2),
+            Photo("Причал 1",GameWood.First),
+            Photo("Причал 2",GameWood.First+1),
             Fresh("Сосна",4,5,3,3,3),
             Fresh("Дуб",3,4,4,3,4),
             Fresh("Кедр",2,2,2,4,3),
@@ -71,7 +73,7 @@ namespace PierBuilder
 
         internal static void Clamp(TextureCard card){
             if(card==null)return;
-            card.photo=Math.Max(0,Math.Min(2,card.photo));
+            card.photo=Math.Max(0,Math.Min(Style.Photos,card.photo));
             card.grain=Math.Max(1,Math.Min(4,card.grain<=0?4:card.grain));
             card.knots=Math.Max(0,Math.Min(5,card.knots));
             card.knotSize=Math.Max(1,Math.Min(6,card.knotSize<=0?3:card.knotSize));

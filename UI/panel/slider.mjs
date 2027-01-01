@@ -60,7 +60,7 @@ export function PierSlider({field,rest,low,value,min,max,step,scale,unit,locked,
        h("div",{className:"pb5-fill",style:{width:pos}}),
        markPos&&h("div",{className:"pb5-mark",style:{left:markPos}}),
        h("div",{className:"pb5-knob",style:{left:pos}}))),
-   h("div",{className:"pb5-readout"},low&&shown<=min?low:+(shown*scale).toFixed(2)+" "+unit))
+   h("div",{className:"pb5-readout"},low&&shown<=min?low:+(shown*scale).toFixed(2)+(unit==="°"?"":" ")+unit))
 }
 // A range with two knobs on one track, sent as one command: field:from:to. The knob nearest to the mouse is taken, and it stops at the other one.
 // The scale is stretched at its beginning, where the values that are used most lie.

@@ -29,7 +29,7 @@ namespace PierBuilder
         internal static Vector2 Apply(Material mat,bool now,int grain,int knots,int noise,int wave,int photo,int sharp,int knotSize,bool keepColor,bool turn){
             if(mat==null)return new Vector2(1,1);
             var order=new Order{grain=Mathf.Clamp(grain,1,4),knots=Mathf.Clamp(knots,0,5),knotSize=Mathf.Clamp(knotSize<=0?3:knotSize,1,6),noise=Mathf.Clamp(noise,1,10),
-                wave=Mathf.Clamp(wave,1,6),photo=Mathf.Clamp(photo,0,Photos.Length-1),sharp=Mathf.Clamp(sharp,1,6),keepColor=keepColor,turn=turn};
+                wave=Mathf.Clamp(wave,1,6),photo=Mathf.Clamp(photo,0,Style.Photos),sharp=Mathf.Clamp(sharp,1,6),keepColor=keepColor,turn=turn};
             if(order.photo>0){
                 order.key=PhotoKey(order.photo,order.sharp,keepColor);
                 if(failed.Contains(order.key))order.photo=0;
@@ -45,7 +45,7 @@ namespace PierBuilder
                 else if(!failed.Contains(order.key)){wanted[mat]=order;Start();}
             }
             if(order.photo>0){
-                if(!failed.Contains(order.key))return new Vector2(1,1);
+                if(!failed.Contains(order.key))return GameWood.Has(order.photo)?GameWood.Tiles:new Vector2(1,1);
                 // Without its file a photograph gives way to the generated wood.
                 return Apply(mat,now,grain,knots,noise,wave,0,sharp,knotSize,keepColor,turn);
             }
@@ -103,9 +103,13 @@ namespace PierBuilder
             var albedo=Texture("PierBuilderWood",baked,baked.albedo,8);
             normals[key]=Texture("PierBuilderWoodNormal",baked,baked.normal,4);albedos[key]=albedo;
         }
-        // What is left to do needs no engine and can run aside. Only the file of a photograph is opened here.
+        // What is left to do needs no engine and can run aside. Only the picture of a photograph is opened here.
         static System.Func<Baked> Plan(Order order){
             if(order.photo==0)return ()=>Build(order);
+            if(GameWood.Has(order.photo)){
+                var drawn=GameWood.Read(order.photo,out int wide,out int high);
+                return ()=>Photo(GameWood.Planks(drawn,wide,high),wide,high,order);
+            }
             string path=PhotoFile(Photos[order.photo])??throw new System.IO.FileNotFoundException("wood photo missing "+Photos[order.photo]);
             var loaded=new Texture2D(2,2,TextureFormat.RGBA32,false){hideFlags=HideFlags.HideAndDontSave};
             try{
@@ -166,7 +170,9 @@ namespace PierBuilder
                 var sample=source[x*across+(across-1-y)];
                 float r=sample.r/255f,g=sample.g/255f,b=sample.b/255f;
                 float tone=WoodMap.Crisp(.299f*r+.587f*g+.114f*b,sharp);
-                pixels[y*width+x]=order.keepColor?new Color32(Part(WoodMap.Crisp(r,sharp)),Part(WoodMap.Crisp(g,sharp)),Part(WoodMap.Crisp(b,sharp)),255):new Color32(Part(tone),Part(tone*.97f),Part(tone*.92f),255);
+                // The wood of the game keeps its stains, its tone as a whole is even already.
+                pixels[y*width+x]=GameWood.Has(order.photo)?new Color32(Part(WoodMap.Crisp(r,sharp)),Part(WoodMap.Crisp(g,sharp)*.97f),Part(WoodMap.Crisp(b,sharp)*.92f),255):
+                    order.keepColor?new Color32(Part(WoodMap.Crisp(r,sharp)),Part(WoodMap.Crisp(g,sharp)),Part(WoodMap.Crisp(b,sharp)),255):new Color32(Part(tone),Part(tone*.97f),Part(tone*.92f),255);
                 relief[y*width+x]=tone;
             }
             return Bake(pixels,relief,width,height);

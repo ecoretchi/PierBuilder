@@ -6,10 +6,14 @@ using PierBuilder;
 if(args.Length>0&&args[0]=="pontoon"){PontoonRest.Run();return;}
 if(args.Length>0&&args[0]=="boards"){TurnBoardsCheck.Run();return;}
 if(args.Length>0&&args[0]=="lengths"){BoardRunCheck.Run();return;}
+if(args.Length>0&&args[0]=="parts"){PartSeatCheck.Run();return;}
+if(args.Length>0&&args[0]=="wood"){PlankCutCheck.Run();return;}
 if(args.Length>0&&args[0]=="words"){WordsCheck.Run();return;}
 if(args.Length>0&&args[0]=="bend"){PathBendCheck.Run();return;}
 WordsCheck.Run();
 PathBendCheck.Run();
+PartSeatCheck.Run();
+PlankCutCheck.Run();
 BoardRunCheck.Run();
 static void Test(List<Vector2> p,float expected,Func<Vector2,bool> inside){
     if(Deck.Check(p)!=null)throw new Exception(Deck.Check(p));
@@ -290,9 +294,9 @@ if(slot!=-1)throw new Exception("Vertex cap");
     var land13=new Site{ground=_=>1f,dry=_=>true};
     var links13=Stairs.Of(plan13,land13,out var aims13);
     if(links13.Count!=3||Stairs.Kind(aims13[0])!="stairs"||Stairs.Kind(aims13[1])!="ramp"||Stairs.Kind(aims13[2])!="ramp"||aims13[0].width!=2||aims13[1].width!=3||aims13[2].width!=4)throw new Exception("ways of one contour "+links13.Count+string.Concat(aims13.ConvertAll(q=>" "+Stairs.Kind(q)+" "+q.width+" "+q.reason)));
-    // A ramp from 2.4 m would be longer than 12 m, so steps take over.
+    // A ramp from 2.4 m would be longer than 12 m: the mod itself takes steps, a ramp that was asked for goes on.
     Stairs.Of(plan13,new Site{ground=_=>.6f,dry=_=>true},out aims13);
-    if(Stairs.Kind(aims13[1])!="stairs")throw new Exception("too long a ramp");
+    if(Stairs.Kind(aims13[1])!="ramp"||Stairs.Kind(aims13[2])!="stairs")throw new Exception("too long a ramp");
     if(Stairs.Kind(null)!="none"||Stairs.Kind(new Aim{kind=AimKind.Ground,reason="x"})!="none")throw new Exception("no way");
     Console.WriteLine("PASS every entrance keeps its own way and width, new ones take those of the tool panel");
 }
@@ -1178,8 +1182,9 @@ Console.WriteLine("PASS deck ray hits the pier plane");
         Kind12(Of10(Deck10(wide12,0,(1,.5f))),new Site{lanes=new List<Lane>{Way10(19,-5,19,15,2)}},wish12==2,"path");
         Kind12(Of10(Deck10(wide12,0,(1,.5f))),Land(1),wish12!=1,"land");
         Kind12(Of10(Deck10(wide12,0,(1,.5f))),Land(2),wish12==2,"low land");
-        // No room for a ramp anywhere: steps, not a refusal.
-        Kind12(Of10(Deck10(Square(5,0,10,10),0,(1,.5f))),new Site{lanes=new List<Lane>{Way10(12,-5,12,15,1.5f,true,4)}},false,"narrow");
+        // No room even for the steepest ramp: steps, not a refusal. Where only a steep one fits, it is built.
+        foreach(float side12x in new[]{5,6.3f})
+            Kind12(Of10(Deck10(Square(side12x,0,10,10),0,(1,.5f))),new Site{lanes=new List<Lane>{Way10(12,-5,12,15,1.5f,true,4)}},wish12==2&&side12x==5,"narrow "+side12x);
         var look12=new Style{climb=wish12,entries=new List<Opening>{new Opening{edge=1,t=.5f}}};
         Is(look12.Copy().climb==wish12,name+"copy");
     }
@@ -1187,6 +1192,62 @@ Console.WriteLine("PASS deck ray hits the pier plane");
     foreach(bool shore in new[]{true,false}){
         Only(Of10(Deck10(home,0,(1,.5f))),Land(1,q=>shore||q.x<15),out var made);
         Is(made.Count==1&&made[0].flight.kind==(shore?FlightKind.Ramp:FlightKind.Stairs)&&Near(made[0].flight.low,1),"ramp on the beach "+shore);
+    }
+    // The mouse on an entrance: the strip at the edge, the whole way from it, and nothing beside.
+    {
+        var plan=Of10(Deck10(home,0,(1,.5f),(3,.5f)),Deck10(Square(20,0,30,10),1,(3,.5f)));
+        Stairs.Of(plan,Land(1),out var aims);
+        Func<Vector3,Vector2?> above=p=>new Vector2(p.x,p.z);
+        string At(float x,float y,int chosen,Func<Vector3,Vector2?> eye=null){var a=DoorFace.Under(aims,chosen,i=>plan.Level(i),eye??above,new Vector2(x,y));return a==null?"":a.part+"."+a.entry;}
+        Is(At(9.6f,5,0)=="0.0"&&At(.4f,5,0)=="0.1","strip at the edge");
+        Is(At(5,5,0)==""&&At(9.6f,9,0)==""&&At(-2,9,0)=="","not beside the entrance");
+        Is(aims[1].flight!=null&&At(-aims[1].flight.run*.5f,5,0)=="0.1","on the stairs");
+        Is(aims[0].flight!=null&&aims[0].flight==aims[2].flight,"one bridge for two entrances");
+        Is(At(15,5,0)=="0.0"&&At(15,5,1)=="1.0","a shared bridge belongs to the chosen contour");
+        Is(At(9.6f,5,0,p=>p.x>10?(Vector2?)null:new Vector2(p.x,p.z))=="","behind the camera");
+        foreach(var a in aims){
+            var face=DoorFace.Way(a.flight);float under=float.MaxValue,over=float.MinValue;foreach(var p in face){under=Math.Min(under,p.y);over=Math.Max(over,p.y);}
+            Is(face.Count>=4&&face.Count%2==0&&Near(over-under,a.flight.high-a.flight.low),"outline follows the climb");
+        }
+        Is(DoorFace.Way(null)==null&&DoorFace.Under(null,0,i=>0,above,default)==null,"nothing there");
+        Console.WriteLine("PASS entrances under the mouse");
+    }
+    // The angle of a ramp: the one asked for, steeper where it does not fit, steps where even the steepest is too long.
+    {
+        Is(Incline.Slope(Incline.Of(new Opening()))==5&&Incline.Fit(1)==5&&Incline.Fit(90)==25&&Incline.Angle(5)==11&&new Opening{angle=14}.Copy().angle==14,"limits of the angle");
+        foreach(int angle in new[]{5,11,14,25})Is(Incline.Angle(Incline.Slope(angle))==angle&&Near(Incline.Tries(angle)[^1],Incline.Slope(25)),"angle there and back "+angle);
+        Flight Ramp10(float up,int angle,Site site,int way,out Opening entry,Part next=null){
+            var plan=Of10(Deck10(home,up,(1,.5f)));if(next!=null)plan.parts.Add(next);
+            entry=plan.parts[0].style.entries[0];entry.angle=angle;entry.way=way;
+            var made=Stairs.Of(plan,site,out var aims);Is(aims[0].reason==null&&made.Count==1,"ramp "+up+" "+angle+" "+aims[0].reason);return made[0].flight;
+        }
+        // On a long beach the angle is kept, up to thirty metres.
+        foreach(int angle in new[]{0,8,14,25}){
+            var f=Ramp10(0,angle,Land(1),3,out var entry);
+            Is(f.kind==FlightKind.Ramp&&Incline.Angle(f.slope)==(angle==0?11:angle)&&f.run<=30&&Incline.Steeper(entry,f)==0,"angle on the beach "+angle);
+        }
+        var high=Ramp10(2,0,Land(.2f),3,out _);Is(high.kind==FlightKind.Ramp&&high.slope==5&&high.run>12,"a long ramp when asked for");
+        Is(Ramp10(2,0,Land(.2f),1,out _).kind==FlightKind.Stairs,"the mod itself makes no long ramp");
+        // Steeper: too long for the limit, or water after a few metres.
+        var flatter=Ramp10(2,5,Land(.2f),3,out var five);Is(flatter.kind==FlightKind.Ramp&&flatter.run<=30&&Incline.Steeper(five,flatter)>5,"five degrees are too long");
+        var shore=Ramp10(0,0,Land(1,q=>q.x<17.5f),3,out var brief);Is(shore.kind==FlightKind.Ramp&&Incline.Steeper(brief,shore)>11&&shore.run<7,"steeper on a short beach");
+        Is(Ramp10(0,0,Land(1,q=>q.x<14.5f),3,out _).kind==FlightKind.Stairs,"steps where the beach is too short");
+        // To a contour: inside a short upper deck the ramp gets steeper.
+        foreach(int angle in new[]{0,20}){
+            var f=Ramp10(0,angle,null,3,out var entry,Deck10(Square(10,0,40,10),2));
+            Is(f.kind==FlightKind.Ramp&&Incline.Angle(f.slope)==(angle==0?11:angle),"angle between contours "+angle);
+        }
+        var squeezed=Ramp10(0,5,null,3,out var slow,Deck10(Square(10,0,20,10),2));Is(squeezed.kind==FlightKind.Ramp&&Incline.Steeper(slow,squeezed)>5,"steeper between contours");
+        // To a path and over a gap.
+        foreach(int angle in new[]{0,20})Is(Incline.Angle(Ramp10(0,angle,new Site{lanes=new List<Lane>{Way10(21,-5,21,15,2)}},3,out _).slope)==(angle==0?11:angle),"angle to a path "+angle);
+        Is(Incline.Angle(Ramp10(0,20,null,3,out _,Deck10(Square(18,0,38,10),1)).slope)==20,"angle of a bridge");
+        // The whole search when nothing fits.
+        var watch10=System.Diagnostics.Stopwatch.StartNew();
+        for(int i=0;i<20;i++){
+            Ramp10(0,5,null,3,out _,Deck10(Square(10,0,13,10),1.5f));
+            Ramp10(0,5,Land(1,q=>q.x<14.5f),3,out _);
+        }
+        Console.WriteLine("PASS ramp angle, ms per search "+watch10.ElapsedMilliseconds/40f);
     }
     // The walk goes over the steps up to the path, with the deck at one end and the path at the other.
     foreach(float level in new[]{2f,4f}){

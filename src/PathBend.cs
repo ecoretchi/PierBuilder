@@ -45,6 +45,28 @@ namespace PierBuilder
             if(!WalkPath.Sides(line,width,out var left,out var right)||left.Count!=n)return false;
             point=index<n?left[index]:right[2*n-1-index];return true;
         }
+        // The whole walkway in another width, its ends cut along the contours they stand on.
+        internal static List<Vector2> Widen(List<Vector2> line,List<Vector2> ring,float before,float width,List<List<Vector2>> rings){
+            if(width==before)return new List<Vector2>(ring);
+            var full=WalkPath.Outline(line,width,rings);
+            return full!=null&&full.Count==2*line.Count?full:null;
+        }
+        // A walkway becomes a plain contour: the outline stays, the line goes. And back again, while the outline is the same.
+        internal static bool Forget(Part part){
+            if(Line(part)==null)return false;
+            part.former=new FormerLine{axis=new List<Vector2>(part.axis),points=new List<Vector2>(part.points)};
+            part.axis=new List<Vector2>();return true;
+        }
+        internal static bool CanReturn(Part part){
+            var old=part.former;
+            if(old==null||part.axis.Count>0||old.points.Count!=part.points.Count)return false;
+            for(int i=0;i<old.points.Count;i++)if((old.points[i]-part.points[i]).sqrMagnitude>1e-8f)return false;
+            return true;
+        }
+        internal static bool Return(Part part){
+            if(!CanReturn(part))return false;
+            part.axis=new List<Vector2>(part.former.axis);part.former=null;return true;
+        }
         // The joint at a new place. False when it would stand on its neighbour.
         internal static bool Move(List<Vector2> line,List<Vector2> ring,float width,int k,Vector2 to,List<List<Vector2>> rings,out List<Vector2> moved,out List<Vector2> outline){
             moved=new List<Vector2>(line){[k]=to};outline=null;

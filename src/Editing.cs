@@ -30,7 +30,8 @@ namespace PierBuilder
                 mouse==null||!Cam)return;
             var pos=mouse.position.ReadValue();
             if(Controller.OverUI(pos))return;
-            Hovered=store.Pick(Cam.ScreenPointToRay(pos));
+            var ray=Cam.ScreenPointToRay(pos);
+            Hovered=m_ToolSystem.activeTool is BulldozeToolSystem?PickToRemove(ray):store.Pick(ray);
             if(Removing||Active||Hovered==null||!mouse.leftButton.wasPressedThisFrame)return;
             Toggle();selected=Hovered;
         }

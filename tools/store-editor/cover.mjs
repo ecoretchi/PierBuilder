@@ -39,10 +39,11 @@ function stamp(card){
   for(const entry of card.items)if(entry.kind==="logo"&&!entry.hidden)sum.update(logoSvg(fitLogo(lookOf(entry,base,false)),version,entry.plate!==false));
   return sum.digest("hex").slice(0,16);
 }
-// Which built cards carry a logo, and which logo that was. cards: file and id of each.
+// Which built cards carry a logo, and which logo that was. cards: file and id of each, keep: it was not built anew.
 export function noteCards(cards){
-  const layout=layoutCards();
-  writeWhole(built,JSON.stringify({version:readVersion(),cards:cards.map(one=>{
+  const layout=layoutCards(),note=fs.existsSync(built)?JSON.parse(fs.readFileSync(built,"utf8")):{cards:[]};
+  writeWhole(built,JSON.stringify({version:readVersion(),cards:cards.map(({keep,...one})=>{
+    if(keep)return {...one,stamp:note.cards.find(old=>old.id===one.id)?.stamp??note.stamp??"old"};
     const card=layout.find(entry=>entry.id===one.id);
     return card?{...one,stamp:stamp(card)}:one;
   })},null,2)+"\n");
@@ -90,7 +91,7 @@ export async function buildCover(){
       state.logo=${JSON.stringify(logo)};state.version=${JSON.stringify(version)};
       if(raw?.stroke)state.stroke=raw.stroke;
       state.cover=coverOf(raw);
-      try{return (await paintCanvas(state.cover)).toDataURL("image/png")}catch(error){throw error instanceof Event?new Error("Картинка с обложки не открылась"):error}`);
+      try{return (await paintCanvas(state.cover,false,true)).toDataURL("image/png")}catch(error){throw error instanceof Event?new Error("Картинка с обложки не открылась"):error}`);
     const png=Buffer.from(data.split(",")[1],"base64");
     const first=raw?.items.find(entry=>entry.kind==="logo"&&!entry.hidden);
     writeWhole(out+".svg",logoSvg(fitLogo(first?{...lookOf(first,logo,true),sea:logo.sea,glow:logo.glow}:logo),version));writeWhole(out+".png",png);

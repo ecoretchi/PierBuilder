@@ -2,7 +2,6 @@
 // Its background and light are kept in logo.json, its layers in cover.json.
 import {state,card,setSelection} from "./state.js";
 import {status} from "./dom.js";
-import {logo} from "./items.js";
 import {paintCanvas} from "./render.js";
 import {answerOf,saveLogo} from "./files.js";
 import {draw} from "./view.js";
@@ -20,13 +19,6 @@ export function openCover(){
   setSelection([]);draw();
 }
 row.onclick=openCover;
-// The button of the toolbar leads to the logo itself.
-document.getElementById("logoBtn").onclick=()=>{
-  if(!card().cover)openCover();
-  let one=state.cover.items.find(entry=>entry.kind==="logo");
-  if(!one){one={...logo(),x:0,y:0,w:1024,h:1024,radius:0,plate:false};state.cover.items.push(one)}
-  setSelection([one.id]);draw();
-};
 export const coverPart=()=>`<div class="note">Обложка 1024×1024 с версией ${state.version}. Так она выглядит в списке модов:</div>
   <div class="logosmall"><canvas class="coverface" width="192" height="192" style="width:96px;height:96px"></canvas><canvas class="coverface" width="96" height="96" style="width:48px;height:48px"></canvas></div>
   <button data-act="cover" style="margin-top:10px">Собрать обложку</button>`;

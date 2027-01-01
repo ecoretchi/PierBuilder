@@ -68,7 +68,7 @@ namespace PierBuilder
         protected override JobHandle OnUpdate(JobHandle deps){
             var k=Keyboard.current;var mouse=Mouse.current;
             if(!Ready||!Active||k==null||mouse==null||!Init())return deps;
-            overBerth=null;
+            overBerth=null;ClearHover();
             if(confirming){
                 if(removeNow||k.escapeKey.wasPressedThisFrame||mouse.rightButton.wasPressedThisFrame)ResolveRemoval(removeNow);
                 return deps;
@@ -105,7 +105,8 @@ namespace PierBuilder
             if(pathMode){PathUpdate(mouse,pos,blocked,k.shiftKey.isPressed);return deps;}
             if(pathTrail!=null)pathTrail.Hide();
             if(BerthInput(mouse,pos,blocked))return deps;
-            if(!blocked&&!PointsOn&&mouse.leftButton.wasPressedThisFrame&&PickContour(pos))return deps;
+            Hover(pos,blocked);
+            if(!blocked&&!PointsOn&&mouse.leftButton.wasPressedThisFrame&&PickUnder(pos))return deps;
             // One step at a time: a new contour never changes the ready ones, and their points never start a new one.
             switch(Step){
                 case ContourStep.Draw:DrawContour(mouse,pos,blocked);break;

@@ -4,6 +4,7 @@ import {defaultLogo} from "./logo.js";
 import {glowOf} from "./glow.js";
 import {glowFields} from "./glowpanel.js";
 import {openColor} from "./picker.js";
+import {toolPart} from "./tools.js";
 
 export function logoFields(entry){
   // plate: with its own background, so that is set here too.
@@ -15,8 +16,7 @@ export function logoFields(entry){
     ${logo.version?`<label class="check"><input data-logo="number" type="checkbox" ${logo.number?"":"checked"}> Цвет версии как у свечения</label>
     ${logo.number?color("number","Цвет версии"):""}`:""}
     ${plate?`${color("sea","Фон логотипа")}
-    <label class="check"><input data-logo="glow" type="checkbox" ${logo.glow.on?"checked":""}> Свечение фона логотипа</label>
-    ${logo.glow.on?glowFields(logo.glow,false):""}`:""}
+    ${toolPart({key:"logoglow",name:"Свечение фона логотипа",attr:'data-logo="glow"',on:!!logo.glow.on,body:glowFields(logo.glow,false)})}`:""}
     <button data-logoreset style="margin-top:8px">Вернуть цвета логотипа</button>`;
 }
 export function bindLogo(box,changed){

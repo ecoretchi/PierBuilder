@@ -37,7 +37,7 @@ Every `.jpg` directly in `docs/store/` becomes a screenshot, sorted by file name
 Bump the project version, verify the ModId, then run:
 
 ```powershell
-.\tools\Publish.ps1 -Publish -Changelog 'Describe the changes in this release.'
+.\tools\Publish.ps1 -Publish
 ```
 
 The script selects `NewVersion` when the stored ModId is nonempty, and `Publish` otherwise. If an upload fails, check whether Paradox has already created the listing before attempting a second first upload.
@@ -55,7 +55,7 @@ This uses `Update` of ModPublisher: the thumbnail, all the screenshots, the desc
 
 ## From the editor
 
-The button with the cloud in the editor of the pictures does both: “Только страница” is `-PageOnly`, “Новая версия мода” is a full release with the build and the tests, and asks for the changelog and the game version. The right half shows the page as it will look, its text, and what differs from the last sending, which is kept in `docs/store/published-page.json`. Checking sends nothing; sending opens only after a check and stops if anything has changed since. A release needs a version in `PierBuilder.csproj` newer than the one in `docs/store/published.json`. While the mod has no ModId the same choice makes the first upload; write the number from the log into the template afterwards.
+The button with the cloud in the editor of the pictures does both: “Только страница” is `-PageOnly`, “Новая версия мода” is a full release with the build and the tests, takes the changelog from `docs/store/whats-new.md` and asks for the game version. The right half shows the page as it will look, its text, and what differs from the last sending, which is kept in `docs/store/published-page.json`. Checking sends nothing; sending opens only after a check and stops if anything has changed since. A release needs a version in `PierBuilder.csproj` newer than the one in `docs/store/published.json`. While the mod has no ModId the same choice makes the first upload; write the number from the log into the template afterwards.
 
 When testing a subscribed release, disable or move aside the local development copy of PierBuilder first to avoid loading it instead of the downloaded version. Normal local builds and installs do not upload to Paradox Mods.
 

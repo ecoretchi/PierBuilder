@@ -41,7 +41,7 @@ namespace PierBuilder
         internal float seat;
         internal Vector2 foot,along,inward;
         // Metres of run per metre of rise, zero for steps.
-        internal int slope;
+        internal float slope;
         internal readonly List<Piece> pieces=new List<Piece>();
         // Hole in the upper deck, null for a flat passage.
         internal List<Vector2> cut;
@@ -119,7 +119,7 @@ namespace PierBuilder
             return own;
         }
         // A flight that leaves the deck: down or up, it starts at the edge and never covers the deck itself. center is on the edge.
-        internal static Flight Out(int edge,Vector2 center,Vector2 along,Vector2 outward,float width,float deck,float end,int steepness=0,float reach=0){
+        internal static Flight Out(int edge,Vector2 center,Vector2 along,Vector2 outward,float width,float deck,float end,float steepness=0,float reach=0){
             float rise=Math.Abs(end-deck);bool up=end>deck;
             var next=new Flight{contact=new Contact{edgeA=edge,edgeB=-1,from=center-along*(width*.5f),to=center+along*(width*.5f),delta=end-deck,upper=up?Upper.B:Upper.A},
                 kind=steepness>0?FlightKind.Ramp:rise<=SmallRise+Tiny?FlightKind.SmallSteps:FlightKind.Stairs,slope=steepness,
@@ -145,7 +145,7 @@ namespace PierBuilder
         // Where the deck begins, as a depth of a flight that is cut into it.
         internal float Start=>over>0?over:within&&!outside?approach:0;
         // The same climb as Out makes, moved back into the deck by its own length.
-        internal static Flight Into(int edge,Vector2 center,Vector2 along,Vector2 outward,float width,float deck,float end,int steepness=0,float free=0){
+        internal static Flight Into(int edge,Vector2 center,Vector2 along,Vector2 outward,float width,float deck,float end,float steepness=0,float free=0){
             float steps=Out(edge,center,along,outward,width,deck,end,steepness).run;
             var next=Out(edge,center-outward*steps,along,outward,width,deck,end,steepness,free<Join.Touch?0:steps+free);
             next.contact.from+=outward*steps;next.contact.to+=outward*steps;
@@ -177,7 +177,7 @@ namespace PierBuilder
 
         // seat keeps the place chosen by the player; without it the middle of the contact is tried first.
         internal static Flight Create(List<Vector2> a,int edgeA,float heightA,List<Vector2> b,int edgeB,float heightB,
-            Way way,float width,out string reason,List<Flight> others=null,float? seat=null,bool outside=false,int steepness=0,float split=0,bool truss=false){
+            Way way,float width,out string reason,List<Flight> others=null,float? seat=null,bool outside=false,float steepness=0,float split=0,bool truss=false){
             reason=null;
             if(!Contact.Find(a,edgeA,heightA,b,edgeB,heightB,out var contact)){reason="Настилы не соприкасаются сторонами";return null;}
             float rise=Math.Abs(contact.delta);
@@ -198,8 +198,7 @@ namespace PierBuilder
             float first=(from*length+width*.5f)/length,last=(to*length-width*.5f)/length;
             if(last<first)first=last=(from+to)*.5f;
             int worst=0;
-            foreach(var option in truss&&!flat?new[]{(kind:FlightKind.Ramp,slope:Steep)}:Options(flat,way,rise)){
-                if(!truss&&steepness>0&&option.slope>0&&option.slope!=steepness)continue;
+            foreach(var option in truss&&!flat?new[]{(kind:FlightKind.Ramp,slope:(float)Steep)}:Options(flat,way,rise,steepness)){
                 worst=0;
                 var next=new Flight{truss=truss&&!flat,outside=outside&&!flat,contact=contact,kind=option.kind,slope=option.slope,width=width,along=along,inward=inward,
                     low=Math.Min(heightA,heightB),high=Math.Max(heightA,heightB)};
@@ -242,10 +241,11 @@ namespace PierBuilder
             return null;
         }
         // The last option is the shortest one, so its reason tells the least space that would do.
-        static IEnumerable<(FlightKind kind,int slope)> Options(bool flat,Way way,float rise){
+        static IEnumerable<(FlightKind kind,float slope)> Options(bool flat,Way way,float rise,float steepness){
             if(flat){yield return (FlightKind.Flat,0);yield break;}
             if(way==Way.Ramp||way==Way.Auto&&rise>StairRise+Tiny)
-                foreach(int slope in Slopes)yield return (FlightKind.Ramp,slope);
+                if(steepness>0)yield return (FlightKind.Ramp,steepness);
+                else foreach(int slope in Slopes)yield return (FlightKind.Ramp,slope);
             if(way!=Way.Ramp)yield return (rise<=SmallRise+Tiny?FlightKind.SmallSteps:FlightKind.Stairs,0);
         }
         void Lay(){

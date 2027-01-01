@@ -1,8 +1,8 @@
-// Ready titles with a line under them, one pair for every feature of the mod. A click puts both on the canvas.
+// Ready titles with a line under them, one pair for every feature of the mod. A click puts that pair on the canvas as one layer.
 // The words are for the store page, so they are English. The Russian title and line, the first and the last of each, are only for the list here.
 import {W,H,card,setSelection} from "./state.js";
 import {safe,status} from "./dom.js";
-import {text} from "./items.js";
+import {pair} from "./items.js";
 import {draw} from "./view.js";
 import {remember} from "./layers.js";
 
@@ -73,7 +73,7 @@ box.addEventListener("click",event=>{
 // The usual places for a pair: the top left, the top of the right half, then the lower half. After those each one is a little lower.
 const places=[[56,36],[988,36],[56,576],[988,576]];
 function placeFor(items){
-  const taken=([x,y])=>items.some(one=>one.kind==="text"&&!one.hidden&&one.x<x+420&&one.x+Math.min(one.w,420)>x&&one.y<y+104&&one.y+one.h>y);
+  const taken=([x,y])=>items.some(one=>(one.kind==="text"||one.kind==="pair")&&!one.hidden&&one.x<x+420&&one.x+Math.min(one.w,420)>x&&one.y<y+104&&one.y+one.h>y);
   if(card().cover){
     for(let y=36;y<H-104;y+=120)if(!taken([56,y]))return [56,y];
     return [56,36];
@@ -85,19 +85,18 @@ function placeFor(items){
   return [x,y];
 }
 const ruler=document.createElement("canvas").getContext("2d");
-function snug(entry){
-  ruler.font=`${entry.weight} ${entry.size}px "${entry.font}",sans-serif`;
-  entry.w=Math.ceil(ruler.measureText(entry.text).width)+8;
-  return entry;
+function wide(text,weight,size,font){
+  ruler.font=`${weight} ${size}px "${font}",sans-serif`;
+  return Math.ceil(ruler.measureText(text).width)+8;
 }
 box.onclick=event=>{
   const button=event.target.closest("[data-topic]");
   if(!button)return;
   const [,title,line]=flat[button.dataset.topic],[x,y]=placeFor(card().items);
-  const pair=[snug(text(title,y,52,800)),snug(text(line,y+64,24,600))];
-  for(const entry of pair)entry.x=x;
-  card().items.push(...pair);
-  // Both are chosen, so they are moved together.
-  setSelection(pair.map(entry=>entry.id));
+  const entry=pair(title,line,y);
+  entry.x=x;
+  entry.w=Math.max(wide(title,entry.weight,entry.size,entry.font),wide(line,entry.lineWeight,entry.lineSize,entry.font));
+  card().items.push(entry);
+  setSelection([entry.id]);
   draw();status("Вставлено: "+title);
 };
