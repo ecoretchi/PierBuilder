@@ -8,6 +8,8 @@ $log="$root\bin\install.log"
 try{
  dotnet build -c Release
  if($LASTEXITCODE -ne 0){throw "Build failed"}
+ node "$root\tools\BuildPanel.mjs" "$root\bin\ui"
+ if($LASTEXITCODE -ne 0){throw "Panel build failed"}
  $version=([xml](Get-Content "$root\PierBuilder.csproj")).Project.PropertyGroup.Version
  if(-not $version){$version="current"}
  if(Test-Path $stage){Remove-Item $stage -Recurse -Force}
@@ -17,9 +19,9 @@ try{
   if(!(Test-Path $source)){throw "Missing $source"}
   Copy-Item $source "$stage\$name"
  }
- Copy-Item "$root\UI\PierBuilder.mjs" "$stage\PierBuilder.mjs"
- Copy-Item "$root\UI\PierBuilderKnotGrain.mjs" "$stage\PierBuilderKnotGrain.mjs"
- Copy-Item "$root\UI\PierBuilder.css" "$stage\PierBuilder.css"
+ Copy-Item "$root\bin\ui\PierBuilder.mjs" "$stage\PierBuilder.mjs"
+ Copy-Item "$root\bin\ui\PierBuilderKnotGrain.mjs" "$stage\PierBuilderKnotGrain.mjs"
+ Copy-Item "$root\bin\ui\PierBuilder.css" "$stage\PierBuilder.css"
  Copy-Item "$root\images\pierbuilder\*.svg" "$stage\images\pierbuilder"
  Copy-Item "$root\images\pierbuilder\woodFine.jpg","$root\images\pierbuilder\woodOak.jpg","$root\images\pierbuilder\pierLogo.png" "$stage\images\pierbuilder"
  $files=@(Get-ChildItem "$stage\images\pierbuilder" | Where-Object { $_.Extension -in ".svg",".jpg",".png" } | ForEach-Object {"images\pierbuilder\$($_.Name)"})+@("Clipper2-LICENSE.txt","Clipper2Lib.dll","0Harmony.dll","PierBuilder.css","PierBuilder.mjs","PierBuilderKnotGrain.mjs","PierBuilder.dll")

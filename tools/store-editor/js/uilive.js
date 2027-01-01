@@ -25,7 +25,7 @@ async function ready(){
     if(frame.contentDocument?.documentElement.dataset.ready&&frame.contentWindow.location.search===new URL(frame.src).search)return;
     await new Promise(done=>setTimeout(done,100));
   }
-  throw new Error("Панель не открылась: проверьте UI/PierBuilder.mjs");
+  throw new Error("Панель не открылась: проверьте UI/PierBuilder.mjs и UI/panel");
 }
 let visit=0;
 async function show(language,kind,prepare){

@@ -19,6 +19,11 @@ function paint(){
   view.scrollTop=top;
 }
 const look=()=>answerOf(fetch("/api/listing"));
+// The cover is drawn anew before every sending, so the page shows a new one too: the file may be older than the layers in the editor.
+async function freshCover(){
+  if((await answerOf(fetch("/api/listing/log"))).running)return "";
+  return answerOf(fetch("/api/cover/build",{method:"POST"})).then(()=>"",error=>"Обложка здесь может быть старой, собрать её не удалось: "+error.message);
+}
 const ready=()=>!!page&&!page.trouble[mode]&&(mode==="page"||!!changes.value.trim()&&!!game.value.trim());
 function tools(){
   check.disabled=busy||!ready();send.disabled=busy||!ticket;
@@ -40,9 +45,11 @@ function fresh(){
   tools();paint();
 }
 async function show(){
-  page=null;ticket="";shot=0;view.innerHTML="";view.scrollTop=0;log.hidden=true;sure.hidden=true;box.hidden=false;say("Смотрю, что готово…");tools();
+  page=null;ticket="";shot=0;view.innerHTML="";view.scrollTop=0;log.hidden=true;sure.hidden=true;box.hidden=false;say("Собираю обложку и смотрю, что готово…");tools();
   try{
+    const old=await freshCover();
     page=await look();
+    if(old)page.note=[old,page.note].filter(Boolean).join(" ");
     by("listingReleaseName").textContent=page.id?`Новая версия мода: ${page.version}`:`Первая публикация мода: ${page.version}`;
     changes.placeholder=`${page.version}: What is new in this version.`;
     // The draft belongs to one version: the words of the last release must not go out with the next one.

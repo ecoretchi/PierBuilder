@@ -6,9 +6,9 @@ const wait=ms=>new Promise(done=>setTimeout(done,ms));
 const query=new URLSearchParams(location.search);
 
 // The panel keeps its open sections in hooks. They are known by the names they have in its source, in the order they are called.
-const source=await fetch("/UI/PierBuilder.mjs",{cache:"no-store"}).then(answer=>answer.text());
-const from=source.indexOf("function Panel(){"),names=[...source.slice(from,source.indexOf("\nexport default",from)).matchAll(/const \[(\w+),\w+\]=R\.useState\(/g)].map(found=>found[1]);
-if(from<0||!names.includes("compact"))throw new Error("The panel is built differently now, see panelbridge.js");
+const source=await fetch("/UI/panel/hooks.mjs",{cache:"no-store"}).then(answer=>answer.text());
+const names=[...source.matchAll(/const \[(\w+),\w+\]=R\.useState\(/g)].map(found=>found[1]);
+if(!names.includes("compact"))throw new Error("The panel is built differently now, see panelbridge.js");
 const passing=new Set(["hint","tip","textureTip","textureTipSide","nameDraft","renaming","railRoom"]);
 const hooks=new Map(),useState=React.useState;
 let turn=0;

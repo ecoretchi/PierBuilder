@@ -8,7 +8,7 @@ const {language}=await import("../UI/PierBuilder.mjs");
 
 // Pieces of the text between the values that code puts into it.
 const pieces=[];
-for(const path of [...readdirSync(at("src")).filter(name=>name.endsWith(".cs")&&name!=="Words.cs").map(name=>"src/"+name),"UI/PierBuilder.mjs"]){
+for(const path of [...readdirSync(at("src")).filter(name=>name.endsWith(".cs")&&name!=="Words.cs").map(name=>"src/"+name),"UI/PierBuilder.mjs",...readdirSync(at("UI/panel")).map(name=>"UI/panel/"+name)]){
  read(path).split(/\r?\n/).forEach((line,i)=>{
   if(/^\s*\/\//.test(line))return;
   for(const [literal] of line.matchAll(/"(?:[^"\\]|\\.)*"/g)){

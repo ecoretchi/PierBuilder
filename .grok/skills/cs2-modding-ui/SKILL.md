@@ -84,4 +84,4 @@ Creating the UI project and hooking its build into the mod's `dotnet build` is `
 
 ## This repo
 
-PierBuilder ships `UI/PierBuilder.mjs`, `UI/PierBuilderKnotGrain.mjs` and `UI/PierBuilder.css` directly. The official webpack build that writes into the Mods folder is not this project's install. Copy those files only after Cities2 exits. The live panel check is `tools/panel-live.html`. The game UI drops `display:grid`, so panel columns use flex.
+The panel of PierBuilder is written in `UI/panel/*.mjs` with the entry `UI/PierBuilder.mjs`. The game registers every `.mjs` of a mod folder as a module, so `node tools/BuildPanel.mjs` joins them into one `bin/ui/PierBuilder.mjs`, and that file ships with `PierBuilderKnotGrain.mjs` and `PierBuilder.css` from the same folder. Never copy `UI/` into the game. The official webpack build that writes into the Mods folder is not this project's install. Copy those files only after Cities2 exits. The live panel check is `tools/panel-live.html`. The game UI drops `display:grid`, so panel columns use flex.

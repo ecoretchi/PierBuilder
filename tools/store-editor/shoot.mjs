@@ -13,7 +13,8 @@ export const gameFonts=()=>path.join(/<Managed>([^<]+)<\/Managed>/.exec(project(
 // What the look of the panel depends on. The line with the version changes with every release and means nothing here.
 export function uiStamp(){
   const sum=createHash("sha256");
-  for(const file of ["UI/PierBuilder.mjs","UI/PierBuilder.css","UI/PierBuilderKnotGrain.mjs","lang/en.json"])
+  const parts=fs.readdirSync(path.join(root,"UI","panel")).sort().map(name=>"UI/panel/"+name);
+  for(const file of ["UI/PierBuilder.mjs",...parts,"UI/PierBuilder.css","UI/PierBuilderKnotGrain.mjs","lang/en.json"])
     sum.update(fs.readFileSync(path.join(root,file),"utf8").replace(/^ \* Version:.*$/m,""));
   return sum.digest("hex").slice(0,16);
 }

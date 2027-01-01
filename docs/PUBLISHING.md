@@ -10,7 +10,7 @@ From the repository root in PowerShell:
 .\tools\Publish.ps1
 ```
 
-This runs the Release build, C# tests and UI tests, then creates a fresh directory under `bin/paradox/` with the game files in `content/` and the listing metadata and images in `Properties/`. It does not upload anything or modify the installed mod.
+This runs the Release build and the C# tests, puts the panel together from `UI/panel/` into `bin/ui/` (`tools/BuildPanel.mjs`), runs the UI tests on that built panel, then creates a fresh directory under `bin/paradox/` with the game files in `content/` and the listing metadata and images in `Properties/`. It does not upload anything or modify the installed mod.
 
 The listing template is `Properties/PublishConfiguration.xml`. The script takes the mod version from `PierBuilder.csproj`, the cover from `images/PierBuilder-logo-version.png` and the screenshots from `docs/store/`. The cover shows the version, so the script draws it anew each time; by hand: `node tools/store-editor/cover.mjs`. Its background and light are in `docs/store/logo.json` and its layers in `docs/store/cover.json`, both changed in the editor of the pictures, on the canvas “Обложка”.
 

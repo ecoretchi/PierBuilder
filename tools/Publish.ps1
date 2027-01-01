@@ -83,7 +83,11 @@ try {
     if (-not $PageOnly) {
         Invoke-Checked 'dotnet' @('build', $project, '-c', 'Release')
         Invoke-Checked 'dotnet' @('run', '--project', (Join-Path $root 'Tests'))
-        Invoke-Checked 'node' @('Tests/UI.mjs')
+        # The tests draw the very panel that goes into the game, built from UI/panel.
+        $panel = Join-Path $root 'bin\ui'
+        Invoke-Checked 'node' @('tools/BuildPanel.mjs', $panel)
+        $env:PANEL = Join-Path $panel 'PierBuilder.mjs'
+        try { Invoke-Checked 'node' @('Tests/UI.mjs') } finally { $env:PANEL = $null }
         Invoke-Checked 'node' @('Tests/Words.mjs')
     }
 
@@ -101,7 +105,7 @@ try {
             Copy-Required (Join-Path $build $name) (Join-Path $content $name)
         }
         foreach ($name in @('PierBuilder.mjs', 'PierBuilderKnotGrain.mjs', 'PierBuilder.css')) {
-            Copy-Required (Join-Path $root "UI\$name") (Join-Path $content $name)
+            Copy-Required (Join-Path $panel $name) (Join-Path $content $name)
         }
         Get-ChildItem -LiteralPath (Join-Path $root 'images\pierbuilder') -Filter '*.svg' -File | ForEach-Object {
             Copy-Required $_.FullName (Join-Path $images $_.Name)

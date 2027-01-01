@@ -1,0 +1,75 @@
+// The card of a built pier, deleting and resetting.
+import assert from "node:assert/strict";
+import {game,slots,still,listen,check,buttons,click,content,find} from "./rig.mjs";
+
+still();
+const listeners=listen();
+game.state={ready:true,active:true,count:4,selected:4,status:"Выбери начальную точку",style:{walking:true,park:false}};
+assert.ok(!content(slots.Game()).includes("Выбери начальную точку"));
+assert.equal(slots.Game().props.className,"pb-window pb-info");
+const title=slots.Game().children[0];
+window.innerWidth=1920;window.innerHeight=1080;
+const card={style:{},getBoundingClientRect:()=>({left:10,top:75,width:400,height:480,right:410,bottom:555})};
+title.props.onMouseDown({button:0,currentTarget:{parentElement:card},clientX:30,clientY:80,preventDefault(){},stopPropagation(){}});
+listeners.mousemove({clientX:3000,clientY:2000});
+assert.equal(card.style.left,"1520rem");assert.equal(card.style.top,"600rem");
+listeners.mouseup({clientX:1800,clientY:950});
+assert.equal(Object.keys(listeners).length,0);
+assert.equal(slots.Game().props.style.left,"1520rem");
+console.log("PASS floating card, bounds, position and no drawing hint");
+{
+ const kept=game.state;
+ const heads=()=>{const found=[];const walk=n=>{if(!n||typeof n!=="object")return;if(n.props?.className==="pb-facthead")found.push(content(n.children[0]).trim());(n.children||[]).flat().forEach(walk)};walk(slots.Game());return found};
+ game.state={ready:true,active:true,selected:2,area:2901,height:1.23,heightTop:2.38,piles:177,benches:10,seats:10,price:94180,upkeep:3450,attraction:3,leisure:7,wellbeing:10,coverage:2400,capacity:850,efficiency:100,maintenance:64,visitors:12,visitorPlaces:80,style:{park:true,walking:true,color:1}};
+ check(slots.Game());
+ assert.deepEqual(heads(),["Содержание","Эффективность","Привлекательность для туристов","Обслуживание","Посетители"],"a park card lists the sections of the game's own park panel");
+ assert.match(content(slots.Game()),/12 \/ 80/);
+ assert.ok(content(slots.Game()).includes("1,2 – 2,4 м"),"the height counts from the land or the water");
+ game.state.heightTop=1.24;assert.ok(content(slots.Game()).includes("1,2 м")&&!content(slots.Game()).includes(" – "),"an even height is one number");
+ game.state.height=game.state.heightTop=-1;assert.ok(!content(slots.Game()).includes("-1"),"no closed contour, no height");
+ Object.assign(game.state,{height:1.23,heightTop:2.38});
+ assert.ok(!content(slots.Game()).includes("Стоимость строительства"),"a built pier is paid for, the price stays in the editor");
+ assert.equal(find(slots.Game(),n=>n.props?.className==="pb-upkeepbar").children[0].props.style.width,"64%");
+ assert.ok(JSON.stringify(slots.Game()).includes("pierLogo.png"),"the card carries the mod logo");
+ buttons(slots.Game()).find(b=>b.props.title==="Показать на карте").props.onClick();
+ assert.equal(game.events.at(-1),"focus","the marker button moves the camera to the pier");
+ const ways=()=>buttons(slots.Game()).find(b=>b.props.title==="Маршруты к пирсу: пешком зелёные, машины голубые, велосипеды жёлтые");
+ ways().props.onClick();assert.equal(game.events.at(-1),"routes","the button shows the ways to the pier");
+ assert.ok(!ways().props.className.includes("pb-routeson"));game.state.routes=true;assert.ok(ways().props.className.includes("pb-routeson"),"it is lit while they are shown");game.state.routes=false;
+ assert.match(content(slots.Game().children[0]),/Пирс № 2/,"a pier that cannot keep a name shows its number");
+ game.state.nameable=true;
+ const named=()=>find(slots.Game(),n=>typeof n.tag==="function"&&n.props?.id===2);
+ assert.equal(named().props.name,"Пирс № 2");
+ {
+  const keep=window.React.useState;let draft=null;window.React.useState=()=>[draft,v=>{draft=v}];
+  const field=()=>{const n=named();return n.tag(n.props).children[0]};
+  field().props.onBlur();assert.notEqual(game.events.at(-1),"pierName:2:Пирс № 2","leaving the field untouched sends nothing");
+  field().props.onChange({target:{value:" Старый: причал "}});field().props.onBlur();
+  assert.equal(game.events.at(-1),"pierName:2:Старый: причал","the title is edited in place");
+  window.React.useState=keep;
+ }
+ game.state.name="Старый причал";assert.equal(named().props.name,"Старый причал");
+ game.state.confirming=true;assert.match(content(slots.Game()),/Удалить «Старый причал»/);game.state.confirming=false;
+ Object.assign(game.state,{efficiency:-1,maintenance:-1,visitors:-1,visitorPlaces:-1});
+ assert.equal(find(slots.Game(),n=>n.props?.className==="pb-upkeepbar").children[0].props.style.width,"0%");
+ assert.ok(!content(slots.Game()).includes("-1"),"numbers the game does not give show a dash");
+ game.state.style.park=false;check(slots.Game());assert.ok(!ways(),"without a park nobody is sent to the pier");
+ assert.deepEqual(heads(),["Привлекательность для туристов"],"a pier without a park keeps the short card");
+ assert.ok(!content(slots.Game()).includes("Стоимость строительства"));
+ assert.ok(!content(slots.Game()).includes("Посетители")&&content(slots.Game()).includes("Содержание"));
+ assert.ok(buttons(slots.Game()).some(b=>b.props.title==="Показать на карте"));
+ game.state=kept;
+}
+console.log("PASS pier card, park sections, logo and focus button");
+click("Удалить");assert.equal(game.events.at(-1),"remove");
+game.state.confirming=true;click("Отмена");click("Удалить");
+assert.deepEqual(game.events.slice(-2),["cancelRemove","confirm"]);
+game.state.confirming=false;game.state.selected=0;game.state.editing=true;
+click("Сброс настроек");assert.equal(game.events.at(-1),"reset");
+game.state.confirming=true;game.state.confirmReset=true;
+assert.match(JSON.stringify(slots.Game()),/Сбросить настройки/);
+assert.ok(!JSON.stringify(slots.Game()).includes("Удалить пирс"));
+click("Отмена");click("Сбросить");
+assert.deepEqual(game.events.slice(-2),["cancelRemove","confirm"]);
+game.state.confirming=false;game.state.confirmReset=false;
+console.log("PASS deletion confirmation, style reset confirmation");

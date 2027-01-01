@@ -8,7 +8,7 @@ http.createServer((req,res)=>{
   if(!file.startsWith(root)){res.writeHead(403);res.end("forbidden");return;}
   fs.readFile(file,(err,data)=>{
     if(err){res.writeHead(404);res.end("missing");return;}
-    res.writeHead(200,{"content-type":types[path.extname(file)]||"application/octet-stream"});
+    res.writeHead(200,{"content-type":types[path.extname(file)]||"application/octet-stream","cache-control":"no-store"});
     res.end(data);
   });
 }).listen(Number(process.argv[2])||8769,()=>console.log("ready"));
