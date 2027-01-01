@@ -20,12 +20,14 @@ namespace PierBuilder
         string EditHint=>!PointsOn?Hints.Fixed:LineOf(activeContour)!=null?Hints.Bend:Hints.Edit;
         // A walkway as it was when its point was taken. Null: the point moves alone.
         List<Vector2> holdLine,holdOutline;
+        // The contour as it was when its point was taken, for the right button.
+        List<Vector2> holdPoints,holdAxis;
         // With Alt one point of a walkway is changed by itself, and the walkway becomes a contour.
         static bool Alone=>Keyboard.current!=null&&Keyboard.current.altKey.isPressed;
         List<Vector2> LineOf(int ring)=>ring>=0&&ring<shapes.Count?PathBend.Line(shapes[ring]):null;
-        // A point of a ready contour is on its way.
-        internal bool Dragging=>holdRing>=0&&holdMoved;
-        void ClearHold(){holdRing=holdIndex=-1;holdMoved=false;holdLine=holdOutline=null;}
+        // A point of a ready contour or an entrance is on its way.
+        internal bool Dragging=>holdRing>=0&&holdMoved||slideMoved;
+        void ClearHold(){holdRing=holdIndex=-1;holdMoved=false;holdLine=holdOutline=holdPoints=holdAxis=null;ClearSlide();}
         void ClearBranch(){branchRing=branchIndex=-1;branchHover=false;}
         void EditPoints(Mouse mouse,Vector2 pos,bool blocked){
             shown=false;InsertionMark=null;ClearBranch();
@@ -47,14 +49,12 @@ namespace PierBuilder
             }
             if(blocked)return;
             int index=PointUnder(pos,out int ring,out int slot,out var point);
+            // A chosen entrance is held by the edge it stands on, so there the edge gives way. A corner does not.
+            if(index<0&&ring>=0&&DoorUnder(pos) is Aim door&&DoorChosen(door.part,door.entry))ring=-1;
             if(index>=0){branchHover=true;branchRing=ring;branchIndex=index;}
             else if(ring>=0&&!AtEnd(ring,slot))InsertionMark=new Vector3(point.x,RingHeight(ring),point.y);
             // A click here is for the point or the edge.
             if(ring>=0){hoverRing=ring;hoverDoor=-1;}
-            if(mouse.rightButton.wasPressedThisFrame){
-                if(index>=0)RemovePoint(ring,index);
-                return;
-            }
             if(!mouse.leftButton.wasPressedThisFrame)return;
             if(ring<0){
                 if(!PickUnder(pos))Status="Здесь нет грани. Новый контур — кнопка «+»";
@@ -71,6 +71,7 @@ namespace PierBuilder
             press=pos;holdSince=UnityEngine.Time.unscaledTime;holdMoved=false;
             holdRing=dragRing=ring;holdIndex=drag=index;
             holdLine=Alone?null:LineOf(ring);holdOutline=holdLine==null?null:new List<Vector2>(shapes[ring].points);
+            holdPoints=new List<Vector2>(shapes[ring].points);holdAxis=new List<Vector2>(shapes[ring].axis);
         }
         bool AtEnd(int ring,int slot){
             var line=Alone?null:LineOf(ring);

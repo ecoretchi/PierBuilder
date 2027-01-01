@@ -19,6 +19,8 @@ export function controlsPart(p){
        icon(climbs[climb][2],16),div("pb-increment",climbs[climb][3]))
    : div("pb-kinds pb-climbs",...climbs.map(([name],i)=>
        h("button",{key:i,title:"Переход у новых входов: "+name.toLowerCase(),className:"pb5-button"+(climb===i?" pb5-active":""),onClick:()=>send("climb:"+i),...climbHint(i)},icon(climbs[i][2],25))));
+ // For the next contour. Those that stand have their own, in the first column.
+ const nextWalk=t.walkWidth>0?t.walkWidth:s.walkWidth;
  const controls=div("pb-block pb-controls",
     line(div("pb-heading",t.area.toFixed(1)+" м²"),h("button",{className:"pb5-button pb-trash",title:edit?"Удалить пирс":"Очистить контур",onClick:()=>send("remove")},icon("trash",17))),
     btn("Точки","nodes",pointsOn&&!t.placing&&!t.pathMode,"nodes"),
@@ -36,10 +38,10 @@ export function controlsPart(p){
           div("pb-increment",lengthStep+" м"))),
     h("div",{className:"pb-zones",onMouseEnter:()=>setHint("Зелёная линия показывает проход и парковую зону. По краю проход остаётся всегда."),onMouseLeave:()=>setHint("")},
       ...(compact?[div("pb-compactrow",
-        cycle("walkWidth","Ширина прохода","walk",s.walkWidth,compactSteps.walkWidth,1,"м"),
+        cycle("walkWidth","Ширина прохода","walk",nextWalk,compactSteps.walkWidth,1,"м"),
         cycle("entryWidth","Ширина входа","entryWidth",s.entryWidth,compactSteps.entryWidth,1,"м")),
         div("pb-compactrow",climbRow)]:
-      [caption("walk","Ширина прохода"),h(PierSlider,{field:"walkWidth",value:s.walkWidth,min:1,max:10,step:.5,scale:1,unit:"м"}),
+      [h("div",{onMouseEnter:()=>setHint("Ширина прохода у новых контуров и дорожек. У готового она меняется в «Понтоны и контуры»"),onMouseLeave:()=>setHint("Зелёная линия показывает проход и парковую зону. По краю проход остаётся всегда.")},caption("walk","Ширина прохода"),h(PierSlider,{field:"walkWidth",value:nextWalk,min:1,max:10,step:.5,scale:1,unit:"м"})),
         h("div",{onMouseEnter:()=>setHint("Ширина новых входов. Готовые входы настраиваются в «Входы»"),onMouseLeave:()=>setHint("Зелёная линия показывает проход и парковую зону. По краю проход остаётся всегда.")},caption("entryWidth","Ширина входа"),h(PierSlider,{field:"entryWidth",value:s.entryWidth,min:1,max:12,step:.5,scale:1,unit:"м"})),climbRow])));
  return {snapButtons,controls};
 }

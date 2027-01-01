@@ -16,6 +16,8 @@ namespace PierBuilder
         internal MoorSide sides=MoorSide.Both;
         internal bool alongside,random=true;
         internal float interval=3,fill=.75f;
+        internal const int DefaultSwaySpeed=25,DefaultSwayAmount=50;
+        internal int swaySpeed=DefaultSwaySpeed,swayAmount=DefaultSwayAmount;
         internal int seed;
         // With the measures of the time they were picked: a model that is gone keeps its place.
         internal List<BoatModel> types=new List<BoatModel>();
@@ -80,7 +82,7 @@ namespace PierBuilder
         // around: a contour, there are no sides to choose from.
         public bool on,alongside,random,around;
         public float interval;
-        public int fill;
+        public int fill,swaySpeed,swayAmount;
         public MarinaSize[] sizes;
         public MarinaBoat[] boats;
         // Grid places, those that can take a boat, those filled and those whose boat can be seen.
@@ -224,6 +226,13 @@ namespace PierBuilder
                     percent=Mathf.Clamp(Mathf.Round(percent),0,100)/100f;
                     if(percent==s.fill)return false;
                     s.fill=percent;return true;
+                case "swaySpeed":
+                case "swayAmount":
+                    if(!Number(value,out float sway))return false;
+                    int amount=Mathf.RoundToInt(Mathf.Clamp(sway,0,100));
+                    if(verb=="swaySpeed"){if(amount==s.swaySpeed)return false;s.swaySpeed=amount;}
+                    else{if(amount==s.swayAmount)return false;s.swayAmount=amount;}
+                    return true;
                 case "size":return SetSize(s,Array.IndexOf(Sizes,value));
                 case "type":return SetType(s,value);
             }
@@ -255,7 +264,7 @@ namespace PierBuilder
             var boats=Catalog;
             if(state!=null&&state.selected==section.id&&state.sections.Length==scene.sections.Count)return state;
             var s=section.boats;var berths=Layout;var count=berths.Of(section.id);
-            var next=new MarinaState{selected=section.id,on=s.on,alongside=s.alongside,random=s.random,around=section.ring!=null,interval=s.interval,fill=Mathf.RoundToInt(s.fill*100),
+            var next=new MarinaState{selected=section.id,on=s.on,alongside=s.alongside,random=s.random,around=section.ring!=null,interval=s.interval,fill=Mathf.RoundToInt(s.fill*100),swaySpeed=s.swaySpeed,swayAmount=s.swayAmount,
                 side=s.sides==MoorSide.Left?"left":s.sides==MoorSide.Right?"right":"both",
                 capacity=count.capacity,filled=count.filled,visible=count.visible,
                 sections=new MarinaTab[scene.sections.Count],boats=Boats(s,boats),sizes=new MarinaSize[Sizes.Length]};

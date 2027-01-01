@@ -67,6 +67,8 @@ namespace PierBuilder
             public bool adding,doorsMany;public DoorMark[] doors;
             public bool pathMode;
             public float pathWidth;
+            // For the contours to come. That of the chosen one is in its style.
+            public float walkWidth;
             // Of the chosen ready walkway, zero for a contour. lineLost: it was a walkway and can be one again.
             public float lineWidth;public bool lineLost;
             // The chosen contour is a walkway, or one is being drawn.
@@ -266,7 +268,7 @@ namespace PierBuilder
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
                 area=selected?.Area??quote.area,height=clearLow,heightTop=clearHigh,
                 status=Line,alarm=Hints.Alarm(Line),surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
-                deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding||pathMode&&drawFloat,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,lineWidth=LineWidth(),lineLost=LineLost(),walkway=Walkway,turnBoards=Turning,
+                deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding||pathMode&&drawFloat,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,walkWidth=walkWidth,lineWidth=LineWidth(),lineLost=LineLost(),walkway=Walkway,turnBoards=Turning,
                 textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide,
                 marina=selected==null?MarinaNow()?.State():null
             });
@@ -502,7 +504,8 @@ namespace PierBuilder
                 case "park":style.park=!style.park;if(style.park){style.Ensure();if(!style.openEntry){style.entries.Add(new Opening());style.Ensure();}}break;
                 case "rail":style.rail=!style.rail;break;
                 case "openEntry":style.openEntry=!style.openEntry;break;
-                case "walkWidth":style.walkWidth=Mathf.Clamp(Mathf.Round(v*2f)/2f,1,10);SyncPark(style);PreviewZones(LivePlan(true),null);return;
+                case "walkWidth":walkWidth=FitWalk(v);if(Starting)style.walkWidth=walkWidth;PreviewZones(LivePlan(true),null);return;
+                case "passageWidth":if(ChosenPart==null)return;style.walkWidth=FitWalk(v);RememberActive();PreviewZones(LivePlan(true),null);return;
                 case "tileSize":style.tileSize=Style.SnapTileSize(v);SyncPark(style);PreviewZones(LivePlan(true),null);return;
                 case "entryWidth":NextDoors(look=>look.entryWidth=Style.FitDoor(v));break;
                 case "climb":NextDoors(look=>look.climb=Mathf.Clamp(Mathf.RoundToInt(v),0,3));break;

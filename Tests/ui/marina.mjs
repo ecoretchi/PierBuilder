@@ -70,9 +70,11 @@ for(const [name,m] of Object.entries(samples))for(const compact of [false,true])
  assert.equal(seek(totals[0],n=>n.props?.className==="pb-berth").length,compact?0:3,name+" counts stand with the totals");
  if(m.blocked.length)assert.equal(words.includes("Закрыто мест "+m.blocked.reduce((sum,b)=>sum+b.count,0)+" из "+m.places),!compact,name+" closed places");
  if(compact){
+  assert.match(press(tree,"Скорость качания")[0],/^marina:@[ab]:swaySpeed:\d+$/);assert.match(press(tree,"Амплитуда качания")[0],/^marina:@[ab]:swayAmount:\d+$/);
   assert.match(press(tree,"Заполненность")[0],/^marina:@[ab]:fill:\d+$/);assert.match(press(tree,"Интервал")[0],/^marina:@[ab]:interval:\d+$/);
  }else{
   const slider=field=>seek(tree,n=>n.props?.field===field)[0];
+  assert.equal(slider(to+"swaySpeed").props.value,m.swaySpeed);assert.equal(slider(to+"swayAmount").props.value,m.swayAmount);
   assert.equal(slider(to+"fill").props.value,m.fill);assert.equal(slider(to+"interval").props.value,m.interval);
  }
 }

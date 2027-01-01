@@ -31,7 +31,7 @@ namespace PierBuilder
                 doorPick.Clear();return true;
             }
             if(door.part!=activeContour)ChooseContour(door.part);
-            if(doorPick.Many)doorPick.Click(door.entry);else doorPick.Only(door.entry);
+            TakeDoor(door.entry,pos);
             return true;
         }
         // The entrance as the last preview has it.

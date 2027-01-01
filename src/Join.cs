@@ -78,6 +78,42 @@ namespace PierBuilder
             foreach(var point in ring){low=Vector2.Min(low,point);high=Vector2.Max(high,point);}
         }
         static float Cross(Vector2 a,Vector2 b)=>a.x*b.y-a.y*b.x;
+        // Points may stand in the middle of a straight side, left by a deck that once met it there. They do not divide it:
+        // first and last are the edges at the two ends of the whole side.
+        internal const float Bend=.01f;
+        static void Side(List<Vector2> ring,int edge,out int first,out int last){
+            int n=ring.Count;first=last=edge;int from=edge,to=edge+1;
+            bool Flat(int a,int b){
+                var p=ring[(a%n+n)%n];var span=ring[(b%n+n)%n]-p;float length=span.magnitude,far=0;
+                if(length<.05f)return false;
+                for(int i=a+1;i<=b;i++){
+                    var d=ring[(i%n+n)%n]-p;float along=Vector2.Dot(d,span)/length;
+                    if(along<=far||Mathf.Abs(Cross(span,d))/length>Bend)return false;
+                    far=along;
+                }
+                return true;
+            }
+            while(to-from<n-2&&Flat(from,to+1))to++;
+            while(to-from<n-2&&Flat(from-1,to))from--;
+            first=(from%n+n)%n;last=((to-1)%n+n)%n;
+        }
+        // Whether both edges belong to one straight side.
+        internal static bool SameSide(List<Vector2> ring,int a,int b){
+            if(ring==null||a<0||b<0||a>=ring.Count||b>=ring.Count)return false;
+            if(a==b)return true;
+            int n=ring.Count;Side(ring,a,out int first,out int last);
+            return (b-first+n)%n<=(last-first+n)%n;
+        }
+        // The contour without the points in the middle of this side, which comes as its first edge. Unchanged when there are none.
+        internal static List<Vector2> Whole(List<Vector2> ring,int edge,out int side){
+            side=edge;
+            if(ring==null||edge<0||edge>=ring.Count)return ring;
+            Side(ring,edge,out int first,out int last);
+            if(first==last)return ring;
+            int n=ring.Count;var whole=new List<Vector2>{ring[first]};side=0;
+            for(int i=(last+1)%n;i!=first;i=(i+1)%n)whole.Add(ring[i]);
+            return whole;
+        }
         internal static List<Vector2>[] Cuts(List<Vector2> points,List<Vector2> border,List<List<Vector2>> others){
             int n=border==null?0:border.Count;
             var cuts=new List<Vector2>[n];

@@ -10,7 +10,9 @@ namespace PierBuilder
     public sealed partial class Controller
     {
         internal static bool hover;
-        internal static bool OverUI(Vector2 pos)=>hover;
+        // hover knows only the panel of the mod. The game itself says when the mouse is on any other button or window.
+        internal static bool OverUI(Vector2 pos)=>OverUI();
+        internal static bool OverUI()=>hover||Game.Input.InputManager.instance is Game.Input.InputManager input&&!input.controlOverWorld;
     }
 
     // The game composites this buffer with the world before drawing Cohtml.

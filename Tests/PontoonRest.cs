@@ -44,6 +44,16 @@ static class PontoonRest
         {var wild=new Style{loungerRows=99,loungerTurn=-90,loungerNoise=99,loungerStep=.2f,parasolKinds=6};wild.Ensure();Is(wild.loungerRows==20&&wild.loungerTurn==270&&wild.loungerNoise==10&&Near(wild.loungerStep,1.25f)&&wild.parasolKinds==0&&Lounge.FitTurn(361)==1&&Lounge.FitTurn(359.7f)==0&&Lounge.FitTurn(-1)==359&&Near(Lounge.Fit(1.8f),1.75f),"limits of the rows");}
         Is(new Style().moorPosts&&new Style().guidePiles&&new Style().loungers==0&&!new Style().parasols,"at first");
         Is(Near(new Style().pileHeight,2)&&Near(Afloat.FitPile(1.23f),1.2f)&&Near(Afloat.FitPile(9),4)&&Near(Afloat.FitPile(.1f),.5f)&&Near(Afloat.FitPile(float.NaN),2),"the height of the piles");
+        // The pile passes through a hole wider than itself, and the boards leave that hole empty.
+        {
+            var q=new Vector2(4,3);var hole=Afloat.Hole(q);
+            Is(hole.Count>=12&&Afloat.HoleRadius>Afloat.PileRadius+.04f,"a hole wider than the pile");
+            foreach(var p in hole)Is(Near((p-q).magnitude,Afloat.HoleRadius),"the hole stays round");
+            var board=new[]{new Vector2(2,2),new Vector2(6,2),new Vector2(6,4),new Vector2(2,4)};
+            var rest=Deck.Rest(board,new List<List<Vector2>>{hole});
+            Is(rest.Count>1,"the boards open around the pile");
+            foreach(var piece in rest)Is(!Picking.Contains(new List<Vector2>(piece),q),"a board left over the pile");
+        }
         // The rim belongs to piles under a deck: on a narrow pontoon it neither shrinks nor stops anything.
         {
             var slim=Raft(Rect(0,0,20,1.2f));slim.style.rim=1.5f;var plan=new Plan{height=502,parts=new List<Part>{slim}};

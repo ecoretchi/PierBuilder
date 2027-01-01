@@ -51,7 +51,7 @@ namespace PierBuilder
                     DrawPreview();
                 }
                 style.afloat=drawFloat;
-                Status=Count>=3?style.Error(draft.points)??"":Adding?NewHint:"";
+                Status=Count>=3?style.Error(draft.points)??"":Adding?NewHint:Count==0&&shapes.Count==0&&!PointsOn?Hints.Rest:"";
             }
             last=null;dirty=false;
         }
@@ -73,10 +73,6 @@ namespace PierBuilder
         }
         void PointInput(Mouse mouse,Vector2 pos){
             if(dirty)last=null;
-            if(mouse.rightButton.wasPressedThisFrame){
-                Undo();
-                if(Step!=ContourStep.Draw)return;
-            }
             var p=draft.points;
             Vector2 q;
             shown=false;closing=false;along=across=-1;diagA=diagB=-1;

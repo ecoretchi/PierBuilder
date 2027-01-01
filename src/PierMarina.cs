@@ -166,6 +166,7 @@ namespace PierBuilder
                 e=EntityManager.CreateEntity(EntityManager.GetComponentData<ObjectData>(prefab).m_Archetype);
                 EntityManager.SetComponentData(e,new PrefabRef{m_Prefab=prefab});
                 Seat(e,step);
+                NativeBoatStill(e);
                 if(EntityManager.HasComponent<PseudoRandomSeed>(e))EntityManager.SetComponentData(e,new PseudoRandomSeed((ushort)(e.Index%65534+1)));
                 EntityManager.AddComponentData(e,new PierBoat{pier=area,branch=PierBoat.Text64(step.branch),berth=PierBoat.Text64(step.berth),model=PierBoat.Text512(step.model.key)});
                 EntityManager.AddComponent<Applied>(e);

@@ -2,7 +2,7 @@ const listeners=new Set();
 const state={
   pontoons:true,pierFurniture:true,
   ready:true,active:true,editing:true,editNodes:false,drawing:false,placing:false,count:8,area:463.3,height:4,piles:18,benches:4,seats:6,
-  grid:true,lengthStep:1,pathMode:false,walkway:true,turnBoards:true,pathWidth:2.4,lineWidth:3,liftCm:0,liftStep:50,
+  grid:true,lengthStep:1,pathMode:false,walkway:true,turnBoards:true,pathWidth:2.4,walkWidth:5,lineWidth:3,liftCm:0,liftStep:50,
   status:"Контур закреплён. Можно менять параметры пирса",
   // An example of a park bill, seen once "Парк" is on. The settings do not change it.
   price:20970,due:5920,deckCost:17632,railCost:3098,furnitureCost:240,upkeep:3700,
@@ -217,6 +217,8 @@ window["cs2/api"]={
     else if(command==="nodes"){state.placing=false;state.pathMode=false;state.editNodes=!state.editNodes;}
     else if(command==="entrance"){if(!state.placing)state.pathMode=false;state.placing=!state.placing;if(state.placing){state.drawing=false;state.editNodes=false;}}
     else if(parts[0]==="lineWidth"&&Number.isFinite(num))state.lineWidth=num;
+    else if(parts[0]==="walkWidth"&&Number.isFinite(num))state.walkWidth=num;
+    else if(parts[0]==="passageWidth"&&Number.isFinite(num))style.walkWidth=num;
     else if(parts[0]==="lineTick"){state.lineLost=state.lineWidth>0;if(state.lineLost){state.lineWas=state.lineWidth;state.lineWidth=0}else state.lineWidth=state.lineWas}
     else if(parts[0]==="pathWidth"&&Number.isFinite(num))state.pathWidth=Math.max(1,Math.min(14,num));
     else if(command==="grid")state.grid=!state.grid;

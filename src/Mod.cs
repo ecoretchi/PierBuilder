@@ -32,6 +32,7 @@ namespace PierBuilder
             updateSystem.UpdateAfter<PierPropParts,Game.Common.ModificationBarrier2B>(SystemUpdatePhase.Modification2B);
             updateSystem.UpdateBefore<PierRoutesOn,TrafficRoutesSystem>(SystemUpdatePhase.Modification2);updateSystem.UpdateAfter<PierRoutesOff,TrafficRoutesSystem>(SystemUpdatePhase.Modification2);
             updateSystem.UpdateAt<PierSpotSweep>(SystemUpdatePhase.ModificationEnd);
+            updateSystem.UpdateAfter<PierBoatRock,Game.Rendering.ObjectInterpolateSystem>(SystemUpdatePhase.Rendering);
             updateSystem.UpdateAt<PierOverlay>(SystemUpdatePhase.Rendering);
             updateSystem.UpdateAt<PierMeasurement>(SystemUpdatePhase.UITooltip);
             updateSystem.UpdateAt<PierUI>(SystemUpdatePhase.UIUpdate);
@@ -116,7 +117,7 @@ namespace PierBuilder
             loaded=false;Hovered=null;Controller.hover=false;
             ResetDraft();kept.Clear();
             EndSelection();
-            store.Clear();surfaces.Clear();extraAreas.Clear();boatsDue.Clear();tides.Clear();ForgetStairs();attachId=0;restore=false;railsPending=false;restoreWait=0;railChoices=null;ClearPreviewRails();
+            store.Clear();surfaces.Clear();extraAreas.Clear();boatsDue.Clear();ClearBoatRock();tides.Clear();ForgetStairs();attachId=0;restore=false;railsPending=false;restoreWait=0;railChoices=null;ClearPreviewRails();
             if(mats!=null)foreach(var m in mats)UnityEngine.Object.Destroy(m);
             mats=null;
         }
@@ -126,7 +127,7 @@ namespace PierBuilder
             if(preview!=null){preview.Dispose();preview=null;}
             if(pathTrail!=null){pathTrail.Dispose();pathTrail=null;}
             ClearPreviewRails();
-            style.level=0;
+            style.level=0;style.walkWidth=walkWidth;
             if(draft.points.Count!=0||shapes.Count!=0||pathAxis.Count!=0)draft=new Plan(); ClearShapes(); DrawingEnabled=true; EditNodes=false; shown=false;  closing=false; requestFinish=false; offset=.35f;liftCm=0;
             last=null;ClearStartAxis();
         }

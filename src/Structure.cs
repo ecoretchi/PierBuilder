@@ -164,6 +164,17 @@ namespace PierBuilder
                 // A contour that has only been started has no points yet.
                 var corner=part.points.Count>0?At(part.points[0],h):default;
                 var open=Passage.Holes(links,partIndex);var under=Passage.Under(links,partIndex,part.points);open.AddRange(under);
+                var boardCuts=open;
+                // Guide piles go through holes in the boards. Passage cuts stay on their own list: a stair post must not vanish into a pile hole.
+                if(part.floats&&style.Error(part.points)==null){
+                    var edge=style.Border(part.points);
+                    var beside=Beside(plan,partIndex);var keep=Passage.Zones(links,partIndex);keep.AddRange(under);
+                    guides=Afloat.Guides(edge,style,beside,keep,MarinaSite.Places(plan,partIndex,links));
+                    if(guides.Count>0){
+                        boardCuts=new List<List<Vector2>>(open);
+                        foreach(var q in guides)boardCuts.Add(Afloat.Hole(q));
+                    }
+                }
                 var standing=new List<Vector2>();
                 // A narrow walkway with turns has boards of its own, everything under them stays the same.
                 var turned=style.Error(part.points)==null?TurnBoards.Of(part):null;
@@ -187,7 +198,7 @@ namespace PierBuilder
                         grain=deckGrain;
                     });
                 // What a hole leaves of a board keeps its grain, measured from the same corner.
-                if(style.Error(part.points)==null)foreach(var board in turned!=null?BoardRun.Of(turned,style,open):BoardRun.Of(slices,part.points,style,open)){
+                if(style.Error(part.points)==null)foreach(var board in turned!=null?BoardRun.Of(turned,style,boardCuts):BoardRun.Of(slices,part.points,style,boardCuts)){
                     float y=h-.003f*(board.row%2);
                     pen.Solid(Array.ConvertAll(board.shape,q=>At(q,y)),corner,board.along,BoardGrain.Seed(partIndex,board.seed,board.number),deckGrain,style.thickness,tint+style.BoardSlot(board.row,board.number),4);
                 }
@@ -235,7 +246,7 @@ namespace PierBuilder
                         Afloat.Edges(border,style,others,zones,box=>{if(!Passage.Meets(box.Area().ToArray(),under))Fitting(box,h,Rubber);},box=>Fitting(box,h,Metal));
                         var places=MarinaSite.Places(plan,partIndex,links);
                         guides=Afloat.Guides(border,style,others,zones,places);
-                        foreach(var q in guides)Fitting(Collar(q,Afloat.Collar,.05f),h,Metal);
+                        foreach(var q in guides)CollarFrame(q,h);
                         foreach(var q in Afloat.Posts(border,style,others,zones,guides,places)){
                             Cylinder(q,h+style.moorHeight,Afloat.PostRadius,style.moorHeight+style.thickness*.5f,10,brace);
                             Fitting(Collar(q,Afloat.PostRadius+.02f,style.moorHeight+.04f),h,Metal);
@@ -265,6 +276,14 @@ namespace PierBuilder
                 Guide(view,guides,h+style.pileHeight,ground);
         }
         static Afloat.Box Collar(Vector2 q,float half,float top)=>new Afloat.Box{a=q-Vector2.right*half,b=q+Vector2.right*half,width=half*2,top=top,depth=.05f};
+        // A square ring around the hole. The solid plate used to sit on the pile and hide the gap.
+        void CollarFrame(Vector2 q,float deck){
+            float outer=Afloat.Collar,inner=Afloat.HoleRadius,band=outer-inner,mid=(outer+inner)*.5f;
+            Fitting(new Afloat.Box{a=q+Vector2.up*mid-Vector2.right*outer,b=q+Vector2.up*mid+Vector2.right*outer,width=band,top=.05f,depth=.05f},deck,Metal);
+            Fitting(new Afloat.Box{a=q-Vector2.up*mid-Vector2.right*outer,b=q-Vector2.up*mid+Vector2.right*outer,width=band,top=.05f,depth=.05f},deck,Metal);
+            Fitting(new Afloat.Box{a=q-Vector2.right*mid-Vector2.up*inner,b=q-Vector2.right*mid+Vector2.up*inner,width=band,top=.05f,depth=.05f},deck,Metal);
+            Fitting(new Afloat.Box{a=q+Vector2.right*mid-Vector2.up*inner,b=q+Vector2.right*mid+Vector2.up*inner,width=band,top=.05f,depth=.05f},deck,Metal);
+        }
         // The piles stand on the bed and do not rock, so they are a mesh of their own.
         void Guide(Contour view,List<Vector2> guides,float top,Func<Vector2,float> ground){
             if(guides.Count==0){if(view.fixedMesh!=null)view.fixedMesh.Clear();return;}

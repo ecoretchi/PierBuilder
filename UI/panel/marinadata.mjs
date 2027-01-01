@@ -22,6 +22,7 @@ export const marinaOf=raw=>{
  return {selected:raw.selected,on:!!raw.on,alongside:!!raw.alongside,random:!!raw.random,around:!!raw.around,
   side:moorSides.some(([id])=>id===raw.side)?raw.side:"both",
   interval:Number.isFinite(raw.interval)?raw.interval:3,fill:Math.min(100,whole(raw.fill)),
+  swaySpeed:Number.isFinite(raw.swaySpeed)?Math.min(100,whole(raw.swaySpeed)):25,swayAmount:Number.isFinite(raw.swayAmount)?Math.min(100,whole(raw.swayAmount)):50,
   sections:list(raw.sections,item=>typeof item.id==="string"),
   sizes:list(raw.sizes,item=>typeof item.id==="string"),
   // From the shortest to the longest. The order of the game decides which boat gets which place, so it is left alone there.

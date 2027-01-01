@@ -139,7 +139,17 @@ namespace PierBuilder
             }
             return made;
         }
-        internal const float PileRadius=.2f,Collar=.34f,PileApart=20,PileTall=2;
+        internal const float PileRadius=.2f,PileGap=.06f,Collar=.34f,PileApart=20,PileTall=2;
+        // The hole is wider than the pile, so the deck can ride the pile without looking joined to it.
+        internal static float HoleRadius=>PileRadius+PileGap;
+        internal static List<Vector2> Hole(Vector2 q){
+            var ring=new List<Vector2>(16);
+            for(int i=0;i<16;i++){
+                double a=i*Math.PI*2/16;
+                ring.Add(q+new Vector2((float)Math.Cos(a),(float)Math.Sin(a))*HoleRadius);
+            }
+            return ring;
+        }
         internal static float FitPile(float v)=>Fit(v,PileTall,.5f,4,.1f);
         // Tall piles through the deck beside its outer corners, and between them where the corners are far apart.
         internal static List<Vector2> Guides(List<Vector2> border,Style style,List<List<Vector2>> others,List<List<Vector2>> zones,List<(Vector2 at,float half)> places=null){

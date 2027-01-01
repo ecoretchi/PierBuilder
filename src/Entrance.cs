@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 namespace PierBuilder
@@ -15,7 +16,7 @@ namespace PierBuilder
         void SetPlacement(bool value){
             if(value&&shapes.Count==0&&Count<3){Status="Сначала поставьте три точки";return;}
             placing=value;candidate=-1;hoverEntry=-1;shown=false;dirty=true;drag=-1;InsertionMark=null;last=null;
-            if(value){if(Count==0){adding=false;DropKind();}DrawingEnabled=false;EditNodes=false;pathMode=false;}
+            if(value){if(Count==0&&activeContour<0)SelectContour(0);if(Count==0){adding=false;DropKind();}DrawingEnabled=false;EditNodes=false;pathMode=false;}
             Status=value?PlaceHint:"";exitNote=null;
         }
         const string PlaceHint=Hints.Place;
@@ -32,16 +33,21 @@ namespace PierBuilder
             if(note==exitNote)return;
             exitNote=note;Status=note??PlaceHint;
         }
-        void EntranceInput(Mouse mouse,Vector2 pos,bool blocked){
+        // The contour whose entrances are placed. host is null while the very first one is not closed yet.
+        List<Vector2> EdgeHost(out Part host,out Style look){
+            host=shapes.Count>0?shapes[Mathf.Clamp(activeContour,0,shapes.Count-1)]:null;
+            look=host!=null?host.style:style;
+            return host!=null?host.points:draft.points;
+        }
+        // The edge under the cursor and the entrance on it.
+        void AimEdge(Vector2 pos){
             candidate=-1;hoverEntry=-1;
-            var host=shapes.Count>0?shapes[Mathf.Clamp(activeContour,0,shapes.Count-1)]:null;
-            var nodes=host!=null?host.points:draft.points;
-            var look=host!=null?host.style:style;
-            if(nodes.Count<3){SetPlacement(false);return;}
+            var nodes=EdgeHost(out var host,out var look);
+            if(nodes.Count<3)return;
             look.Ensure(nodes.Count);
             var ring=look.Border(nodes);
             float best=18*18,deck=host!=null?draft.Level(host):draftHeight;
-            if(!blocked)for(int i=0;i<nodes.Count;i++){
+            for(int i=0;i<nodes.Count;i++){
                 var a=ring[i];var b=ring[(i+1)%nodes.Count];
                 var p=Cam.WorldToScreenPoint(new Vector3(a.x,deck,a.y));
                 var q=Cam.WorldToScreenPoint(new Vector3(b.x,deck,b.y));
@@ -57,16 +63,18 @@ namespace PierBuilder
                 float length=(ring[(candidate+1)%nodes.Count]-ring[candidate]).magnitude;
                 hoverEntry=look.Hit(candidate,fraction,length);
             }
-            if(hoverEntry>=0&&mouse.rightButton.wasPressedThisFrame){
-                DropDoor(look,hoverEntry,nodes.Count);hoverEntry=-1;
-                if(host!=null)style=look.Copy();
-                dirty=true;nextGateCheck=0;Status=look.openEntry?PlaceHint:"Укажите вход на краю пирса";
-            }else if(candidate>=0&&mouse.leftButton.wasPressedThisFrame){
-                if(hoverEntry>=0){if(doorPick.Many)doorPick.Click(hoverEntry);else doorPick.Only(hoverEntry);}
+        }
+        void EntranceInput(Mouse mouse,Vector2 pos,bool blocked){
+            var nodes=EdgeHost(out var host,out var look);
+            if(nodes.Count<3){SetPlacement(false);return;}
+            candidate=hoverEntry=-1;
+            if(!blocked)AimEdge(pos);
+            if(candidate>=0&&mouse.leftButton.wasPressedThisFrame){
+                if(hoverEntry>=0)TakeDoor(hoverEntry,pos);
                 else{
                     look.entries.Add(look.NewDoor(candidate,fraction));look.Ensure(nodes.Count);
                     if(host!=null)style=look.Copy();
-                    doorPick.Only(look.entries.Count-1);
+                    doorPick.Only(look.entries.Count-1);TakeDoor(look.entries.Count-1,pos,true);
                     dirty=true;nextGateCheck=0;Status=PlaceHint;
                 }
             }

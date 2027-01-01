@@ -47,8 +47,8 @@ namespace PierBuilder
             foreach(var link in links){
                 var f=link.flight;if(f.shore==null)continue;
                 Vector2 end;
-                if(link.partA==aim.part&&link.partB==bank.part&&f.contact.edgeA==edge)end=(f.contact.from+f.contact.to)*.5f;
-                else if(link.partB==aim.part&&link.partA==bank.part&&f.contact.edgeB==edge)end=(f.shore[0]+f.shore[1])*.5f;
+                if(link.partA==aim.part&&link.partB==bank.part&&Join.SameSide(plan.parts[aim.part].points,f.contact.edgeA,edge))end=(f.contact.from+f.contact.to)*.5f;
+                else if(link.partB==aim.part&&link.partA==bank.part&&Join.SameSide(plan.parts[aim.part].points,f.contact.edgeB,edge))end=(f.shore[0]+f.shore[1])*.5f;
                 else continue;
                 if((end-aim.center).magnitude<(f.width+aim.width)*.5f){made=f;break;}
             }
@@ -68,7 +68,7 @@ namespace PierBuilder
             if(!Room(plan,aim))return NoFloor;
             var own=plan.parts[aim.part];var next=plan.parts[bank.part];
             var home=own.style.Border(own.points);var ring=next.style.Border(next.points);
-            var a=ring[bank.edge];var b=ring[(bank.edge+1)%ring.Count];
+            var side=Join.Whole(ring,bank.edge,out int whole0);var a=side[whole0];var b=side[(whole0+1)%side.Count];
             var wish=Wish(plan,aim);int angle=Angle(plan,aim);if(wish==Way.Auto)wish=Facing(next,bank.edge,aim.At(0,bank.axis),out angle);
             // The choice of the player comes first, and steps where a ramp has no room.
             var groups=rise<=Flight.FlatRise+.0001f?new List<float[]>{new[]{0f}}:Groups(rise,wish,angle);

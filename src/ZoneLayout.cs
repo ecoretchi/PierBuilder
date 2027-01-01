@@ -167,11 +167,13 @@ namespace PierBuilder
         }
         // Cut a regular lattice out of the usable interior. Only the tiles at
         // the outside are clipped; a full tile never includes the gap.
-        static void Bands(Paths64 cuts,Rect64 bounds,bool horizontal,long tile,long gap){
+        // widest: the widest walk of this floor. The lattice is made for it, and a contour with a narrower one has its strips
+        // in the same lines, so they go on over the joint.
+        static void Bands(Paths64 cuts,Rect64 bounds,bool horizontal,long tile,long gap,long widest){
             long lo=horizontal?bounds.top:bounds.left, hi=horizontal?bounds.bottom:bounds.right;
-            long pitch=tile+gap;
-            long count=(hi-lo+gap+pitch-1)/pitch;
-            long first=(lo+hi-(count-2)*pitch-gap)/2;
+            long pitch=tile+widest;
+            long count=(hi-lo+widest+pitch-1)/pitch;
+            long first=(lo+hi-(count-2)*pitch-widest)/2+(widest-gap)/2;
             for(long i=0;i<count-1;i++){
                 long start=first+i*pitch;
                 cuts.Add(horizontal?Box(bounds.left,start,bounds.right,start+gap):
@@ -345,14 +347,30 @@ namespace PierBuilder
             if(taken.Count>0)safe=Clipper.Difference(safe,Clipper.Union(new Paths64(taken.ConvertAll(Local)),FillRule.NonZero),FillRule.NonZero);
             foreach(var part in parts)
                 if(Clipper.Intersect(safe,new Paths64{Local(part.points)},FillRule.NonZero).Count==0)return false;
-            long gap=(long)Math.Round(Math.Max(1,Math.Min(10,settings.walkWidth))*Scale);
+            // Every contour has a walk of its own width along its edge.
+            long Gap(Part part)=>(long)Math.Round(Math.Max(1,Math.Min(10,part.style.walkWidth))*Scale);
+            var gaps=new SortedSet<long>();foreach(var part in parts)gaps.Add(Gap(part));
+            // The contours with this width, a little over the joint: the decks may stand a few centimetres apart.
+            Paths64 Area(long gap){
+                var area=new Paths64();foreach(var part in parts)if(Gap(part)==gap)area.Add(Local(part.style.Border(part.points)));
+                return Clipper.InflatePaths(Clipper.Union(area,FillRule.NonZero),Join.Touch*Scale*.5+1,JoinType.Miter,EndType.Polygon);
+            }
             long tile=(long)Math.Round(Math.Max(0,Math.Min(300,settings.tileSize))*Scale);
-            var core=Clipper.InflatePaths(safe,-gap,JoinType.Miter,EndType.Polygon);
+            var core=Clipper.InflatePaths(safe,-gaps.Min,JoinType.Miter,EndType.Polygon);
+            foreach(long gap in gaps)if(gap!=gaps.Min){
+                var wide=Clipper.Difference(Area(gap),Clipper.InflatePaths(safe,-gap,JoinType.Miter,EndType.Polygon),FillRule.NonZero);
+                core=Clipper.Difference(core,wide,FillRule.NonZero);
+            }
             if(park&&core.Count!=0&&tile>0){
                 var cuts=new Paths64();
                 var bounds=Clipper.GetBounds(core);
-                Bands(cuts,bounds,true,tile,gap);
-                Bands(cuts,bounds,false,tile,gap);
+                foreach(long gap in gaps){
+                    var bands=new Paths64();
+                    Bands(bands,bounds,true,tile,gap,gaps.Max);
+                    Bands(bands,bounds,false,tile,gap,gaps.Max);
+                    if(gaps.Count>1&&bands.Count>0)bands=Clipper.Intersect(bands,Area(gap),FillRule.NonZero);
+                    cuts.AddRange(bands);
+                }
                 if(cuts.Count>0)core=Clipper.Difference(core,cuts,FillRule.NonZero);
             }
             floor.deck=deck;floor.bare=bare;floor.safe=safe;floor.core=core;

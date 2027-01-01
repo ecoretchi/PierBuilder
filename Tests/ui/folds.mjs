@@ -31,6 +31,22 @@ openMisc();
   press("Входы");assert.deepEqual(pair(),["Входы"],"opening the entrances folds the templates");
  }
  view("Подробно");press("Пресеты");
+ {
+  // The entrances are a part of the contours: folded and shown together with them.
+  const old=game.state.contours;game.state.contours=[{name:"1",kind:"piles",on:true}];
+  const heads=()=>buttons(parts()[0]).filter(b=>String(b.props.className).includes("pb-fold")).map(b=>b.props.title);
+  const main="Понтоны и контуры";
+  for(const compactView of [false,true]){
+   if(compactView)view("Компактно");
+   if(!open().includes(main))press(main);if(!open().includes("Входы"))press("Входы");
+   press(main);assert.ok(!heads().includes("Входы")&&!open().length,"folding the contours hides the entrances and opens nothing");
+   press("Пресеты");assert.deepEqual(open(),["Пресеты"],"the templates open on their own");press("Пресеты");
+   press(main);assert.ok(heads().includes("Входы")&&open().includes(main),"and they come back with the contours");
+   press("Входы");assert.deepEqual(open(),[main,"Входы"]);press(main);press(main);assert.deepEqual(open(),[main,"Входы"],"as they were");
+  }
+  view("Подробно");press("Пресеты");
+  if(old===undefined)delete game.state.contours;else game.state.contours=old;
+ }
  if(before===undefined)delete game.state.doors;else game.state.doors=before;
 }
 {

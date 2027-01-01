@@ -2,7 +2,7 @@
  * Cities: Skylines II UI Module
  * Id: PierBuilder
  * Author: PierBuilder
- * Version: 0.9.11
+ * Version: 0.9.12
  * Dependencies:
  */
 // The panel of the mod. Its parts are in UI/panel; tools/BuildPanel.mjs puts them into the one file that the game gets.

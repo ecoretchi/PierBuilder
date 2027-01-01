@@ -2,6 +2,17 @@
 
 Отсюда публикатор берёт список изменений. Раздел называется номером версии из `PierBuilder.csproj`, текст в нём на английском: его видят игроки. Без раздела новая версия не отправится.
 
+## 0.9.12
+
+- Right click now takes back one step at a time: the last point, then the walkway or the new section, then the selection. Right click on an entrance removes it.
+- Drag an entrance along its edge with the left mouse button.
+- Each section, walkway and pontoon has its own passage width. The setting on the left is for the sections you draw next.
+- Stairs and ramps to a neighboring section keep their full width, also when its edge has leftover points.
+- Set how fast and how far the boats at a pier rock, or stop them completely.
+- Guide piles pass through openings in the pontoon deck, with a visible gap around each pile.
+- Piers under the game's windows and buttons are no longer highlighted or opened by a click.
+- The list of entrances folds together with the list of sections.
+
 ## 0.9.11
 
 - Click an entrance on the pier, its stairs or its ramp, to select it together with its section. Outlines now show only under the cursor and around what is selected.

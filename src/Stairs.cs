@@ -230,7 +230,7 @@ namespace PierBuilder
             next.style.Ensure(next.points.Count);
             foreach(var entry in next.style.entries){
                 var there=new Aim();
-                if(entry.edge!=edge||!Spot(next,entry,there))continue;
+                if(!Join.SameSide(next.points,edge,entry.edge)||!Spot(next,entry,there))continue;
                 float d=(there.center-at).magnitude;
                 if(d<best){best=d;way=Flying(next.style.DoorWay(entry));angle=Incline.Of(entry);}
             }
@@ -244,7 +244,7 @@ namespace PierBuilder
                 float best=float.MaxValue;next.style.Ensure(next.points.Count);
                 foreach(var entry in next.style.entries){
                     var there=new Aim();
-                    if(entry.shift<1||entry.edge!=edge||!Spot(next,entry,there))continue;
+                    if(entry.shift<1||!Join.SameSide(next.points,edge,entry.edge)||!Spot(next,entry,there))continue;
                     float d=(there.center-aim.center).magnitude;
                     if(d<best&&d<(there.width+width)*.5f){best=d;share=2-entry.shift;}
                 }
@@ -271,7 +271,10 @@ namespace PierBuilder
                 var next=plan.parts[j];
                 if(j==part||next.points.Count<3)continue;
                 for(int k=0;k<next.points.Count;k++){
-                    if(!Contact.Find(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),out var contact))continue;
+                    // The side of the neighbour as a whole, or the stairs would be no wider than the piece between two of its points.
+                    if(!Contact.Find(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),out _))continue;
+                    var sides=Join.Whole(next.points,k,out int whole0);
+                    if(!Contact.Find(own.points,edge,plan.Level(part),sides,whole0,plan.Level(j),out var contact))continue;
                     var span=contact.to-contact.from;float length=span.magnitude,at=Vector2.Dot(aim.center-contact.from,span)/length;
                     if(at<0||at>length)continue;
                     aim.kind=AimKind.Deck;aim.neighbour=j;aim.delta=contact.delta;
@@ -287,7 +290,7 @@ namespace PierBuilder
                     }
                     // The upper contour's own edge measures the place.
                     bool b=contact.upper==Upper.B;
-                    var ring=b?next.points:own.points;int side=b?k:edge;
+                    var ring=b?sides:own.points;int side=b?whole0:edge;
                     var from=ring[side];var whole=ring[(side+1)%ring.Count]-from;
                     float seat=Vector2.Dot(aim.center-from,whole)/whole.sqrMagnitude;
                     // Into the upper deck, and where that is too narrow, out onto the lower one.
@@ -311,8 +314,8 @@ namespace PierBuilder
                         foreach(float shift in Shifts){
                             if(shift!=0&&spare<.0001f)break;
                             foreach(float place in truss?Whole:places){
-                                aim.flight=Flight.Create(own.points,edge,plan.Level(part),next.points,k,plan.Level(j),way,slim,out var why,others,seat+spare*shift,false,slope,place,truss);
-                                if(aim.flight!=null){aim.reason=null;return true;}
+                                aim.flight=Flight.Create(own.points,edge,plan.Level(part),sides,whole0,plan.Level(j),way,slim,out var why,others,seat+spare*shift,false,slope,place,truss);
+                                if(aim.flight!=null){aim.flight.contact.edgeB=k;aim.reason=null;return true;}
                                 aim.reason=aim.reason??why;
                             }
                         }

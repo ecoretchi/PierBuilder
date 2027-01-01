@@ -116,12 +116,16 @@ namespace PierBuilder
                 foreach(var link in links){
                     if(link.flight==null)continue;
                     var contact=link.flight.contact;
-                    bool first=link.partA==part&&contact.edgeA==i,second=link.partB==part&&contact.edgeB==i;
+                    // Points in the middle of a straight side do not stop an opening.
+                    bool first=link.partA==part&&Join.SameSide(points,contact.edgeA,i),second=link.partB==part&&Join.SameSide(points,contact.edgeB,i);
                     if(!first&&!second)continue;
-                    joined.Add(first?(link.partB,contact.edgeB):(link.partA,contact.edgeA));
+                    int other=first?link.partB:link.partA,far=first?contact.edgeB:contact.edgeA;
+                    if(other>=0&&other<rings.Count)for(int k=0;k<rings[other].Count;k++)if(Join.SameSide(rings[other],far,k))joined.Add((other,k));
                     link.flight.Opening(out var from,out var to);
                     if(second&&link.flight.shore!=null){from=link.flight.shore[0];to=link.flight.shore[1];}
                     float x=Along(a,b,from),y=Along(a,b,to);
+                    // The opening lies on another piece of this side.
+                    if(Math.Abs(x-y)<.01f)continue;
                     float beside=link.flight.cut==null?0:Beside;
                     spans.Add(new Vector2(Math.Max(0,Math.Min(x,y)-beside),Math.Min(length,Math.Max(x,y)+beside)));
                 }

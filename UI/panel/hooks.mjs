@@ -36,7 +36,9 @@ export function usePanel(t){
  // Opening one section folds those that give way to it: the entrances and the templates never stand open together.
  const openSample=title=>setSampleShut(shut=>{
   const view=compact?"compact:":"",rest=title==="Preview"?["Понтоны и контуры","Входы","Пресеты"]:[...(title==="Входы"?["Пресеты"]:title==="Пресеты"?["Входы"]:[]),...(compact?["Preview"]:[])];
-  return [...new Set([...shut.filter(item=>item!==view+title),...rest.map(item=>view+item)])];
+  // The entrances stand under the contours, so these open with them.
+  const own=title==="Входы"?[title,"Понтоны и контуры"]:[title];
+  return [...new Set([...shut.filter(item=>!own.some(name=>item===view+name)),...rest.map(item=>view+item)])];
  });
  // An entrance picked on the pier itself shows its settings, even from under the open templates.
  const pickedDoors=(t.doors||[]).map((item,i)=>item.on?i:"").join(" ").trim();

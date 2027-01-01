@@ -13,7 +13,7 @@ namespace PierBuilder
         float openWater;
         // Nothing ready is being changed: a new contour or walkway is drawn or waited for.
         bool Starting=>shapes.Count==0||pathMode||adding||Count>0||pathAxis.Count>0;
-        internal bool Floating=>Starting?drawFloat:shapes[Mathf.Clamp(activeContour,0,shapes.Count-1)].floats;
+        internal bool Floating=>Starting?drawFloat:activeContour>=0&&shapes[Mathf.Clamp(activeContour,0,shapes.Count-1)].floats;
         // The kind lasts for one contour. For the very first one it stays until it is drawn.
         void DropKind(){if(shapes.Count>0)drawFloat=false;}
         const string FloatHint=Hints.Float;

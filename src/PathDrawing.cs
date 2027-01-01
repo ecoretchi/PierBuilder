@@ -96,7 +96,6 @@ namespace PierBuilder
                 return;
             }
             if(dirty)last=null;
-            if(mouse.rightButton.wasPressedThisFrame&&pathAxis.Count>0)Undo();
             Vector2 q;
             shown=false;closing=false;along=across=-1;diagA=diagB=-1;segment=0;pathGuides.Clear();
             var cam=Cam;if(!cam)return;

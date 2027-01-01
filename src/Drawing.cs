@@ -84,6 +84,7 @@ namespace PierBuilder
             }
             var pos=mouse.position.ReadValue();
             bool blocked=Controller.OverUI(pos);
+            if(!blocked&&mouse.rightButton.wasPressedThisFrame){TakeBack(pos);return deps;}
             if(selected!=null){
                 if(!blocked && mouse.leftButton.wasPressedThisFrame && Cam){
                     selected=store.Pick(Cam.ScreenPointToRay(pos));
@@ -100,6 +101,7 @@ namespace PierBuilder
             if(!typing&&k.pageUpKey.wasPressedThisFrame)Raise(1);
             if(!typing&&k.pageDownKey.wasPressedThisFrame)Raise(-1);
             KeepPreviewRails();
+            if(SlideInput(mouse,pos))return deps;
             if(placing){EntranceInput(mouse,pos,blocked);return deps;}
             // From here on the two modes part: the walkway has its own clicks, snaps and finish in PathDrawing.cs.
             if(pathMode){PathUpdate(mouse,pos,blocked,k.shiftKey.isPressed);return deps;}

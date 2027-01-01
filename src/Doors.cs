@@ -100,7 +100,7 @@ namespace PierBuilder
                 if(aim.flight==flight&&aim.part!=own&&aim.part<shapes.Count&&aim.entry<shapes[aim.part].style.entries.Count)set(shapes[aim.part].style.entries[aim.entry]);
         }
         void DropDoor(Style look,int index,int count){
-            look.entries.RemoveAt(index);look.Ensure(count);
+            ClearSlide();look.entries.RemoveAt(index);look.Ensure(count);
             doorPick.Drop(index);
         }
         // Shows on the pier which entrances the open settings belong to.
