@@ -68,9 +68,15 @@ if(tongues){
   tongues.value=dictionary?tongue:"ru";
   tongues.onchange=()=>{const at=new URL(location.href);at.searchParams.set("lang",tongues.value);location.href=at.href;};
 }
+// For the pictures of the store editor: its page reads the whole state here and puts it back.
+window.panelLive={show:state=>state,read:()=>structuredClone(state),write:next=>{
+  for(const key of Object.keys(state))delete state[key];
+  Object.assign(state,structuredClone(next));
+  for(const listener of listeners)listener();
+}};
 window["cs2/api"]={
   bindValue:(group,name)=>name,
-  useValue:name=>name==="words"?words:JSON.stringify(state),
+  useValue:name=>name==="words"?words:JSON.stringify(window.panelLive.show(state)),
   trigger:(group,key,command)=>{
     if(key!=="action"||command==="over"||command==="out")return;
     const parts=String(command).split(":");

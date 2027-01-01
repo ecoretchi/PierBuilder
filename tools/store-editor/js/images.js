@@ -5,6 +5,7 @@ import {draw} from "./view.js";
 
 export function thumbs(){
   const all=[...state.library.originals,...state.library.hold,...state.library.previous];
+  document.getElementById("thumbCount").textContent=all.length;
   document.getElementById("thumbs").innerHTML=all.map(file=>`<button title="${file.name}" data-src="${file.url}" style="background-image:url('${file.url}')"></button>`).join("");
 }
 export function know(src,done){
@@ -15,7 +16,7 @@ export function know(src,done){
 }
 function addImage(src,width,height){
   pixels.set(src,{w:width,h:height});
-  const scale=Math.min(1,1400/width,800/height);
+  const scale=Math.min(1,W*.73/width,H*.74/height);
   const w=Math.round(width*scale),h=Math.round(height*scale);
   const entry=picture(src,Math.round((W-w)/2),Math.round((H-h)/2),w,h);
   card().items.push(entry);setSelection([entry.id]);draw();

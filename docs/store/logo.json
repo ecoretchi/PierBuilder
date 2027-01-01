@@ -1,0 +1,16 @@
+{
+  "sea": "#001f31",
+  "ink": "#ffffff",
+  "number": null,
+  "version": true,
+  "glow": {
+    "on": true,
+    "color": "#00edbc",
+    "power": 38,
+    "size": 87,
+    "x": 50,
+    "y": 100,
+    "soft": 100,
+    "round": true
+  }
+}

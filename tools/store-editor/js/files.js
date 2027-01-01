@@ -1,12 +1,16 @@
 // Loading, saving and exporting through the server.
-import {state,defaultStroke} from "./state.js";
+import {state,defaultStroke,coverOf,partLogos} from "./state.js";
 import {status,safe} from "./dom.js";
+import {draw} from "./view.js";
 import {starter} from "./items.js";
 import {paint} from "./render.js";
+import {fitLogo} from "./logo.js";
 
 const layout=()=>JSON.stringify({stroke:state.stroke,cards:state.cards});
-let saved=null,broken=false;
-async function answerOf(request){
+// The cover goes to the repository without the cards, so it keeps the shared edge it is drawn with.
+const coverText=()=>JSON.stringify({stroke:state.stroke,items:state.cover.items},null,1);
+let saved=null,savedLogo=null,savedCover=null,broken=false;
+export async function answerOf(request){
   const answer=await request,result=await answer.json().catch(()=>null);
   if(!answer.ok)throw new Error(result?.error||"Сервер ответил "+answer.status);
   return result;
@@ -19,7 +23,12 @@ export async function load(){
     if(Array.isArray(file)&&file.length)state.cards=file;
     else if(file&&Array.isArray(file.cards)&&file.cards.length){state.cards=file.cards;state.stroke={...defaultStroke(),...file.stroke}}
     else state.cards=starter();
-    saved=layout();
+    const one=await answerOf(fetch("/api/logo"));
+    state.logo=fitLogo(one.logo);state.version=one.version;
+    state.cover=coverOf(await answerOf(fetch("/api/cover")));
+    saved=layout();savedLogo=JSON.stringify(state.logo);savedCover=coverText();
+    // After the mark: layers that have just got a look of their own are there to be saved.
+    partLogos();
     return true;
   }catch(error){
     broken=true;
@@ -28,9 +37,17 @@ export async function load(){
     return false;
   }
 }
+const send=(path,body)=>answerOf(fetch(path,{method:"PUT",headers:{"content-type":"application/json"},body}));
+// The logo and the cover.
+export async function saveLogo(){
+  const logo=JSON.stringify(state.logo),cover=coverText();
+  if(logo!==savedLogo){await send("/api/logo",logo);savedLogo=logo}
+  if(cover!==savedCover){await send("/api/cover",cover);savedCover=cover}
+}
 async function save(){
+  await saveLogo();
   const body=layout();
-  await answerOf(fetch("/api/cards",{method:"PUT",headers:{"content-type":"application/json"},body}));
+  await send("/api/cards",body);
   saved=body;
   status("Раскладка сохранена");
 }
@@ -57,9 +74,12 @@ async function exportCards(){
   state.cards.forEach(entry=>{entry.publish=chosen.includes(entry)});
   document.getElementById("pick").hidden=true;
   const withGrid=document.getElementById("pickGrid").checked;
+  // The version may have been raised since the page was opened.
+  state.version=(await answerOf(fetch("/api/logo"))).version;
+  draw(true);
   await save();
   const files=[];
-  for(let i=0;i<chosen.length;i++)files.push({name:slug(chosen[i].name,i),data:await paint(chosen[i],withGrid)});
+  for(let i=0;i<chosen.length;i++)files.push({name:slug(chosen[i].name,i),card:chosen[i].id,logo:chosen[i].items.some(entry=>entry.kind==="logo"&&!entry.hidden),data:await paint(chosen[i],withGrid)});
   const result=await answerOf(fetch("/api/export",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({files})}));
   status("В docs/store: "+result.files.join(", "));
 }
@@ -68,6 +88,7 @@ document.getElementById("export").onclick=()=>askExport().catch(error=>status(er
 document.getElementById("pickCancel").onclick=()=>{document.getElementById("pick").hidden=true};
 document.getElementById("pickGo").onclick=()=>exportCards().catch(error=>status(error.message));
 document.getElementById("pick").onclick=event=>{if(event.target.id==="pick")document.getElementById("pick").hidden=true};
+export const unsaved=()=>!broken&&saved!==null&&(layout()!==saved||JSON.stringify(state.logo)!==savedLogo||coverText()!==savedCover);
 window.addEventListener("beforeunload",event=>{
-  if(!broken&&saved!==null&&layout()!==saved)event.preventDefault();
+  if(unsaved())event.preventDefault();
 });

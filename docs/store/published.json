@@ -1,0 +1,5 @@
+{
+  "version": "0.9.10",
+  "gameVersion": "1.7.0f1",
+  "changelog": "0.9.10: Closing the menu no longer loses your work. An unfinished pier and the changes to a built pier are kept in memory and come back when you open the tool again, until you load another city or quit the game. Esc now leaves editing without discarding the changes; Cancel puts the pier back as it was."
+}

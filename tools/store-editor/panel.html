@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UI Live</title>
+<link rel="stylesheet" href="/UI/PierBuilder.css">
+<style>
+  /* The fonts of the game, read from its own folder. */
+  @font-face { font-family:Overpass; src:url("/game-fonts/Overpass-Regular.ttf"); }
+  @font-face { font-family:Overpass; font-weight:bold; src:url("/game-fonts/Overpass-Bold.ttf"); }
+  @font-face { font-family:"Noto Sans"; src:url("/game-fonts/NotoSans-Regular.ttf"); }
+  @font-face { font-family:"Noto Sans"; font-weight:bold; src:url("/game-fonts/NotoSans-Bold.ttf"); }
+  html { font-size:1px; }
+  body { margin:0; font-family:Overpass,"Noto Sans",sans-serif; overflow:hidden; }
+  button,input { font-family:inherit; }
+  #root .pb-dock { left:20px; top:20px; bottom:auto; }
+  #root .pb-info { left:20px!important; top:20px!important; }
+  #over,#ring,#hand { position:fixed; pointer-events:none; z-index:1000; }
+  #over { border:2px dashed #ffb020; background:rgba(255,176,32,.14); border-radius:6px; }
+  #ring { border:3px solid #ffb020; border-radius:9px; box-shadow:0 0 0 2px rgba(10,16,24,.55),0 0 18px 4px rgba(255,176,32,.75); }
+  #hand { width:34px; height:34px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+  [hidden] { display:none!important; }
+</style>
+</head>
+<body>
+<select id="marina" hidden></select>
+<div id="root"></div>
+<div id="over" hidden></div>
+<div id="ring" hidden></div>
+<svg id="hand" hidden viewBox="0 0 24 24"><path d="M4 2l15 11.5h-7.2l4 7.4-3.1 1.6-3.9-7.5L4 20z" fill="#fff" stroke="#111b24" stroke-width="1.5" stroke-linejoin="round"/></svg>
+<script src="/tools/vendor/react.development.js"></script>
+<script src="/tools/vendor/react-dom.development.js"></script>
+<script type="module" src="/tools/store-editor/js/panelbridge.js"></script>
+</body>
+</html>

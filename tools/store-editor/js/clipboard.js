@@ -1,5 +1,5 @@
 // Copy and paste: elements between canvases, pictures from the clipboard.
-import {state,card,setSelection} from "./state.js";
+import {state,card,setSelection,logoOf} from "./state.js";
 import {status} from "./dom.js";
 import {uid} from "./items.js";
 import {draw} from "./view.js";
@@ -12,7 +12,7 @@ function typing(target){
 }
 function copySelection(){
   if(!state.sels.length)return false;
-  clip={card:card().id,items:card().items.filter(entry=>state.sels.includes(entry.id)).map(entry=>structuredClone(entry))};
+  clip={card:card().id,items:card().items.filter(entry=>state.sels.includes(entry.id)).map(entry=>structuredClone(entry.kind==="logo"?{...entry,logo:logoOf(entry)}:entry))};
   clipShift=0;
   clipCard="";
   status("Скопировано: "+clip.items.length);

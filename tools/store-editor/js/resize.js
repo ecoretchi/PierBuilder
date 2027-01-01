@@ -1,6 +1,7 @@
 // Moving an edge or a corner: grid, proportions, cropping in real pixels, undo of a size.
 import {state,view,card,pixels} from "./state.js";
 import {draw} from "./view.js";
+import {keepsRatio} from "./look.js";
 
 export function snapGrid(value){
   return view.gridOn?Math.round(value/view.gridSize)*view.gridSize:Math.round(value);
@@ -64,12 +65,12 @@ export function resizeEntry(entry,drag,dx,dy){
   if(grip.includes("w")){w=drag.ow-dx;x=drag.ox+dx}
   if(grip.includes("s"))h=drag.oh+dy;
   if(grip.includes("n")){h=drag.oh-dy;y=drag.oy+dy}
-  if(state.keepRatio&&entry.kind==="image"&&drag.ow>0&&drag.oh>0)({x,y,w,h}=holdResizeRatio(drag,grip,{x,y,w,h}));
+  if(keepsRatio(entry)&&drag.ow>0&&drag.oh>0)({x,y,w,h}=holdResizeRatio(drag,grip,{x,y,w,h}));
   ({x,y,w,h}=snapResizeBox(grip,{x,y,w,h},drag.ox,drag.oy,drag.ow,drag.oh));
-  if(state.keepRatio&&entry.kind==="image"&&drag.ow>0&&drag.oh>0)({x,y,w,h}=holdResizeRatio(drag,grip,{x,y,w,h}));
+  if(keepsRatio(entry)&&drag.ow>0&&drag.oh>0)({x,y,w,h}=holdResizeRatio(drag,grip,{x,y,w,h}));
   if(w<40){if(grip.includes("w"))x=drag.ox+drag.ow-40;w=40}
   if(h<24){if(grip.includes("n"))y=drag.oy+drag.oh-24;h=24}
-  if(state.keepRatio&&entry.kind==="image"&&drag.ow>0&&drag.oh>0){
+  if(keepsRatio(entry)&&drag.ow>0&&drag.oh>0){
     const ratio=drag.ow/drag.oh;
     if(w<40||h<24){
       if(40/ratio>=24){w=40;h=40/ratio}

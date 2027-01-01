@@ -1,0 +1,30 @@
+{
+  "at": "2026-12-31T17:57:47.016Z",
+  "version": "0.9.10",
+  "title": "Pier Builder",
+  "short": "Build custom wooden piers, boardwalks, floating pontoons and marinas with configurable decking, supports, railings and pedestrian areas.",
+  "long": "Pier Builder is a free-form waterfront construction tool for Cities: Skylines II. Draw a pier of any shape, set it on piles or float it on the water, and moor boats along it.\n\n**Features**\n- Draw piers of any shape and connect them with boardwalks and bridges.\n- Build floating pontoons with mooring posts, guide piles and gangways to the shore.\n- Turn a pier or a pontoon into a marina: choose the boats, their position and how full it is.\n- Customize decking, wood textures, supports, railings, benches, sun loungers and parasols.\n- Add entrances with stairs, ramps or vertical ladders, each with its own settings.\n- Create walking areas and optionally make the pier a park.\n- Edit existing piers and save your own presets.\n\nOpen the tool using the decking icon or Ctrl + Alt + P.\n\n**Recommended boats for your marina**\n\nPier Builder finds the boats from these asset packs by itself. They are optional, but they add the small and medium boats that suit a marina best:\n- Boating Package by ItsCon: https://mods.paradoxplaza.com/mods/132092/Any\n- Marina Networks and Low Tri Boats by joergeske: https://mods.paradoxplaza.com/mods/138456/Any\n\nWithout them you can still use the boats that come with the game, but most of those are large.\n\n**Please note**\n\nThis is a pre-release version. Floating pontoons are new, and some pedestrian connections and park behavior still need testing in the game. Back up your city before use.\n\n**Support development**\n\nIf you enjoy the mod and would like to support its continued development, you can buy me a coffee on Ko-fi: https://ko-fi.com/mcgeenerman\n\nThank you for your support!",
+  "gameVersion": "1.7.0f1",
+  "changelog": "0.9.10: Closing the menu no longer loses your work. An unfinished pier and the changes to a built pier are kept in memory and come back when you open the tool again, until you load another city or quit the game. Esc now leaves editing without discarding the changes; Cancel puts the pier back as it was.",
+  "tags": [
+    "Code Mod"
+  ],
+  "links": [
+    {
+      "type": "github",
+      "url": "https://github.com/ecoretchi/PierBuilder"
+    },
+    {
+      "type": "kofi",
+      "url": "https://ko-fi.com/mcgeenerman"
+    }
+  ],
+  "icon": "3587b1f52c0e8026",
+  "shots": [
+    "9e69d3ecea4830d5",
+    "d43dca3025794329",
+    "997d8e9026a526fa",
+    "69040b487ae02676",
+    "043e904526be4fc6"
+  ]
+}

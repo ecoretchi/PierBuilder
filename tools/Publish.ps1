@@ -1,6 +1,8 @@
 [CmdletBinding()]
 param(
     [switch]$Publish,
+    # Only the page of the mod: pictures, description and links. No new version, the files of the mod stay as they are.
+    [switch]$PageOnly,
     [string]$GameVersion,
     [string]$Changelog,
     [string]$PublisherPath
@@ -16,11 +18,22 @@ if ($version -notmatch '^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$') { throw 'Invalid proje
 [xml]$config = Get-Content -LiteralPath $template -Raw -Encoding UTF8
 $modId = $config.Publish.ModId.GetAttribute('Value').Trim()
 if ($modId -and $modId -notmatch '^[1-9]\d*$') { throw 'ModId must be empty or a positive numeric Paradox Mods ID.' }
-$command = if ($modId) { 'NewVersion' } else { 'Publish' }
+$command = if ($PageOnly) { 'Update' } elseif ($modId) { 'NewVersion' } else { 'Publish' }
+# What the last release said about itself. An update of the page sends its version and its changelog again, or the listing would lose them.
+$lastRelease = Join-Path $root 'docs\store\published.json'
+if ($PageOnly) {
+    if (-not $modId) { throw 'The mod has no ModId yet: publish it first.' }
+    if ($Changelog -or $GameVersion) { throw '-PageOnly repeats the changelog and the game version of the last release, do not pass others.' }
+    if (-not (Test-Path -LiteralPath $lastRelease)) { throw "No record of the last release: $lastRelease" }
+    $last = Get-Content -LiteralPath $lastRelease -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($last.version -ne $version) { throw "The project is at $version, the last release is $($last.version). The cover would show a version nobody can download: publish it first." }
+    $Changelog = $last.changelog
+    $GameVersion = $last.gameVersion
+}
 $config.Publish.ModVersion.SetAttribute('Value', $version)
 if ($GameVersion) { $config.Publish.GameVersion.SetAttribute('Value', $GameVersion) }
 if ($Changelog) { $config.Publish.ChangeLog.SetAttribute('Value', $Changelog) }
-if ($Publish -and $modId -and -not $Changelog) { throw 'Specify -Changelog for a new version.' }
+if (($Publish -or $PageOnly) -and $modId -and -not $Changelog) { throw 'Specify -Changelog for a new version.' }
 
 function Invoke-Checked([string]$Executable, [string[]]$Arguments) {
     & $Executable @Arguments
@@ -54,7 +67,10 @@ function Resolve-Publisher {
 
 # Checked before the build, so that a wrong picture is found at once.
 # The cover carries the version of the project, so it is drawn anew every time.
-Invoke-Checked 'node' @((Join-Path $root 'tools\BuildLogo.ts'), 'version')
+# A card with a logo of another version stops the publishing: only the editor can build the cards.
+$cover = Join-Path $root 'tools\store-editor\cover.mjs'
+Invoke-Checked 'node' @($cover, 'check')
+Invoke-Checked 'node' @($cover)
 $thumbnail = Join-Path $root 'images\PierBuilder-logo-version.png'
 $shots = @(Get-ChildItem -LiteralPath (Join-Path $root 'docs\store') -File | Where-Object { $_.Extension -eq '.jpg' } | Sort-Object Name)
 foreach ($picture in @(Get-Item -LiteralPath $thumbnail) + $shots) {
@@ -64,10 +80,12 @@ foreach ($picture in @(Get-Item -LiteralPath $thumbnail) + $shots) {
 $publisher = if ($Publish) { Resolve-Publisher }
 Push-Location $root
 try {
-    Invoke-Checked 'dotnet' @('build', $project, '-c', 'Release')
-    Invoke-Checked 'dotnet' @('run', '--project', (Join-Path $root 'Tests'))
-    Invoke-Checked 'node' @('Tests/UI.mjs')
-    Invoke-Checked 'node' @('Tests/Words.mjs')
+    if (-not $PageOnly) {
+        Invoke-Checked 'dotnet' @('build', $project, '-c', 'Release')
+        Invoke-Checked 'dotnet' @('run', '--project', (Join-Path $root 'Tests'))
+        Invoke-Checked 'node' @('Tests/UI.mjs')
+        Invoke-Checked 'node' @('Tests/Words.mjs')
+    }
 
     # Fresh staging on every run: never publish stale files or backups.
     $stage = Join-Path $root ('bin\paradox\{0}-{1}-{2}' -f $version, (Get-Date -Format 'yyyyMMdd-HHmmss'), ([guid]::NewGuid().ToString('N').Substring(0,8)))
@@ -76,18 +94,21 @@ try {
     $images = Join-Path $content 'images\pierbuilder'
     New-Item -ItemType Directory -Path $images, $properties -Force | Out-Null
 
-    $build = Join-Path $root 'bin\Release\netstandard2.1'
-    foreach ($name in @('PierBuilder.dll', 'Clipper2Lib.dll', 'Clipper2-LICENSE.txt', '0Harmony.dll', 'Harmony-LICENSE.txt')) {
-        Copy-Required (Join-Path $build $name) (Join-Path $content $name)
-    }
-    foreach ($name in @('PierBuilder.mjs', 'PierBuilderKnotGrain.mjs', 'PierBuilder.css')) {
-        Copy-Required (Join-Path $root "UI\$name") (Join-Path $content $name)
-    }
-    Get-ChildItem -LiteralPath (Join-Path $root 'images\pierbuilder') -Filter '*.svg' -File | ForEach-Object {
-        Copy-Required $_.FullName (Join-Path $images $_.Name)
-    }
-    foreach ($name in @('woodFine.jpg', 'woodOak.jpg', 'pierLogo.png')) {
-        Copy-Required (Join-Path $root "images\pierbuilder\$name") (Join-Path $images $name)
+    # The publisher asks for the folder even for a page, but does not read it then.
+    if (-not $PageOnly) {
+        $build = Join-Path $root 'bin\Release\netstandard2.1'
+        foreach ($name in @('PierBuilder.dll', 'Clipper2Lib.dll', 'Clipper2-LICENSE.txt', '0Harmony.dll', 'Harmony-LICENSE.txt')) {
+            Copy-Required (Join-Path $build $name) (Join-Path $content $name)
+        }
+        foreach ($name in @('PierBuilder.mjs', 'PierBuilderKnotGrain.mjs', 'PierBuilder.css')) {
+            Copy-Required (Join-Path $root "UI\$name") (Join-Path $content $name)
+        }
+        Get-ChildItem -LiteralPath (Join-Path $root 'images\pierbuilder') -Filter '*.svg' -File | ForEach-Object {
+            Copy-Required $_.FullName (Join-Path $images $_.Name)
+        }
+        foreach ($name in @('woodFine.jpg', 'woodOak.jpg', 'pierLogo.png')) {
+            Copy-Required (Join-Path $root "images\pierbuilder\$name") (Join-Path $images $name)
+        }
     }
 
     Copy-Required $thumbnail (Join-Path $properties 'Thumbnail.png')
@@ -128,6 +149,13 @@ try {
             $env:DOTNET_ROLL_FORWARD = $previousRollForward
             Pop-Location
         }
+        if (-not $PageOnly) {
+            $record = [ordered]@{ version = $version; gameVersion = $config.Publish.GameVersion.GetAttribute('Value'); changelog = $config.Publish.ChangeLog.GetAttribute('Value') }
+            [IO.File]::WriteAllText($lastRelease, (($record | ConvertTo-Json) + "`n"))
+        }
+        # Only a note for the comparison in the editor, so a failure here does not make the sending a failure.
+        & node (Join-Path $root 'tools\store-editor\listing.mjs') 'sent' $stage
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'The sent page was not recorded in docs/store/published-page.json.' }
         if (-not $modId) { Write-Host 'Record the returned ModId in Properties/PublishConfiguration.xml before your next upload.' }
         Write-Host 'Check the listing and visibility at https://mods.paradoxplaza.com/.'
     } else {

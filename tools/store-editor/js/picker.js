@@ -16,6 +16,7 @@ export function setBackground(color){
 }
 // The element the palette was opened for. A click elsewhere changes the selection before the palette closes.
 let pickerEntry=null;
+let pickerSet=null;
 let pickerKind=null,pickerBefore="#000000";
 function solidHex(value){
   const text=String(value||"").trim();
@@ -32,6 +33,7 @@ function solidHex(value){
 function applyPicker(color){
   const hex=solidHex(color);
   if(!hex||!pickerKind)return;
+  if(pickerKind==="custom"){pickerSet(hex);return}
   if(pickerKind==="background"){setBackground(hex);return}
   if(pickerKind==="sharedStroke"){
     state.stroke.strokeColor=hex;
@@ -63,12 +65,17 @@ shade.addEventListener("close",()=>{
   pickerKind=null;
   shade.blur();
 });
-export function openPicker(kind,button){
+// For a colour that is not a plain field of the element.
+export function openColor(button,color,set){
+  pickerSet=value=>{button.style.background=value;set(value)};
+  openPicker("custom",button,color);
+}
+export function openPicker(kind,button,color){
   const entry=item();
   pickerKind=kind;
   pickerEntry=entry;
   Coloris({themeMode:"auto"});
-  pickerBefore=solidHex((kind==="background"?card().background:kind==="sharedStroke"?state.stroke.strokeColor:entry&&entry[kind])||"#000000")||"#000000";
+  pickerBefore=solidHex(color||(kind==="background"?card().background:kind==="sharedStroke"?state.stroke.strokeColor:entry&&entry[kind])||"#000000")||"#000000";
   const box=button.getBoundingClientRect();
   shade.style.left=box.left+"px";
   shade.style.top=box.top+"px";
