@@ -18,8 +18,6 @@ namespace PierBuilder
         public bool on,started,alongside,random;
         public int sides,seed;
         public float interval,fill;
-        // Null in older saves; zero is a real setting.
-        public int? swaySpeed,swayAmount;
         public SavedBoat[] types;
         // x and y of every closed place in turn. Null in saves made before there were any.
         public float[] bars;
@@ -29,15 +27,14 @@ namespace PierBuilder
             if(s==null||!s.started&&!s.on)return null;
             var spots=new List<float>();
             foreach(var q in s.bars){spots.Add(q.x);spots.Add(q.y);}
-            return new SavedMarina{bars=spots.Count>0?spots.ToArray():null,on=s.on,started=s.started,alongside=s.alongside,random=s.random,sides=(int)s.sides,seed=s.seed,interval=s.interval,fill=s.fill,swaySpeed=s.swaySpeed,swayAmount=s.swayAmount,
+            return new SavedMarina{bars=spots.Count>0?spots.ToArray():null,on=s.on,started=s.started,alongside=s.alongside,random=s.random,sides=(int)s.sides,seed=s.seed,interval=s.interval,fill=s.fill,
                 types=s.types.ConvertAll(m=>new SavedBoat{key=m.key,name=m.name,lift=m.lift,floating=m.floating,
                     box=new[]{m.min.x,m.min.y,m.min.z,m.max.x,m.max.y,m.max.z}}).ToArray()};
         }
         internal MarinaSettings Read(){
             var s=new MarinaSettings{on=on,started=started,alongside=alongside,random=random,seed=seed,
                 sides=sides>=1&&sides<=3?(MoorSide)sides:MoorSide.Both,
-                interval=Within(interval,MarinaPanel.MaxInterval,3),fill=Within(fill,1,.75f),
-                swaySpeed=Mathf.Clamp(swaySpeed??MarinaSettings.DefaultSwaySpeed,0,100),swayAmount=Mathf.Clamp(swayAmount??MarinaSettings.DefaultSwayAmount,0,100)};
+                interval=Within(interval,MarinaPanel.MaxInterval,3),fill=Within(fill,1,.75f)};
             if(types!=null)foreach(var t in types){
                 if(t?.box==null||t.box.Length!=6)continue;
                 var model=BoatCatalog.Restore(new BoatSource{id=t.key,name=t.name,lift=t.lift,floating=t.floating,

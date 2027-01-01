@@ -21,7 +21,7 @@ namespace PierBuilder
         public void OnLoad(UpdateSystem updateSystem){
             PierLog.Info("loaded");
             settings=new PierSettings(this);
-            settings.Install();
+            settings.Install(this);
             PropSeat.Install();
             updateSystem.UpdateBefore<ParkCatalog,Game.Prefabs.PrefabInitializeSystem>(SystemUpdatePhase.PrefabUpdate);
             updateSystem.UpdateBefore<PierFenceCatalog,Game.Prefabs.PrefabInitializeSystem>(SystemUpdatePhase.PrefabUpdate);

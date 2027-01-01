@@ -8,7 +8,7 @@
 - Drag an entrance along its edge with the left mouse button.
 - Each section, walkway and pontoon has its own passage width. The setting on the left is for the sections you draw next.
 - Stairs and ramps to a neighboring section keep their full width, also when its edge has leftover points.
-- Set how fast and how far the boats at a pier rock, or stop them completely.
+- Set how fast and how far boats rock at all piers, or stop them completely, on the PierBuilder page of the game's options.
 - Guide piles pass through openings in the pontoon deck, with a visible gap around each pile.
 - Piers under the game's windows and buttons are no longer highlighted or opened by a click.
 - The list of entrances folds together with the list of sections.

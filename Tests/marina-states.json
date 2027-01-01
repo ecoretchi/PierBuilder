@@ -20,8 +20,6 @@
     "around": false,
     "interval": 3,
     "fill": 100,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -91,8 +89,6 @@
     "around": true,
     "interval": 3,
     "fill": 75,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -173,8 +169,6 @@
     "around": false,
     "interval": 3,
     "fill": 75,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -264,8 +258,6 @@
     "around": false,
     "interval": 3,
     "fill": 75,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -351,8 +343,6 @@
     "around": false,
     "interval": 3,
     "fill": 75,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -425,8 +415,6 @@
     "around": false,
     "interval": 3,
     "fill": 75,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -507,8 +495,6 @@
     "around": false,
     "interval": 3,
     "fill": 40,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -589,8 +575,6 @@
     "around": false,
     "interval": 3,
     "fill": 75,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -671,8 +655,6 @@
     "around": false,
     "interval": 3,
     "fill": 100,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -758,8 +740,6 @@
     "around": false,
     "interval": 3,
     "fill": 100,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -840,8 +820,6 @@
     "around": false,
     "interval": 3,
     "fill": 75,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -893,8 +871,6 @@
     "around": false,
     "interval": 3,
     "fill": 40,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -975,8 +951,6 @@
     "around": false,
     "interval": 3,
     "fill": 75,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -1062,8 +1036,6 @@
     "around": false,
     "interval": 3,
     "fill": 75,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",
@@ -1127,8 +1099,6 @@
     "around": false,
     "interval": 1,
     "fill": 100,
-    "swaySpeed": 60,
-    "swayAmount": 20,
     "sizes": [
       {
         "id": "small",
@@ -1204,8 +1174,6 @@
     "around": false,
     "interval": 3,
     "fill": 75,
-    "swaySpeed": 25,
-    "swayAmount": 50,
     "sizes": [
       {
         "id": "small",

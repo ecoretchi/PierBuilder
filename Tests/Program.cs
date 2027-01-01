@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using PierBuilder;
 // `dotnet run --project Tests -- pontoon` runs only the newest part, all of them run without it.
+if(args.Length>0&&args[0]=="boat-waterline"){BoatWaterlineCheck.Run();return;}
 if(args.Length>0&&args[0]=="pontoon"){PontoonRest.Run();return;}
 if(args.Length>0&&args[0]=="boards"){TurnBoardsCheck.Run();return;}
 if(args.Length>0&&args[0]=="lengths"){BoardRunCheck.Run();return;}
@@ -11,6 +12,7 @@ if(args.Length>0&&args[0]=="wood"){PlankCutCheck.Run();return;}
 if(args.Length>0&&args[0]=="words"){WordsCheck.Run();return;}
 if(args.Length>0&&args[0]=="bend"){PathBendCheck.Run();return;}
 WordsCheck.Run();
+BoatWaterlineCheck.Run();
 PathBendCheck.Run();
 PartSeatCheck.Run();
 PlankCutCheck.Run();
@@ -3300,7 +3302,7 @@ Console.WriteLine("PASS path width, rim fit and contour join");
     Is(Now().selected=="a"&&!Now().on&&Now().places==0&&Now().capacity==0&&Now().notes.Length==0&&Now().sections.Length==2,"an empty pontoon");samples["empty pontoon"]=Now();
     foreach(var c in new[]{"side:left","lie:along","interval:1","fill:5","random","size:small","type:"+motor.id})Is(!panel.Command(c),"an empty pontoon takes "+c);
     Is(panel.Command("on"),"switch on");
-    Is(Now().on&&!Now().alongside&&Now().side=="both"&&Now().random&&Now().interval==3&&Now().fill==75&&Now().swaySpeed==25&&Now().swayAmount==50,"defaults");
+    Is(Now().on&&!Now().alongside&&Now().side=="both"&&Now().random&&Now().interval==3&&Now().fill==75,"defaults");
     Is(A().types.Count==2&&!A().types.Exists(m=>m.name=="PropBoat01")&&Now().capacity>0&&Now().filled==(int)Math.Floor(Now().capacity*.75f+.5f)&&Now().visible==Now().filled&&Now().notes.Length==0,"the large boat is not put in unasked");
     samples["marina"]=Now();
     Is(ReferenceEquals(Now(),Now())&&ReferenceEquals(panel.Layout,panel.Layout),"state and layout are kept");
@@ -3312,14 +3314,10 @@ Console.WriteLine("PASS path width, rim fit and contour join");
     Is(panel.Command("select:b")&&!panel.Command("select:b")&&!panel.Command("select:c")&&Now().selected=="b"&&!Now().on,"choose the second one");
     Is(panel.Command("on")&&panel.Command("side:left")&&panel.Command("lie:along")&&panel.Command("interval:1.2")&&panel.Command("fill:100")&&panel.Command("random")&&panel.Command("type:"+motor.id),"set the second one");
     Is(Now().side=="left"&&Now().alongside&&Now().interval==1&&Now().fill==100&&!Now().random&&B().types.Count==1&&Now().filled==Now().capacity&&Now().capacity==5,"second marina "+Now().capacity);Agree("second");
-    Is(panel.Command("swaySpeed:60")&&panel.Command("swayAmount:20")&&Now().swaySpeed==60&&Now().swayAmount==20,"second rocking settings");
     samples["second marina"]=Now();
     panel.Command("select:a");
     var again=Now();again.sections[1].on=false;Is(Text(again)==other,"the first one has not felt it");panel.Touch();
     // Limits and nonsense.
-    Is(panel.Command("swaySpeed:-5")&&Now().swaySpeed==0&&panel.Command("swayAmount:999")&&Now().swayAmount==100,"rocking clamps");
-    Is(!panel.Command("swaySpeed:NaN")&&!panel.Command("swayAmount:Infinity"),"invalid rocking values");
-    Is(panel.Command("swaySpeed:25")&&panel.Command("swayAmount:50"),"restore rocking defaults");
     foreach(var (c,want) in new[]{("interval:-3",0f),("interval:99",MarinaPanel.MaxInterval),("interval:2.7",2.5f)})Is(panel.Command(c)&&Now().interval==want,c);
     foreach(var (c,want) in new[]{("fill:-5",0),("fill:500",100),("fill:33.4",33)})Is(panel.Command(c)&&Now().fill==want,c);
     string calm=Text(Now());
@@ -4062,11 +4060,7 @@ MarinaScene Cove(Func<Vector2,float?> bed){
     var stock14=BoatCatalog.Build(new[]{Boat14("Boat 1 (Floating)",10.2f,3.1f,1.2f,-1.3f),Boat14("Sailboat (Floating)",12.8f,3.8f,2,-2)});
     var kept14=new MarinaSettings{on=true,started=true,alongside=true,random=false,sides=MoorSide.Left,interval=1.5f,fill=.35f,seed=-77,types=new List<BoatModel>(stock14.Models)};
     MarinaSettings Through(MarinaSettings s)=>System.Text.Json.JsonSerializer.Deserialize<SavedMarina>(System.Text.Json.JsonSerializer.Serialize(SavedMarina.Of(s),fields14),fields14).Read();
-    kept14.swaySpeed=0;kept14.swayAmount=80;
     var back14=Through(kept14);
-    Is(back14.swaySpeed==0&&back14.swayAmount==80,"rocking zero and amplitude saved");
-    var oldSway=new SavedMarina().Read();
-    Is(oldSway.swaySpeed==25&&oldSway.swayAmount==50,"older marina uses default rocking");
     Rocking.BoatAt(1,5,1,25,100,out float high,out float turnX,out float turnZ);
     Rocking.BoatAt(1,5,1,25,50,out float low,out float lowX,out float lowZ);
     Is(Math.Abs(high*.5f-low)<.00001f&&Math.Abs(turnX*.5f-lowX)<.00001f&&Math.Abs(turnZ*.5f-lowZ)<.00001f,"rocking amplitude scales");

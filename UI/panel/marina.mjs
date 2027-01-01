@@ -62,21 +62,18 @@ export function marinaSection(p){
        onClick:()=>send(to+"type:"+boat.key),onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")},
        h(BoatPic,{key:boat.icon||"none",src:boat.icon,glyph:compact?boatSizes.find(([id])=>id===boat.size)?.[3]:undefined}),!compact&&div("pb-boatname",named),!compact&&div("pb-boatsize"+(state?" pb-boatstate":""),state||metres(boat.length)));
    });
-   const level=(field,title,glyph,value,max,step,steps,unit,rest)=>compact
+   const level=(field,title,glyph,value,max,step,steps,unit)=>compact
      ?cycle(to+field,title,glyph,value,steps,1,unit)
-     :setting(caption(glyph,title),h(PierSlider,{key:m.selected+field,field:to+field,rest:rest??(field==="fill"?75:3),value,min:0,max,step,scale:1,unit}));
+     :setting(caption(glyph,title),h(PierSlider,{key:m.selected+field,field:to+field,rest:field==="fill"?75:3,value,min:0,max,step,scale:1,unit}));
    const levels=[level("fill","Заполненность","berthFill",m.fill,100,5,[0,25,50,75,100],"%"),
      level("interval","Интервал","berthGap",m.interval,10,.5,[0,1,2,3,5,8,10],"м")];
-   const sway=[level("swaySpeed","Скорость качания","textureWave",m.swaySpeed,100,5,[0,10,25,50,75,100],"%",25),
-     level("swayAmount","Амплитуда качания","boat",m.swayAmount,100,5,[0,25,50,75,100],"%",50)];
    return [...head,
      div("pb-marinarow"+(compact?" pb-marinatight":""),...(m.around?[]:[...sides,h("div",{className:"pb-marinagap"})]),...lies,
      ...(compact?[h("div",{className:"pb-marinagap"}),...sizes]:[])),
    !compact&&div("pb-marinarow pb-boatsizes",...sizes),
      cards.length>0&&div("pb-boats"+(compact?" pb-boatsmini":""),...cards),
      ...(compact?[div("pb-compactrow pb-marinalevels",...levels,turn("random","Случайный выбор судов",m.random,"randomShades",true))]:levels),
-     !compact&&turn("random","Случайный выбор судов",m.random,"randomShades"),
-     ...(compact?[div("pb-compactrow pb-marinalevels",...sway)]:sway)];
+     !compact&&turn("random","Случайный выбор судов",m.random,"randomShades")];
  };
  const marinaPart=marina?fold(3,"Марина",null,"pb-supports",...marinaBody(),...(compact?marinaWarnings():[])):null;
  return {berths,marinaPart};
