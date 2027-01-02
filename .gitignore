@@ -8,3 +8,5 @@ Tests/obj/
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+# The layout of the store editor: 30 MB with its pictures inside.
+docs/store/cards.json
