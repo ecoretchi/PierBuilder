@@ -1,7 +1,7 @@
 // Pontoons: height over the water, mooring posts, loungers.
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
-import {game,slots,buttons,openFold} from "./rig.mjs";
+import {game,slots,buttons,openTab,find} from "./rig.mjs";
 import {samples,pier,flat,seek,show,press} from "./marinakit.mjs";
 
 // The marina is of the chosen contour, on piles or afloat.
@@ -23,7 +23,7 @@ const afloat=show(samples["marina"],true);
 assert.ok(flat(afloat).includes("Марина")&&!flat(afloat).includes("Места у пирса")&&flat(afloat).includes("вода")&&!buttons(afloat).some(b=>b.props.title==="Поднять контур"));
 assert.equal(seek(afloat,n=>String(n.props?.src||"").endsWith("/contourPontoon.svg")).length,1,"a pontoon has its own picture");
 assert.ok(!flat(afloat).includes("На сваях")&&!flat(ashore).includes("contourKind"),"no buttons change the kind of a ready contour");
-const deckOf=()=>{show(samples["marina"],false);openFold("Настил и контур");return slots.Game();};
+const deckOf=()=>{show(samples["marina"],false);openTab("Настил и контур");return slots.Game();};
 // Nothing under a pontoon to set, and its height counts from the water once the game sends it.
 for(const compact of [false,true]){
  const words=flat(show(samples["marina"],compact));
@@ -46,7 +46,7 @@ assert.ok(flat(deckOf()).includes("Над водой"),"the settings are of the 
 delete pier.adding;delete pier.addingKind;delete pier.style.overWater;
 // Mooring posts take the place of the rails, and only at a pontoon.
 {
- const old=pier.style,look=compact=>{const tree=show(samples["marina"],compact);if(compact)return tree;openFold("Швартовка и мебель");return slots.Game();};
+ const old=pier.style,look=compact=>{const tree=show(samples["marina"],compact);if(compact)return tree;openTab("Швартовка и мебель");return slots.Game();};
  pier.style={...old,railFence:"custom",railParts:true,railBar:true};
  for(const c of pier.contours){c.on=c.kind==="pontoon";delete c.note;}
  assert.ok(buttons(show(samples["marina"],true)).some(b=>flat(b).trim()==="Перила"),"rails until the game sends the posts");
@@ -71,9 +71,29 @@ delete pier.adding;delete pier.addingKind;delete pier.style.overWater;
   samples["marina"].on=boats;delete pier.style.pileHeight;
  }
  pier.style.pileHeight=2;assert.deepEqual(press(look(true),"Высота свай"),["pileHeight:2.5"]);delete pier.style.pileHeight;
+ // Colours of the posts, the piles and the gangway: a key in the row, and while it is open only the palette stands there.
+ {
+  const has=(tree,title)=>buttons(tree).some(b=>b.props.title===title);
+  for(const compact of [false,true])assert.ok(!has(look(compact),"Перила трапа: цвет"),"no colours until the game sends them");
+  Object.assign(pier.style,{moorColor:-1,pileColor:-1,gangColor:10});
+  for(const compact of [false,true])for(const [key,title] of [["moorColor","Швартовые стойки"],["pileColor","Направляющие сваи"],["gangColor","Перила трапа"]]){
+   assert.deepEqual(press(look(compact),title+": цвет"),[]);
+   const tree=slots.Game();
+   assert.ok(!has(tree,title+": цвет")&&!flat(tree).includes(title),"everything else of the row is away: "+title);
+   assert.ok(flat(tree).includes(title==="Перила трапа"?"Швартовые стойки":"Перила трапа"),"the other rows stay");
+   const row=find(tree,n=>n.props?.className==="pb-coatpick");
+   assert.deepEqual(press(row,"Кедр"),[key+":6"]);assert.deepEqual(press(row,"Белый"),[key+":8"]);assert.deepEqual(press(row,"Обычный цвет"),[key+":-1"]);
+   assert.deepEqual(press(row,"Готово"),[]);
+   assert.ok(has(slots.Game(),title+": цвет")&&flat(slots.Game()).includes(title),"and back again");
+  }
+  const code=readFileSync(new URL("../../src/Style.cs",import.meta.url),"utf8"),own=readFileSync(new URL("../../UI/panel/coats.mjs",import.meta.url),"utf8");
+  const listed=text=>[...text.matchAll(/0x([0-9A-F]{6})/g)].map(m=>m[1]);
+  assert.deepEqual(listed(own.match(/paints=.*/)[0]),listed(code.match(/int\[\] Paints=.*/)[0]),"the same paints in the game");
+  for(const key of ["moorColor","pileColor","gangColor"])delete pier.style[key];
+ }
  // Whether the boards of a walkway turn with it: only at a walkway, and once the game sends it.
  {
-  const deck=compact=>{const tree=show(samples["marina"],compact);if(compact)return tree;openFold("Настил и контур");return slots.Game();},title="Доски по поворотам";
+  const deck=compact=>{const tree=show(samples["marina"],compact);if(compact)return tree;openTab("Настил и контур");return slots.Game();},title="Доски по поворотам";
   const key=compact=>buttons(deck(compact)).find(b=>b.props.title===title);
   const was=pier.walkway;pier.walkway=true;for(const compact of [false,true])assert.ok(!key(compact),"no setting until the game sends it");
   for(const on of [true,false])for(const compact of [false,true]){
@@ -85,7 +105,7 @@ delete pier.adding;delete pier.addingKind;delete pier.style.overWater;
   pier.walkway=was;delete pier.turnBoards;
  }
  // A pontoon has no overhang to set.
- const overhang=compact=>{const tree=show(samples["marina"],compact);if(!compact)openFold("Настил и контур");return buttons(compact?tree:slots.Game()).some(b=>String(b.props.title||"").startsWith("Вынос борта"))||flat(compact?tree:slots.Game()).includes("Вынос борта");};
+ const overhang=compact=>{const tree=show(samples["marina"],compact);if(!compact)openTab("Настил и контур");return buttons(compact?tree:slots.Game()).some(b=>String(b.props.title||"").startsWith("Вынос борта"))||flat(compact?tree:slots.Game()).includes("Вынос борта");};
  assert.ok(!overhang(true)&&!overhang(false),"no overhang at a pontoon");
  for(const c of pier.contours)c.on=c.kind==="piles";
  assert.ok(overhang(true),"a pier on piles keeps it");
@@ -99,15 +119,22 @@ delete pier.adding;delete pier.addingKind;delete pier.style.overWater;
   assert.ok(on("С подлокотниками")&&!on("Складной")&&on("Шахматный порядок")&&!on("Линия")&&!named("Два ряда"));
   assert.deepEqual(press(tree,"С подушкой"),["loungers:4"]);
   assert.ok(on("Зонт 02")&&!on("Зонт 01")&&!on("Зонт 03"),"the kinds of umbrellas");assert.deepEqual([press(tree,"Зонт 01"),press(tree,"Зонт 03")],[["parasols:1"],["parasols:4"]]);
-  // The window of the arrangement opens with a click on it, in the third column.
+  // The window of the arrangement opens together with its tab in the third column, and by its key. In the compact view by the key alone.
   const win=()=>JSON.stringify(slots.Game()).includes("pb-loungewin");
-  assert.ok(!win());assert.deepEqual(press(slots.Game(),"Шахматный порядок"),[]);assert.ok(win(),"the window");
+  assert.equal(win(),!compact);if(compact)press(slots.Game(),"Настройки расстановки");assert.ok(win(),"the window");
+  const edged=()=>JSON.stringify(slots.Game()).includes("pb-railtabedge");
+  if(!compact){
+   assert.ok(edged(),"one outline around the key and the window");press(slots.Game(),"Настройки расстановки");assert.ok(!win()&&!edged(),"the key closes it too");
+   assert.deepEqual(press(slots.Game(),"Шахматный порядок"),[]);assert.ok(!win(),"an arrangement is only chosen");
+   press(slots.Game(),"Настройки расстановки");assert.ok(win());
+   openTab("Длина досок");assert.ok(!win()&&flat(slots.Game()).includes("Итог"),"another tab closes it");openTab("Швартовка и мебель");assert.ok(win(),"and its own opens it");
+  }
   const text=flat(slots.Game());for(const word of ["Расстановка шезлонгов","Ряды","Плотность","Угол","Шум поворота","Шум смещения","Показано 4 из 12 рядов"])assert.ok(text.includes(word),word);
   assert.ok(!text.includes("Итог")||compact,"the totals give way");
   assert.ok(text.includes("Между рядами")&&JSON.stringify(slots.Game()).includes('"low":"авто"'),"the way between the rows");
   assert.deepEqual([press(slots.Game(),"От края"),press(slots.Game(),"От центра")],[["loungerEdge:1"],["loungerEdge:0"]]);
   const start=()=>JSON.stringify(slots.Game()).includes("pb-loungestart pb-muted");assert.ok(start(),"nothing to choose from edge to edge");
-  const reopen=()=>{look(compact);press(slots.Game(),"Шахматный порядок");assert.ok(win(),"open again");};
+  const reopen=()=>{look(compact);if(compact)press(slots.Game(),"Настройки расстановки");assert.ok(win(),"open again");};
   pier.style.loungerGap=2;reopen();assert.ok(!start(),"the start of the rows");delete pier.style.loungerGap;reopen();assert.ok(start());
   assert.deepEqual([press(slots.Game(),"Повернуть на 1° по"),press(slots.Game(),"Повернуть на 1° против")],[["loungerTurn:31"],["loungerTurn:29"]]);
   assert.deepEqual(press(slots.Game(),"Сбросить расстановку"),["loungerReset"]);
@@ -122,9 +149,19 @@ delete pier.adding;delete pier.addingKind;delete pier.style.overWater;
  assert.ok(!named(show(samples["marina"],true),"Складной")&&!named(show(samples["marina"],false),"Мебель"),"no furniture until the game takes it");
  pier.pierFurniture=true;
  {const tree=show(samples["marina"],true);assert.ok(named(tree,"Табуреты")&&named(tree,"Складной")&&named(tree,"Зонт 01"),"benches and loungers together");}
- show(samples["marina"],false);openFold("Мебель");
+ // The random choice of benches: a key in the compact view, a switch in the detailed one.
+ {
+  const tree=show(samples["marina"],true),seats=find(tree,n=>n.props?.className==="pb-seats"&&buttons(n).some(b=>b.props.title==="Табуреты"));
+  assert.deepEqual(buttons(seats).slice(0,2).map(b=>b.props.title.slice(0,8)),["Случайны","Скамейки"],"it stands beside the other side");
+  pier.style.seating=1;assert.deepEqual(press(show(samples["marina"],true),"Случайный спавн"),["randomSeats"]);
+  assert.ok(!flat(show(samples["marina"],true)).includes("Случайный спавн"));
+ }
+ show(samples["marina"],false);openTab("Мебель");
  {const tree=slots.Game();assert.ok(named(tree,"Складной")&&!named(tree,"Табуреты"));assert.deepEqual(press(tree,"Складной"),["loungers:2"]);}
- openFold("Перила и скамейки");assert.ok(named(slots.Game(),"Табуреты")&&!named(slots.Game(),"Складной"),"the benches stay with the rails");
+ // The furniture opens with its window, and the windows of other tabs close with theirs.
+ pier.style.loungers=1;assert.ok(JSON.stringify(slots.Game()).includes("pb-loungewin"),"the window is there as soon as there are loungers");
+ game.state.textureEdit=2;{const n=game.events.length;openTab("Настил и контур");assert.ok(game.events.slice(n).includes("closeTexture"),"another tab closes the texture window");}delete game.state.textureEdit;
+ openTab("Перила и скамейки");assert.ok(named(slots.Game(),"Табуреты")&&!named(slots.Game(),"Складной"),"the benches stay with the rails");
  for(const c of pier.contours)c.on=c.kind==="pontoon";
  assert.ok(!named(show(samples["marina"],false),"Мебель"),"a pontoon has one section for both");
  delete pier.pierFurniture;
@@ -139,7 +176,7 @@ assert.deepEqual(pluses(show(samples["marina"],true)).map(b=>b.props.className.i
 delete pier.addingKind;delete pier.pontoons;
 pier.contours=before;
 const sheet=readFileSync(new URL("../../UI/PierBuilder.css",import.meta.url),"utf8");
-assert.ok(sheet.includes(".pb-more { width:369rem; }")&&sheet.indexOf(".pb-more {")>sheet.lastIndexOf(".pb-deck { width"),"the panel is as wide in the compact view");
+assert.ok(sheet.includes(".pb-more { width:369rem; }")&&sheet.indexOf(".pb-more { width")>sheet.lastIndexOf(".pb-deck { width"),"the panel is as wide in the compact view");
 // Its headings stand as close as the ones of the second column: no spacer before the marina.
 assert.equal(seek(seek(ashore,n=>String(n.props?.className||"").includes("pb-more"))[0],n=>n.props?.className==="pb-gap").length,0,"no spacer in the third column");
 assert.ok(sheet.includes(".pb-supports { margin:5rem 0 2rem; }"),"the third column spaces its headings like the second");

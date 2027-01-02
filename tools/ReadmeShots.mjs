@@ -36,7 +36,7 @@ const prepare=async()=>{
  window.wait=()=>new Promise(done=>setTimeout(done,500));
  window.command=async text=>{api.trigger("pier","action",text);await wait()};
  window.view=async()=>{document.querySelector(".pb-view").click();await wait()};
- window.fold=async(column,title)=>{[...document.querySelectorAll(column+" .pb-fold")].find(item=>item.textContent.includes(title)).click();await wait()};
+ window.tab=async(column,title)=>{[...document.querySelectorAll(column+" .pb-tab")].find(item=>item.title===title).click();await wait()};
  window.box=(...names)=>{
   const all=names.map(name=>document.querySelector(name).getBoundingClientRect()),x=Math.min(...all.map(r=>r.left)),y=Math.min(...all.map(r=>r.top));
   return {x,y,width:Math.max(...all.map(r=>r.right))-x,height:Math.max(...all.map(r=>r.bottom))-y};
@@ -45,12 +45,12 @@ const prepare=async()=>{
 };
 // Steps in order: what to do in the page, what to take, how many times larger.
 const shots=[
- ["panel-detailed",`await fold(".pb-samples","${say("Пресеты")}");return box(".pb-dock")`,1],
+ ["panel-detailed",`await tab(".pb-samples","${say("Пресеты")}");return box(".pb-dock")`,1],
  ["panel-compact",`await view();return box(".pb-dock")`,1],
- ["entrances",`const all=box(".pb-samples");all.height=document.querySelector(".pb-doorset").getBoundingClientRect().bottom+8-all.y;return all`,2],
- ["texture",`await command("editTexture:deck:4");return box(".pb-samples + .pb-deck",".pb-texturewin")`,1.5],
+ ["entrances",`await tab(".pb-samples","${say("Входы")}");const all=box(".pb-samples",".pb-samples .pb-tabs");all.height=document.querySelector(".pb-doorset").getBoundingClientRect().bottom+8-all.y;return all`,2],
+ ["texture",`await command("editTexture:deck:4");return box(".pb-samples + .pb-deck",".pb-deck .pb-tabs",".pb-texturewin")`,1.5],
  ["park",`await command("closeTexture");return box(".pb-costs")`,2],
- ["marina",`window.asGame=false;await command("redraw");await view();await fold(".pb-deck","${say("Марина")}");return box(".pb-samples + .pb-deck",".pb-summary")`,1.5]
+ ["marina",`window.asGame=false;await command("redraw");await view();await tab(".pb-deck","${say("Марина")}");return box(".pb-samples + .pb-deck",".pb-deck .pb-tabs",".pb-fleet")`,1.5]
 ];
 
 const profile=mkdtempSync(join(tmpdir(),"pier-shots-"));

@@ -47,15 +47,23 @@
 .pb-space { flex-grow:1; }
 .pb-gap { height:12rem; flex-shrink:0; }
 .pb-supports { margin:5rem 0 2rem; }
-.pb-foldhead { display:flex; flex-direction:row; align-items:center; width:100%; min-height:28rem; cursor:pointer; border-radius:4rem; }
-.pb-fold { display:flex; flex-direction:row; align-items:center; flex:1 1 auto; min-width:0; height:28rem; padding:0; border:0; background:transparent; color:#ebeff4; font-size:14rem; font-weight:bold; cursor:pointer; text-align:left; }
-.pb-foldaside { display:flex; flex-direction:row; align-items:center; margin-left:auto; }
-.pb-foldhead { background-color:#1c2935; }
-.pb-foldhead:hover { background-color:#1a2530; }
-/* The game has no selector for "without a class", so the closed mark is the plain one and the open section turns it down. */
-.pb-foldmark { width:0; height:0; margin:0 8rem 0 2rem; border-top:4rem solid transparent; border-bottom:4rem solid transparent; border-left:6rem solid #c4cdd6; border-right:0; }
-.pb-foldopen .pb-foldmark { margin:1rem 7rem 0 1rem; border-left:4rem solid transparent; border-right:4rem solid transparent; border-top:6rem solid #c4cdd6; border-bottom:0; }
-.pb-foldbody,.pb-foldall { position:relative; display:flex; flex-direction:column; flex-shrink:0; }
+/* The sections of a column as tabs. They stand on a step: a column with tabs begins 30rem lower than the rest of the panel, and nothing is behind them. */
+.pb-tabs { position:absolute; left:10rem; right:4rem; top:-30rem; height:31rem; display:flex; flex-direction:row; align-items:stretch; }
+.pb-tabplate { display:flex; flex-direction:row; align-items:center; flex:0 0 auto; margin:0 3rem 0 0; border-radius:7rem 7rem 0 0; background-color:rgba(20,28,37,.98); }
+.pb-tabplate:hover { background-color:#2b3947; }
+/* The open one is of one piece with the panel and carries the keys of its section. */
+.pb-tabopen,.pb-tabopen:hover { flex:0 1 auto; min-width:0; background-color:#212c38; }
+.pb-tab { display:flex; flex-direction:row; align-items:center; justify-content:center; flex:0 0 auto; width:34rem; height:31rem; margin:0; padding:0; border:0; background-color:transparent; color:#ebeff4; font-size:14rem; font-weight:bold; white-space:nowrap; cursor:pointer; }
+/* Only the open tab has a bright icon, the others wake up under the cursor. */
+.pb-tab img { margin:0!important; opacity:.45; }
+.pb-tabplate:hover .pb-tab img { opacity:.85; }
+.pb-tabplate .pb-tabon img,.pb-tabplate:hover .pb-tabon img { opacity:1; }
+/* Should the room run out, the name gives way and not the keys. */
+.pb-tabon { flex:0 1 auto; min-width:0; width:auto; padding:0 9rem; overflow:hidden; }
+.pb-tabon span { margin-left:7rem; }
+.pb-tabaside { display:flex; flex-direction:row; align-items:center; flex:0 0 auto; margin-right:5rem; }
+.pb-tabaside .pb-boardturn { height:24rem; margin:0; }
+.pb-foldall { position:relative; display:flex; flex-direction:column; flex-shrink:0; }
 .pb-foldall { transition:top .12s ease-out; }
 .pb-foldview { position:relative; display:flex; flex-direction:column; flex:0 1 auto; min-height:0; }
 /* A section that does not fit. The cut reaches over the paddings, so the edge of an open texture tab still meets its window. */
@@ -64,18 +72,23 @@
 .pb-foldscroll { position:absolute; right:-10rem; top:0; bottom:0; width:8rem; border-radius:4rem; background-color:#19232d; z-index:3; }
 .pb-foldthumb { position:absolute; left:1rem; right:1rem; min-height:24rem; border-radius:3rem; background-color:#4bc1f5; }
 .pb-foldscroll:hover .pb-foldthumb { background-color:#aff1ff; }
-.pb-foldhead .pb-boardturn { margin:0; }
 .pb-texturehead { margin:4rem 0 0; }
-.pb-foldhead.pb-supports { margin-bottom:2rem; }
 .pb-deck .pb-texturehead { margin-bottom:0; }
 .pb-samples { width:358rem; display:flex; flex-direction:column; min-height:0; }
 /* The height of the panel is set here, not measured: as tall as the price block with its park. */
-.pb-settings { min-height:360rem; }
-.pb-samples,.pb-folds,.pb-railwin { height:360rem; }
-.pb-samples .pb-foldhead { margin:0 0 4rem; flex-shrink:0; }
-.pb-samples .pb-foldbody { margin-bottom:4rem; }
+.pb-settings { min-height:330rem; margin-top:30rem; }
+.pb-samples,.pb-folds { height:330rem; }
+.pb-railwin { height:360rem; }
+.pb-fleet { height:360rem; }
+/* The columns without tabs reach over the step, up to the top of the other blocks: 360rem in all. */
+.pb-settings > .pb-side,.pb-settings > .pb-more,.pb-settings > .pb-rise { margin-top:-30rem; background-color:#212c38; }
+/* The shadow is 4rem more of the column on the left: over the step the frame of a window needs the same margin there as on its other sides. */
+.pb-settings > .pb-side { border-radius:10rem 10rem 10rem 0; box-shadow:-4rem 0 0 #212c38; }
+.pb-settings > .pb-more { border-radius:0 10rem 10rem 0; }
+/* The shadow closes the seam to the third column. */
+.pb-settings > .pb-rise { border-radius:10rem 0 0 0; box-shadow:1rem 0 0 #212c38; }
 .pb-samples .pb-contours,.pb-samples .pb-kinds { margin-bottom:4rem; }
-.pb-samplename { margin:0 8rem 0 auto; white-space:nowrap; }
+.pb-samplename { max-width:130rem; margin:0 6rem 0 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pb-stylerow { display:flex; flex-direction:row; align-items:stretch; flex:0 1 auto; min-height:0; }
 .pb-styles { position:relative; flex:1; min-width:0; overflow:hidden; }
 .pb-styleitems { position:relative; display:flex; flex-direction:row; flex-wrap:wrap; }
@@ -235,12 +248,10 @@
 .pb-tonerow > .pb-compactstep { flex:1 1 auto; height:26rem; margin:0 0 0 3rem; justify-content:center; }
 /* The tone and the four keys of the board length share what the colours leave, also with three of them. */
 .pb-tonerow > .pb-boardcube { flex-shrink:0; }
-.pb-deck .pb-tonerow .pb-compactstep,.pb-deck .pb-boardkeys .pb-compactstep { min-width:0; padding:0 1rem; }
-.pb-deck .pb-tonerow .pb-compactstep img,.pb-deck .pb-boardkeys .pb-compactstep img { margin:0 2rem 0 0!important; }
-.pb-deck .pb-tonerow .pb-compactstep .pb-increment,.pb-deck .pb-boardkeys .pb-compactstep .pb-increment { margin-left:2rem!important; }
-.pb-deck .pb-tonerow .pb-bars > div,.pb-deck .pb-boardkeys .pb-bars > div { width:2rem!important; }
-.pb-deck .pb-boardkeys { gap:3rem; }
-.pb-boardkeys > .pb-compactstep { flex:1 1 auto; }
+.pb-deck .pb-tonerow .pb-compactstep { min-width:0; padding:0 1rem; }
+.pb-deck .pb-tonerow .pb-compactstep img { margin:0 2rem 0 0!important; }
+.pb-deck .pb-tonerow .pb-compactstep .pb-increment { margin-left:2rem!important; }
+.pb-deck .pb-tonerow .pb-bars > div { width:2rem!important; }
 .pb-deck .pb-switchrow { margin-top:2rem; }
 .pb-shaderow { margin:2rem 0; }
 .pb-deck { width:530rem; }
@@ -274,8 +285,10 @@
 .pb-rails .pb5-button { width:28rem; height:28rem; margin:0; padding:0; border:1rem solid transparent; }
 .pb-railtab { position:relative; z-index:2; width:28rem; height:28rem; margin-left:16rem; }
 .pb-railtab .pb5-button { position:relative; }
-/* The edge reaches over the 12rem to the window and over its 3rem frame, which opens the frame at the button. */
-.pb-railtabedge { position:absolute; left:-6rem; top:-6rem; bottom:-6rem; right:-15rem; border:3rem solid #43547a; border-right-width:0; border-radius:8rem 0 0 8rem; background-color:#212c38; pointer-events:none; }
+/* The edge reaches over the 12rem to the window. There its gap opens the frame: a border as thick as that of the frame,
+   because borders are rounded to whole pixels and a width in rem is not. */
+.pb-edgegap { position:absolute; left:100%; top:0; bottom:0; width:0; border-left:3rem solid #212c38; }
+.pb-railtabedge { position:absolute; left:-6rem; top:-6rem; bottom:-6rem; right:-12rem; border:3rem solid #43547a; border-right-width:0; border-radius:8rem 0 0 8rem; background-color:#212c38; pointer-events:none; }
 .pb-railframe { position:absolute; left:0; top:4rem; right:4rem; bottom:4rem; border:3rem solid #43547a; border-radius:8rem; pointer-events:none; }
 .pb-rails img { margin:0!important; }
 .pb-filter { width:100%; height:28rem; margin:0 0 4rem; padding:0 8rem; border:0; border-radius:5rem; background-color:#19232d; color:#d4e5ee; font-size:13rem; }
@@ -350,6 +363,13 @@
 .pb-boatname { width:130rem; height:15rem; font-size:11rem; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .pb-boatsize { height:15rem; font-size:11rem; color:#97a5b1; text-align:center; }
 .pb-boatstate { color:#ffca6b; }
+/* The third column full of boats, four in a row and five rows in sight. */
+.pb-fleet .pb-boats { margin:2rem -6rem 0 0; }
+.pb-fleet .pb-boat { width:81rem; height:63rem; margin:0 6rem 5rem 0; }
+.pb-fleet .pb-boatpic { width:74rem; height:32rem; }
+.pb-fleet .pb-boatglyph { width:24rem; height:24rem; }
+.pb-fleet .pb-boatname { width:75rem; height:13rem; font-size:10rem; }
+.pb-fleet .pb-boatsize { width:75rem; height:12rem; font-size:10rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .pb-boatmini { justify-content:center; width:44.8rem; height:28rem; margin:0 5rem 5rem 0; padding:0; border-radius:4rem; }
 .pb-boatmini .pb-boatpic { width:40rem; height:24rem; }
 .pb-boatmini .pb-boatglyph { width:18rem; height:18rem; margin:0; opacity:.8; }
@@ -398,11 +418,14 @@
 .pb-meter { margin:4rem 0; }
 .pb-costs .pb-warning { margin:1rem 0; }
 .pb-close { border:0; }
-.pb-settings { flex-direction:row; align-items:stretch; padding:0; }
-.pb-column { display:flex; flex-direction:column; padding:10rem 12rem; }
+.pb-settings { flex-direction:row; align-items:stretch; padding:0; background-color:#212c38; }
+.pb-column { position:relative; display:flex; flex-direction:column; padding:10rem 12rem; }
 .pb-deck,.pb-side { padding-left:13rem; }
 .pb-hint { max-width:780rem; overflow:hidden; padding-right:10rem; color:#b9d6e3; }
 .pb-hint.pb-alarm { color:#ff6b6b; }
+/* There is no way out of an entrance, and why. */
+.pb-hint.pb-caution { background-color:#e08a1e; color:#1b1206; }
+.pb-doorline.pb-caution { height:auto; min-height:22rem; padding:3rem 8rem; border-radius:5rem; background-color:#e08a1e; color:#1b1206; font-size:12rem; line-height:15rem; }
 .pb-controls { width:212rem; }
 .pb-controls .pb-heading { font-size:19rem; }
 .pb-controls > .pb5-button { width:100%; height:32rem; justify-content:flex-start; margin-top:6rem; }
@@ -413,6 +436,7 @@
 .pb-confirm { left:50%; top:37%; margin-left:-200rem; }
 .pb-confirm .pb-footer { justify-content:flex-end; }
 .pb-seats .pb5-button { width:28rem; height:28rem; margin:0; }
+.pb-seats .pb-seatswap { margin-right:10rem; }
 .pb-seats img { margin:0!important; }
 .pb-step { display:flex; flex-direction:row; align-items:center; gap:4rem; padding:6rem 0 0; }
 .pb-step-toggle { flex:1; width:auto; height:32rem; justify-content:flex-start; margin:0; white-space:nowrap; }
@@ -438,7 +462,7 @@
 .pb-texturetab { z-index:2; }
 .pb-texturetab .pb-textureline { position:relative; }
 /* Like the edge of the prefab rails button: over the 12rem to the window and over its 3rem frame. */
-.pb-textureedge { position:absolute; left:-7rem; top:-6rem; bottom:-6rem; right:-15rem; border:3rem solid #43547a; border-right-width:0; border-radius:8rem 0 0 8rem; background-color:#212c38; pointer-events:none; }
+.pb-textureedge { position:absolute; left:-7rem; top:-6rem; bottom:-6rem; right:-12rem; border:3rem solid #43547a; border-right-width:0; border-radius:8rem 0 0 8rem; background-color:#212c38; pointer-events:none; }
 .pb-textureof { flex:0 0 auto; margin:0 8rem 0 auto; color:#97a5b1; font-size:12rem; white-space:nowrap; }
 .pb-texturetip { position:absolute; left:0; bottom:100%; margin-bottom:4rem; z-index:5; padding:6rem; border-radius:6rem; background-color:rgba(18,24,32,.96); box-shadow:0 4rem 12rem rgba(0,0,0,.35); pointer-events:none; }
 .pb-texturetip img { display:block; width:148rem; height:148rem; object-fit:cover; border-radius:4rem; filter:grayscale(1); }
@@ -472,6 +496,26 @@
 .pb-texturegen { display:block; width:22rem; height:22rem; border-radius:2rem; background-image:linear-gradient(90deg,#6e6e6e 0%,#6e6e6e 9%,#c8c8c8 9%,#c8c8c8 23%,#5a5a5a 23%,#5a5a5a 32%,#b4b4b4 32%,#b4b4b4 50%,#4e4e4e 50%,#4e4e4e 64%,#d0d0d0 64%,#d0d0d0 82%,#626262 82%,#626262 100%); }
 .pb-summary,.pb-texturewin,.pb-railwin { width:369rem; }
 .pb-more { width:369rem; }
+.pb-moorrow { display:flex; flex-direction:row; align-items:center; margin:2rem 0; }
+.pb-moorrow > div { display:flex; flex-direction:row; align-items:center; flex:0 0 auto; }
+.pb-moorrow > div:first-child { flex:1 1 0; min-width:0; }
+.pb-moorrow .pb-switchrow { margin:0; }
+.pb-moorrow .pb-compactstep { min-width:84rem; margin:0 0 0 4rem; justify-content:center; }
+.pb-moorrow .pb-railtintbtn { margin:0 0 0 4rem; }
+.pb-coatname { margin:0; }
+/* A palette alone in its row, as high as the row it stands for. */
+.pb-coatpick { display:flex; flex-direction:row; align-items:center; height:28rem; margin:2rem 0; }
+.pb-coatpick > img { flex:0 0 auto; margin:0 6rem 0 0!important; }
+.pb-coatpick .pb-railkeep { flex:0 0 auto; margin:0 4rem 0 0; }
+.pb-coatpick .pb-railkeep img { margin:0!important; }
+.pb-coatpick .pb-swatch { flex:1 1 0; min-width:0; margin:0 2rem 0 0; }
+.pb-coatpick .pb-boardok { flex:0 0 auto; margin-left:4rem; }
+.pb-railtinting { height:33rem; }
+.pb-railtinting .pb-railtint { flex:1 1 auto; flex-wrap:nowrap; margin:0; }
+.pb-railtinting .pb-railtint > button { margin-bottom:0; }
+.pb-picking > .pb-compactstep { flex:0 0 auto; margin-left:6rem; }
+.pb-headswitch { flex:1 1 0; min-width:0; margin-left:12rem; }
+.pb-headswitch .pb-switchrow { width:100%; margin:0; }
 .pb-more .pb-switchrow.pb-turnmini { width:auto; height:28rem; margin:0; padding:0 5rem; }
 .pb-turnmini img { margin:0 6rem 0 0!important; }
 .pb-railmap { position:relative; width:118rem; border-radius:6rem; overflow:hidden; background-image:linear-gradient(180deg,#9aafc0,#6a8296); }
@@ -480,9 +524,11 @@
 .pb-railmap .pb-stylename { right:7rem; bottom:4rem; }
 .pb-totalhead { margin-top:8rem; }
 .pb-texturewin { position:relative; }
-.pb-loungetab { margin:2rem 0; }
-.pb-loungetab > div { position:relative; }
-.pb-loungetab > .pb-textureedge { position:absolute; }
+/* Room for the outline of the key between the rows above and below. */
+.pb-loungetab { margin:8rem 0; }
+.pb-loungekeys { display:flex; flex-direction:row; align-items:center; }
+.pb-loungekeys .pb-railtab .pb5-button { width:28rem; height:28rem; margin:0; padding:0; }
+.pb-loungekeys .pb-railtab img { margin:0!important; }
 .pb-loungerow { justify-content:space-between; }
 .pb-loungewin .pb-sideacts .pb-seats { margin:0 6rem 0 0; }
 .pb-loungemap { position:relative; width:332rem; height:128rem; margin:4rem 0 0; border-radius:4rem; overflow:hidden; background-color:#0d2a44; }
@@ -577,12 +623,12 @@
 .pb-makerkind { color:#a3b4c0; font-size:12rem; text-transform:uppercase; }
 .pb-makername { margin-top:3rem; color:#f0fbff; font-size:16rem; }
 .pb-factnote { min-height:24rem; display:flex; flex-direction:row; align-items:center; }
-.pb-infoacts { margin-top:8rem; }
-.pb-infoacts .pb5-button { height:26rem; margin-right:6rem; padding:0 9rem; border-radius:4rem; background-color:rgba(255,255,255,.07); color:#cbd3d6; }
+.pb-infoacts { margin-top:8rem; width:100%; justify-content:space-between; }
+.pb-infoacts .pb5-button { height:26rem; margin:0; padding:0 9rem; border-radius:4rem; background-color:rgba(255,255,255,.07); color:#cbd3d6; }
 .pb-infoacts .pb5-button:hover { background-color:rgba(255,255,255,.16); color:white; }
 .pb-infoacts .pb5-active { background-color:#4bc3f1; background-image:none; color:#141b22; font-weight:bold; }
 .pb-infoacts .pb5-active:hover { background-color:#7fd6f7; background-image:none; color:#141b22; }
-.pb-infoacts .pb-infodrop { margin-left:auto; margin-right:0; background-color:rgba(132,61,67,.45); color:#f0b9b9; }
+.pb-infoacts .pb-infodrop { background-color:rgba(132,61,67,.45); color:#f0b9b9; }
 .pb-infoacts .pb-infodrop:hover { background-color:#a5474e; }
 .pb-infofoot { height:44rem; padding:0 10rem; border-radius:0 0 12rem 12rem; background-color:rgba(20,27,34,.94); }
 .pb-focus { display:flex; align-items:center; justify-content:center; width:34rem; height:34rem; padding:0; border:0; border-radius:6rem; background-color:transparent; }

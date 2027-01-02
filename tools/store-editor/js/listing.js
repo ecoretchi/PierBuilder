@@ -1,6 +1,7 @@
 // The window of Paradox Mods: the page alone or a new version of the mod. Shows what would go, checks it and sends it after a second yes.
 import {status} from "./dom.js";
 import {answerOf,unsaved} from "./files.js";
+import {watchAccount} from "./account.js";
 import {pageView,textView,changesOf,changesView} from "./listingpage.js";
 
 const box=document.getElementById("listing"),by=id=>document.getElementById(id);
@@ -45,7 +46,7 @@ function fresh(){
   tools();paint();
 }
 async function show(){
-  page=null;ticket="";shot=0;view.innerHTML="";view.scrollTop=0;log.hidden=true;sure.hidden=true;box.hidden=false;say("Собираю обложку и смотрю, что готово…");tools();
+  page=null;ticket="";shot=0;view.innerHTML="";view.scrollTop=0;log.hidden=true;sure.hidden=true;box.hidden=false;say("Собираю обложку и смотрю, что готово…");tools();watchAccount();
   try{
     const old=await freshCover();
     page=await look();

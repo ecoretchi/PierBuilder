@@ -11,7 +11,7 @@ export function controlsPart(p){
    key,title:name,onMouseEnter:()=>setHint(name),onMouseLeave:()=>setHint(""),className:"pb5-button"+(t[key]?" pb5-active":""),onClick:()=>send(key)},icon(key,19)));
  const snapButtons=div("pb-snaps",...[0,2,4,6].filter(i=>i<snapItems.length).map(i=>h("div",{key:i,className:"pb-snaprow"},...snapItems.slice(i,i+2))));
  // How the next entrance leads down or up. Those that stand are changed in the first column.
- const climbs=[["Авто","Для новых входов: мод выбирает сам, до 1,8 м ступени, выше пандус","auto","Авто"],["Ступени","Для новых входов: ступени","stairs","Ступени"],["Пандус","Для новых входов: пандус, а где он не помещается — ступени","ramp","Пандус"],["Лестница","Для новых входов: вертикальная лестница, жители по ней не ходят","ladder","Лестница"]];
+ const climbs=[["Авто","Для новых входов: мод выбирает сам, до 1,8 м ступени, выше пандус, к понтону трап","auto","Авто"],["Ступени","Для новых входов: ступени","stairs","Ступени"],["Пандус","Для новых входов: пандус, а где он не помещается — ступени","ramp","Пандус"],["Лестница","Для новых входов: вертикальная лестница, жители по ней не ходят","ladder","Лестница"]];
  const climb=climbs[s.climb]?s.climb:0;
  const climbHint=i=>({onMouseEnter:()=>setHint(climbs[i][1]),onMouseLeave:()=>setHint("")});
  const climbRow=compact

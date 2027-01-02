@@ -67,7 +67,7 @@ function railPicker(types,selected,style,setHint,query,setQuery,offset,setOffset
      part("railV","V-образные","customDiagonal",look.vee),
      part("railCross","X-образные","railCross",look.cross),
      // While its list is open, the button is a tab of that window: one outline goes around both.
-    div("pb-railtab",open&&style&&style.rail&&div("pb-railtabedge"),h("button",{title:"Перила из префабов",className:"pb5-button pb-railprefab"+(prefabOn?" pb5-active":""),
+    div("pb-railtab",open&&style&&style.rail&&div("pb-railtabedge",div("pb-edgegap")),h("button",{title:"Перила из префабов",className:"pb5-button pb-railprefab"+(prefabOn?" pb5-active":""),
        onMouseEnter:()=>setHint("Перила из префабов"),onMouseLeave:()=>setHint(""),
        onClick:()=>{if(open){setOpen(false);return}setOpen(true);send("closeTexture");send("railType:"+current)}},icon("railPrefab",16)))));
  const picker=!open?null:div("pb-column pb-side pb-railwin",div("pb-railframe"),
@@ -91,8 +91,8 @@ function railPicker(types,selected,style,setHint,query,setQuery,offset,setOffset
 }
 export function railsPart(p){
  const {compact,openSample,t,s,moored,setHint,railFilter,setRailFilter,railScroll,setRailScroll,railDrag,railOpen,setRailOpen,setLoungeOpen,railBox,railRoom,
-  number,flag,mute,railTintKey,railTintOpen,setRailTintOpen,railTintBox}=p;
- // A click on a part of the custom rails brings their preview into sight: unfolded in the compact view, out from under the texture settings in the detailed one.
+  number,flag,mute,railTintKey,railTintOpen,setRailTintOpen,railTintBox,coatRow}=p;
+ // A click on a part of the custom rails brings their preview into sight: its tab in the compact view, out from under the texture settings in the detailed one.
  const showPreview=()=>{
    if(compact)openSample("Preview");
    else if(t.textureEdit>=2)send("closeTexture");
@@ -114,24 +114,27 @@ export function railsPart(p){
  const moorNumber=(key,title,rest,min,max,step)=>compact?number(key,title,min,max,step)
    :setting(caption(key,title),h(PierSlider,{key,field:key,rest,value:s[key],min,max,step,scale:1,unit:"м"}));
  const berthed=!!t.marina?.on;
- const moorPart=()=>[
-   h("div",{onMouseEnter:()=>setHint(berthed?"Стойки стоят между судами. Перил у понтона нет":"Столбики вдоль края, к ним привязывают суда. Перил у понтона нет"),onMouseLeave:()=>setHint("")},flag("moorPosts","Швартовые стойки")),
-   // The places of the boats set the step, so the player has none to choose.
-   mute(!s.moorPosts,...(items=>compact?[div("pb-compactrow pb-widerow",...items)]:items)([
-     ...(berthed?[]:[moorNumber("moorStep","Шаг стоек",5,2,10,.5)]),moorNumber("moorHeight","Высота стоек",.6,.3,1.2,.05)]),
-     berthed&&!compact&&div("pb-note","Стойки стоят между судами")),
-   h("div",{onMouseEnter:()=>setHint("Высокие сваи у края удерживают понтон на месте"),onMouseLeave:()=>setHint("")},flag("guidePiles","Направляющие сваи")),
-   ...(s.guidePiles&&Number.isFinite(s.pileHeight)?(item=>[compact?div("pb-compactrow pb-widerow",item):item])(moorNumber("pileHeight","Высота свай",2,.5,4,.1)):[])];
+ const postFlag=()=>h("div",{onMouseEnter:()=>setHint(berthed?"Стойки стоят между судами. Перил у понтона нет":"Столбики вдоль края, к ним привязывают суда. Перил у понтона нет"),onMouseLeave:()=>setHint("")},flag("moorPosts","Швартовые стойки"));
+ const pileFlag=()=>h("div",{onMouseEnter:()=>setHint("Высокие сваи у края удерживают понтон на месте"),onMouseLeave:()=>setHint("")},flag("guidePiles","Направляющие сваи"));
+ // The places of the boats set the step, so the player has none to choose.
+ const postSizes=()=>[...(berthed?[]:[moorNumber("moorStep","Шаг стоек",5,2,10,.5)]),moorNumber("moorHeight","Высота стоек",.6,.3,1.2,.05)];
+ const pileSizes=()=>s.guidePiles&&Number.isFinite(s.pileHeight)?[moorNumber("pileHeight","Высота свай",2,.5,4,.1)]:[];
+ // The gangway belongs to an entrance, its colour to the pontoon.
+ const gangRow=()=>coatRow("gangColor","Перила трапа","rail");
+ // In the compact view the sizes stand in the line of their switch.
+ const moorPart=()=>compact?[coatRow("moorColor","Швартовые стойки","moorPosts",postFlag(),mute(!s.moorPosts,...postSizes())),coatRow("pileColor","Направляющие сваи","guidePiles",pileFlag(),...pileSizes()),gangRow()]
+   :[coatRow("moorColor","Швартовые стойки","moorPosts",postFlag()),mute(!s.moorPosts,...postSizes(),berthed&&div("pb-note","Стойки стоят между судами")),coatRow("pileColor","Направляющие сваи","guidePiles",pileFlag()),...pileSizes(),gangRow()];
  const railPart=moored?moorPart():[
    // Only custom rails have a preview, so the switch shows it when it turns those on.
-   div("pb-railhead",flag("rail","Перила",()=>{if(!s.rail&&customRail(s.railFence))showPreview()}),
-     compact&&railTint&&h("button",{ref:railTintKey,title:"Цвет перил",className:"pb5-button pb-railtintbtn"+(railTintOpen?" pb5-active":""),
+   compact&&railTint&&railTintOpen?h("div",{ref:railTintBox,className:"pb-railhead pb-railtinting"},railPalette,
+     h("button",{title:"Готово",className:"pb5-button pb-boardok",onClick:()=>setRailTintOpen(false)},icon("check",12)))
+   :div("pb-railhead",flag("rail","Перила",()=>{if(!s.rail&&customRail(s.railFence))showPreview()}),
+     compact&&railTint&&h("button",{ref:railTintKey,title:"Цвет перил",className:"pb5-button pb-railtintbtn",
        onClick:()=>setRailTintOpen(!railTintOpen),onMouseEnter:()=>setHint("Цвет перил"),onMouseLeave:()=>setHint("")},
        // Four woods stand for the palette until a color is chosen, then the button shows that color.
        s.railColorSet?h("img",{src:asset("sample"+Math.max(0,Math.min(names.length-1,s.railColor||0))),className:"pb-swatchpic"})
          :div("pb-woodquad",...[0,6,3,5].map(i=>h("div",{key:i,style:{backgroundColor:"#"+woodColors[i].toString(16).padStart(6,"0")}})))),
      mute(!s.rail,rails[0])),
-   compact&&railTint&&railTintOpen&&h("div",{ref:railTintBox},railPalette),
    customRail(s.railFence)&&mute(!s.rail,compact?div("pb-compactrow pb-widerow",number("railHeight","Высота перил",.5,1.6,.05),railLook(s).baluster?number("railPostStep","Шаг стоек",.8,3,.1):number("railStep","Шаг стоек",.8,3,.1),railLook(s).baluster?number("railStep","Шаг штакет",.20,.50,.05,100,"см"):null):[number("railHeight","Высота перил",.5,1.6,.05),railLook(s).baluster?number("railPostStep","Шаг стоек",.8,3,.1):number("railStep","Шаг стоек",.8,3,.1),railLook(s).baluster?number("railStep","Шаг штакет",.20,.50,.05,100,"см"):null]),
    !compact&&railPalette];
  return {railView,rails,railPart};

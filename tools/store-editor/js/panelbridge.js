@@ -1,7 +1,7 @@
 // Runs inside panel.html, next to the live panel. Reads and restores everything the panel shows, finds a part of it under the cursor
 // and draws the ring and the cursor over one of its keys. The editor and shoot.mjs talk to window.uiMock.
-const parts=[".pb-foldhead",".pb-foldbody",".pb-strip",".pb-snaps",".pb-costs",".pb-column",".pb-block",".pb-body",".pb-toolbar",".pb-info",".pb-window",".pb-dock"];
-const keys=["button","input",".pb5-slider",".pb-setting",".pb-statrow",".pb-fact",".pb-foldhead"];
+const parts=[".pb-tabs",".pb-foldall",".pb-strip",".pb-snaps",".pb-costs",".pb-column",".pb-settings",".pb-block",".pb-body",".pb-toolbar",".pb-info",".pb-window",".pb-dock"];
+const keys=["button","input",".pb5-slider",".pb-setting",".pb-statrow",".pb-fact"];
 const wait=ms=>new Promise(done=>setTimeout(done,ms));
 const query=new URLSearchParams(location.search);
 
@@ -43,13 +43,11 @@ function locate(node,list){
   return null;
 }
 const find=place=>place?document.querySelectorAll("#root "+place.css)[place.n]:null;
-// A section is its heading together with what is open under it. What the scroll cuts off does not count.
+// What the scroll cuts off does not count.
 function measure(node){
-  const own=[node];
-  if(node.matches(".pb-foldhead")&&node.nextElementSibling?.matches(".pb-foldbody"))own.push(node.nextElementSibling);
-  if(node.matches(".pb-foldbody")&&node.previousElementSibling?.matches(".pb-foldhead"))own.push(node.previousElementSibling);
-  const all=own.map(one=>one.getBoundingClientRect());
-  let l=Math.min(...all.map(r=>r.left)),t=Math.min(...all.map(r=>r.top)),r=Math.max(...all.map(r=>r.right)),b=Math.max(...all.map(r=>r.bottom));
+  let {left:l,top:t,right:r,bottom:b}=node.getBoundingClientRect();
+  // The tabs of a column or of the whole panel stand out of its upper edge.
+  for(const tabs of node.matches(".pb-column,.pb-settings")?node.querySelectorAll(".pb-tabs"):[])t=Math.min(t,tabs.getBoundingClientRect().top);
   const cut=node.closest(".pb-foldcut")?.getBoundingClientRect();
   if(cut){l=Math.max(l,cut.left);t=Math.max(t,cut.top);r=Math.min(r,cut.right);b=Math.min(b,cut.bottom)}
   return {x:l,y:t,w:Math.max(0,r-l),h:Math.max(0,b-t)};

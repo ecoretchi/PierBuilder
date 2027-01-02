@@ -4,14 +4,20 @@
 
 ## 0.9.12
 
-- Right click now takes back one step at a time: the last point, then the walkway or the new section, then the selection. Right click on an entrance removes it.
+- The settings are now in tabs with icons, one set for piers and one for pontoons. Selecting a section or an entrance on the pier opens its tab.
+- The marina tab shows all boat models side by side, and the furniture tab opens the layout of the sun loungers right away.
+- Gangways to pontoons hang on steel hinges, have a rubber strip at the foot and move with the pontoon. The automatic choice at a pontoon is now always a gangway.
+- Choose the colors of mooring posts, guide piles and gangway railings: eight woods and six paints.
+- Set how high pontoons ride the waves, and how fast and how far boats rock, on the PierBuilder page of the game's options. Zero stops them.
+- Right click now takes back one step at a time: the last point, then the walkway or the new section, then the selection. Right click on a selected entrance removes it.
 - Drag an entrance along its edge with the left mouse button.
 - Each section, walkway and pontoon has its own passage width. The setting on the left is for the sections you draw next.
+- On a narrow walkway one button moves the benches to the other side.
 - Stairs and ramps to a neighboring section keep their full width, also when its edge has leftover points.
-- Set how fast and how far boats rock at all piers, or stop them completely, on the PierBuilder page of the game's options.
+- Stairs and ramps cut into a walkway no longer leave a thin strip of deck and a second railing beside them.
+- While you edit a pier, only the boats of the selected section are hidden. Boats no longer sink when you point at them.
 - Guide piles pass through openings in the pontoon deck, with a visible gap around each pile.
 - Piers under the game's windows and buttons are no longer highlighted or opened by a click.
-- The list of entrances folds together with the list of sections.
 
 ## 0.9.11
 

@@ -2,6 +2,7 @@
 import {state,view,card,pixels} from "./state.js";
 import {draw} from "./view.js";
 import {keepsRatio} from "./look.js";
+import {turnOf,spin,seenAt} from "./turn.js";
 
 export function snapGrid(value){
   return view.gridOn?Math.round(value/view.gridSize)*view.gridSize:Math.round(value);
@@ -58,6 +59,18 @@ export function cancelSize(){
   draw();
 }
 export function resizeEntry(entry,drag,dx,dy){
+  const turn=turnOf(entry);
+  if(!turn)return resizeStraight(entry,drag,dx,dy);
+  // The mouse moves along the canvas, the edges along the turned frame. The side across from the mouse stays where it is seen,
+  // although the middle of the turn moves with the letters.
+  const {grip,ox,oy,ow,oh}=drag,x=grip.includes("w")?ox+ow:ox,y=grip.includes("n")?oy+oh:oy;
+  const before=seenAt({...entry,x:ox,y:oy,w:ow,h:oh},x,y),way=spin(dx,dy,-turn);
+  resizeStraight(entry,drag,way.x,way.y);
+  const after=seenAt(entry,grip.includes("w")?entry.x+entry.w:entry.x,grip.includes("n")?entry.y+entry.h:entry.y);
+  entry.x=Math.round(entry.x+before.x-after.x);
+  entry.y=Math.round(entry.y+before.y-after.y);
+}
+function resizeStraight(entry,drag,dx,dy){
   const grip=drag.grip;
   let x=drag.ox,y=drag.oy,w=drag.ow,h=drag.oh;
   let cx=drag.ocx||0,cy=drag.ocy||0;

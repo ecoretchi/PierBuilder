@@ -22,7 +22,7 @@ namespace PierBuilder
 
     public partial class PierTool
     {
-        sealed class BoatMotion {internal float phase,water;internal bool wet;}
+        sealed class BoatMotion {internal float phase,water;internal bool wet;internal InterpolatedTransform view;}
         readonly Dictionary<Entity,BoatMotion> boatMotion=new Dictionary<Entity,BoatMotion>();
         readonly HashSet<(Entity,FixedString64Bytes)> boatWaves=new HashSet<(Entity,FixedString64Bytes)>();
         readonly List<Entity> oldBoatMotion=new List<Entity>();
@@ -46,6 +46,17 @@ namespace PierBuilder
             return .25f*(Sample(-extent.x,-extent.y)+Sample(extent.x,-extent.y)
                 +Sample(-extent.x,extent.y)+Sample(extent.x,extent.y));
         }
+        // Under the cursor of any tool the game draws a temporary copy of a boat. ObjectInterpolateSystem gives it the place of the
+        // boat before RockBoats has lifted that from the saved point to the water, so the copy gets the same place here.
+        void RockShown(){
+            if(boatCopies.IsEmptyIgnoreFilter)return;
+            using(var all=boatCopies.ToEntityArray(Allocator.Temp))foreach(var e in all){
+                var temp=EntityManager.GetComponentData<Temp>(e);
+                // A boat that is being placed or moved has a place of its own.
+                if((temp.m_Flags&(TempFlags.Create|TempFlags.Modify|TempFlags.Dragging))!=0)continue;
+                if(EntityManager.Exists(temp.m_Original)&&boatMotion.TryGetValue(temp.m_Original,out var motion))EntityManager.SetComponentData(e,motion.view);
+            }
+        }
         internal void RockBoats(){
             if(!Ready||restore||boats.IsEmptyIgnoreFilter){ClearBoatRock();return;}
             if(clock==null)clock=World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
@@ -62,7 +73,7 @@ namespace PierBuilder
             // on our tagged objects and only when their contour is known.
             using(var all=boats.ToEntityArray(Allocator.Temp)){
                 foreach(var e in all){
-                    if(EntityManager.HasComponent<Hidden>(e))continue;
+                    // A hidden boat is moved too: under the cursor the game hides it and draws a copy, which must not stop or jump.
                     var mark=EntityManager.GetComponentData<PierBoat>(e);
                     if(!boatWaves.Contains((mark.pier,mark.branch)))continue;
                     if(!EntityManager.HasComponent<Transform>(e)||!EntityManager.HasComponent<PrefabRef>(e))continue;
@@ -94,8 +105,10 @@ namespace PierBuilder
                     view.m_Position=new float3(at.m_Position.x,motion.water+up,at.m_Position.z);
                     view.m_Rotation=math.mul(at.m_Rotation,quaternion.EulerXYZ(x,0,z));
                     EntityManager.SetComponentData(e,view);
+                    motion.view=view;
                 }
             }
+            RockShown();
             oldBoatMotion.Clear();
             foreach(var e in boatMotion.Keys)if(!EntityManager.Exists(e)||EntityManager.HasComponent<Deleted>(e))oldBoatMotion.Add(e);
             foreach(var e in oldBoatMotion)boatMotion.Remove(e);

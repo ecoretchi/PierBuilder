@@ -31,12 +31,11 @@ assert.ok(!find(slots.Game(),n=>n.props?.field==="leisure").props.locked);
 assert.ok(!content(slots.Game()).includes("можно подвести"),"no word about a road at the exit");
 {
  const css=readFileSync(new URL("../../UI/PierBuilder.css",import.meta.url),"utf8");
- assert.match(css,/\.pb-settings \{ min-height:360rem; \}/,"the CSS gives the panel its height, so it never grows and shrinks back");
- assert.match(css,/\.pb-samples,\.pb-folds,\.pb-railwin \{ height:360rem; \}/);
- assert.match(css,/\.pb-foldcut \{[^}]*overflow:hidden/,"an accordion is cut from the first frame");
- const views=[];const collect=n=>{if(!n||typeof n!=="object")return;if(n.tag?.name==="FoldScroll")views.push(n);(n.children||[]).forEach(collect)};collect(slots.Game());
- assert.equal(views.length,2,"one scroll for each accordion");
- assert.ok(views[1].children.filter(c=>String(c?.props?.className||"").includes("pb-foldhead")).length>=3,"the headings scroll together with the sections");
+ assert.match(css,/\.pb-settings \{ min-height:330rem; margin-top:30rem; \}/,"the CSS gives the panel its height, so it never grows and shrinks back");
+ assert.match(css,/\.pb-samples,\.pb-folds \{ height:330rem; \}\s+\.pb-railwin \{ height:360rem; \}/);
+ assert.match(css,/\.pb-foldcut \{[^}]*overflow:hidden/,"a tab is cut from the first frame");
+ const views=[];const collect=n=>{if(!n||typeof n!=="object")return;if(n.tag?.name==="TabScroll")views.push(n);(n.children||[]).forEach(collect)};collect(slots.Game());
+ assert.equal(views.length,2,"one scroll for each column of tabs");
 }
 assert.equal(find(slots.Game(),n=>n.props?.field==="leisure").props.value,3);
 game.state.attractionMax=1;game.state.attraction=1;game.state.attractionSuggested=1;
@@ -76,5 +75,12 @@ console.log("PASS park price and park toggle");
  assert.ok(line(slots.Game()).props.className.includes("pb-alarm"));assert.ok(content(line(slots.Game())).includes("Понтон заходит"));
  game.state.alarm=false;assert.ok(!line(slots.Game()).props.className.includes("pb-alarm"));
  delete game.state.alarm;assert.ok(!line(slots.Game()).props.className.includes("pb-alarm"));
+ game.state.status="Перехода не будет: трап не помещается на понтоне";game.state.alarm=true;
+ assert.ok(line(slots.Game()).props.className.includes("pb-caution"),"no way out stands on orange");
+ game.state.status="Понтон заходит на сушу, ему нужна вода";assert.ok(!line(slots.Game()).props.className.includes("pb-caution"));delete game.state.alarm;
+ // Nothing to say, no strip. A new contour still asks to be closed.
+ const was=[game.state.status,game.state.editing];
+ game.state.status="";game.state.editing=true;assert.ok(!line(slots.Game()),"no strip while all is well");
+ game.state.editing=false;assert.ok(line(slots.Game()));[game.state.status,game.state.editing]=was;
  console.log("PASS warnings are red, hints are not");
 }

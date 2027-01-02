@@ -54,11 +54,14 @@ namespace PierBuilder
             MatchCard();
             dirty=true;
         }
+        // How many times a contour was chosen on the pier itself. The panel opens the tab of the contours when this grows,
+        // also for the one that is chosen already.
+        int contourPick;
         internal bool PickContour(Vector2 mouse){
             if(!Cam||shapes.Count==0||Count!=0||pathAxis.Count!=0)return false;
             int found=ContourUnder(mouse);
             if(found<0)return false;
-            ChooseContour(found);
+            ChooseContour(found);contourPick++;
             return true;
         }
         // The contour whose deck is under the cursor, the nearest one to the camera.

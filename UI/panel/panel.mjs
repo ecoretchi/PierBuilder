@@ -8,6 +8,7 @@ import {toolbarPart} from "./toolbar.mjs";
 import {parkPart} from "./park.mjs";
 import {controlsPart} from "./controls.mjs";
 import {texturesPart} from "./textures.mjs";
+import {coatPart} from "./coats.mjs";
 import {railsPart} from "./rails.mjs";
 import {furniturePart} from "./furniture.mjs";
 import {marinaSection} from "./marina.mjs";
@@ -23,7 +24,7 @@ import {h} from "./words.mjs";
 import {hover,div} from "./parts.mjs";
 
 const parts=[contoursPart,presetsPart,boardsPart,toolbarPart,parkPart,controlsPart,texturesPart,
- railsPart,furniturePart,marinaSection,doorsPart,samplesPart,supportsPart,lengthPart,deckSection,
+ coatPart,railsPart,furniturePart,marinaSection,doorsPart,samplesPart,supportsPart,lengthPart,deckSection,
  columnsPart];
 export function Panel(){
  const t=useState(),mine=usePanel(t);

@@ -7,6 +7,7 @@ import {dotsCss,ringOf} from "./dots.js";
 import {fades,fadeSteps,maskCss} from "./blur.js";
 import {plateShadows,aroundCss,insideCss} from "./effects.js";
 import {textBox,linesOf,facesOf} from "./render.js";
+import {turnOf,pivotOf,cursorOf} from "./turn.js";
 import {listCover} from "./cover.js";
 import {know,showInside} from "./images.js";
 import {listCards} from "./cards.js";
@@ -26,6 +27,21 @@ export function setZoom(value){
   centre();
   if(card())draw(true);
   else paintGrid();
+}
+// The wheel: the point of the canvas under the mouse stays under it. Near an edge the scroll may not reach that far yet,
+// so the same point is kept for the next turns, until the mouse, the scroll or the zoom changes by other means.
+let hold=null;
+export function zoomAt(value,x,y){
+  const wrap=document.querySelector(".stagewrap");
+  if(!hold||hold.x!==x||hold.y!==y||hold.zoom!==view.zoom||hold.left!==wrap.scrollLeft||hold.top!==wrap.scrollTop){
+    const box=stage.getBoundingClientRect();
+    hold={x,y,across:(x-box.left)/box.width,down:(y-box.top)/box.height};
+  }
+  setZoom(value);
+  const box=stage.getBoundingClientRect();
+  wrap.scrollLeft+=box.left+hold.across*box.width-x;
+  wrap.scrollTop+=box.top+hold.down*box.height-y;
+  Object.assign(hold,{zoom:view.zoom,left:wrap.scrollLeft,top:wrap.scrollTop});
 }
 function centre(){
   const wrap=document.querySelector(".stagewrap"),col=document.querySelector(".canvascol");
@@ -84,6 +100,12 @@ export function draw(keepProps){
     node.style.top=entry.y*view.scale+"px";
     node.style.width=entry.w*view.scale+"px";
     node.style.height=entry.h*view.scale+"px";
+    const turn=turnOf(entry);
+    if(turn){
+      const middle=pivotOf(entry);
+      node.style.transformOrigin=(middle.x-entry.x)*view.scale+"px "+(middle.y-entry.y)*view.scale+"px";
+      node.style.transform=`rotate(${turn}deg)`;
+    }
     const box={w:Math.max(1,entry.w*view.scale),h:Math.max(1,entry.h*view.scale)};
     if(pictured(entry)){
       const face=part("face"),body=part("body");
@@ -181,6 +203,7 @@ export function draw(keepProps){
         words.style.textAlign=entry.align||"left";
         words.style.font=`${face.weight} ${face.size*view.scale}px "${face.font}",sans-serif`;
         words.style.color=face.color;
+        words.style.opacity=entry.alpha??1;
         words.style.lineHeight=lineStep(face)*view.scale+"px";
         words.style.filter=insideCss(entry,view.scale,room,defs);
         body.style.filter=aroundCss(entry,view.scale,room,defs);
@@ -192,6 +215,7 @@ export function draw(keepProps){
         const handle=document.createElement("div");
         handle.className="handle "+grip;
         handle.dataset.grip=grip;
+        if(turn)handle.style.cursor=cursorOf(grip,turn);
         node.append(handle);
       }
     }

@@ -41,6 +41,8 @@ namespace PierBuilder
         public float moorStep=Afloat.PostStep,moorHeight=Afloat.PostHeight,loungerStep=Lounge.Rest;
         // Of the guide piles, over the deck.
         public float pileHeight=Afloat.PileTall;
+        // Colours of its posts, of its guide piles and of the sides of its gangways, see Coat. -1 leaves them as they are: the wood of the supports and steel.
+        public int moorColor=-1,pileColor=-1,gangColor=-1;
         // Whether the boards of a walkway turn with it, see TurnBoards.On: 0 is off, 14 is on, and older saves hold a width between them.
         public float turnWide=TurnBoards.Narrow;
         // Set by the plan for a pontoon and never saved: it has no piles under its deck, so the rim means nothing there.
@@ -95,7 +97,7 @@ namespace PierBuilder
             openEntry=entries.Count>0;
             if(openEntry){entryEdge=entries[0].edge;entryT=entries[0].t;}
             level=FitLevel(level);overWater=Afloat.Fit(overWater);
-            moorStep=Afloat.FitStep(moorStep);moorHeight=Afloat.FitHeight(moorHeight);pileHeight=Afloat.FitPile(pileHeight);turnWide=TurnBoards.Fit(turnWide);
+            moorStep=Afloat.FitStep(moorStep);moorHeight=Afloat.FitHeight(moorHeight);pileHeight=Afloat.FitPile(pileHeight);moorColor=FitCoat(moorColor);pileColor=FitCoat(pileColor);gangColor=FitCoat(gangColor);turnWide=TurnBoards.Fit(turnWide);
             boardLength=BoardRun.FitLength(boardLength);boardEnds=BoardRun.FitEnds(boardEnds);
             boardShortFrom=BoardRun.FitError(boardShortFrom);boardShortTo=Math.Max(boardShortFrom,BoardRun.FitError(boardShortTo));boardChance=Math.Max(0,Math.Min(100,(int)Math.Round(boardChance/5.0)*5));boardRun=true;
             loungers&=7;if(loungerRows<=0)loungerRows=loungerLayout==1?2:1;loungerRows=Math.Min(Lounge.Rows,loungerRows);loungerLayout=loungerLayout==2?2:0;
@@ -351,6 +353,8 @@ namespace PierBuilder
             if(twoBoards){twoBoards=false;color2=color;color3=color;shade2=shade;shade3=shade;}
         }
         public bool randomSeats;
+        // Where there is room on one side only, seats stand on the other one.
+        public bool seatSwap;
         public int furnitureSeed;
         public int skipChance=25;
         public bool skipChanceSet;
@@ -420,6 +424,14 @@ namespace PierBuilder
         internal static int LastColor=>Colors.Length-1;
         public static Color Tint(int i){
             int rgb=Colors[Math.Max(0,Math.Min(LastColor,i))];
+            return new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
+        }
+        // Paints after the woods. The panel has the same ones in coats.mjs.
+        internal static readonly int[] Paints={0xF2F2EE,0x1E2124,0xF0B41C,0xB8322A,0x2463A0,0x2F6B4A};
+        internal static int FitCoat(int i)=>Math.Max(-1,Math.Min(LastColor+Paints.Length,i));
+        internal static Color Coat(int i){
+            if(i<=LastColor)return Tint(i);
+            int rgb=Paints[Math.Min(Paints.Length-1,i-LastColor-1)];
             return new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
         }
         public List<Vector2> Border(List<Vector2> p){

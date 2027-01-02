@@ -224,7 +224,7 @@ namespace PierBuilder
             if(area!=Unity.Entities.Entity.Null)surfaces[selected.Id]=area;
             if(kept.Length>0)RenamePier(selected.Id,kept);
             editing=null;drag=-1;
-            ShowBoats(area,true);PlaceBoats(selected,false);
+            ShowBoats(area);PlaceBoats(selected,false);
             return true;
         }
     }

@@ -43,6 +43,9 @@ static class PontoonRest
         foreach(var (was,now,rows) in new[]{(0,0,1),(1,0,2),(2,2,1)}){var old=new Style{loungerLayout=was,parasols=was>0};old.Ensure();old.Ensure();Is(old.loungerLayout==now&&old.loungerRows==rows&&old.parasolKinds==(was>0?1:0),"an old layout "+was);}
         {var wild=new Style{loungerRows=99,loungerTurn=-90,loungerNoise=99,loungerStep=.2f,parasolKinds=6};wild.Ensure();Is(wild.loungerRows==20&&wild.loungerTurn==270&&wild.loungerNoise==10&&Near(wild.loungerStep,1.25f)&&wild.parasolKinds==0&&Lounge.FitTurn(361)==1&&Lounge.FitTurn(359.7f)==0&&Lounge.FitTurn(-1)==359&&Near(Lounge.Fit(1.8f),1.75f),"limits of the rows");}
         Is(new Style().moorPosts&&new Style().guidePiles&&new Style().loungers==0&&!new Style().parasols,"at first");
+        var coat=new Style();coat.Ensure();Is(coat.moorColor==-1&&coat.pileColor==-1&&coat.gangColor==-1,"no colour of its own at first");
+        coat.moorColor=99;coat.pileColor=-7;coat.gangColor=10;coat.Ensure();Is(coat.moorColor==13&&coat.pileColor==-1&&coat.gangColor==10,"limits of the colours");
+        Is(Style.Coat(0)==Style.Tint(0)&&Near(Style.Coat(8).r,0xF2/255f)&&Near(Style.Coat(13).g,0x6B/255f),"woods, then paints");
         Is(Near(new Style().pileHeight,2)&&Near(Afloat.FitPile(1.23f),1.2f)&&Near(Afloat.FitPile(9),4)&&Near(Afloat.FitPile(.1f),.5f)&&Near(Afloat.FitPile(float.NaN),2),"the height of the piles");
         // The pile passes through a hole wider than itself, and the boards leave that hole empty.
         {
@@ -87,7 +90,7 @@ static class PontoonRest
         }
 
         // The line over the panel: what is wrong is red, what to do next is not.
-        foreach(var calm in new[]{null,"",Hints.Draw,Hints.Float,Hints.Edit,Hints.Bend,Hints.Fixed,Hints.Place,Hints.Built,Hints.Resumed,Hints.ResumedEdit,Hints.Shut,Hints.Open,Hints.Ladder+"низ висит",$"Пандусу мало места, будут ступени"})Is(!Hints.Alarm(calm),"a hint in red "+calm);
+        foreach(var calm in new[]{null,"",Hints.Draw,Hints.Float,Hints.Edit,Hints.Bend,Hints.Place,Hints.Built,Hints.Resumed,Hints.ResumedEdit,Hints.Shut,Hints.Open,Hints.Ladder+"низ висит",$"Пандусу мало места, будут ступени"})Is(!Hints.Alarm(calm),"a hint in red "+calm);
         foreach(var bad in new[]{Afloat.Ashore,Afloat.Shoal,Afloat.Unknown,"Контуры пересекаются",Hints.NoWay+"путь перекрыт","Нужно минимум три точки"})Is(Hints.Alarm(bad),"a warning not in red "+bad);
 
         // Loungers keep to the middle: on the deck, apart, with a way on both sides.
@@ -265,7 +268,21 @@ static class PontoonRest
             Is(Near(f.At(0,f.run).x,20)&&f.At(0,0).x>=20+gap-.01f,"the ends of it "+at+" "+f.At(0,0)+f.At(0,f.run));
             Is(Passage.Holes(made,0).Count==0&&Passage.Holes(made,1).Count==0,"a cut in a deck");
             int steel=0,planks=0;FlightShape.Build(f,plan.parts[0].style,b=>{if(b.kind==Timber.Steel)steel++;else planks++;foreach(var p in b.top)Is(!float.IsNaN(p.x+p.y+p.z)&&p.y<504&&p.y>500,"a part out of place");});
-            Is(steel>10&&planks>3,"girders and boards");
+            Is(steel>6&&planks>3,"girders and boards");
+            // The rubber at the foot: a half on each side of the joint, over the boards, from one girder to the other.
+            Is(made[0].Foot==1,"the foot lies on the pontoon "+at);
+            foreach(bool deck in new[]{true,false}){
+                var pads=new List<Block>();FlightShape.Lap(f,plan.parts[0].style,pads.Add,deck);Is(pads.Count==2,"rubber "+at);
+                foreach(var pad in pads){
+                    Is(pad.kind==Timber.Rubber,"not rubber "+at);
+                    foreach(var p in pad.top){
+                        var q=new Vector2(p.x,p.z)-f.foot;float depth=Vector2.Dot(q,f.inward),side=Vector2.Dot(q,f.along),floor=f.low+Math.Max(0,depth)*(f.high-f.low)/f.run;
+                        Is(Math.Abs(side)<f.width*.5f-.07f&&Math.Abs(side)>f.width*.5f-.08f,"between the girders "+at);
+                        Is(deck?depth<.011f&&depth>-.201f:depth>-.001f&&depth<.201f,"its half "+at+" "+depth);
+                        Is(p.y>floor-.002f&&p.y-pad.depth<floor&&p.y<floor+.021f,"on the boards "+at+" "+(p.y-floor));
+                    }
+                }
+            }
             FlightShape.Support(f,plan.parts[0].style,plan.parts[0].points,new List<List<Vector2>>(),new List<Vector2>(),(q,top)=>Is(false,"a pile under a gangway"),_=>{});
             var walk=ZoneLayout.Create(plan,false,made);Is(walk!=null&&walk.walks.Count==1,"one walk over the gangway "+at);
             // The tide: longer or steeper, still one way.
@@ -273,8 +290,30 @@ static class PontoonRest
             plan.parts[1].water=501.6f;Is(!Stairs.Of(plan)[0].flight.truss,"level with the pier "+at);
             plan.parts[1].water=500;plan.parts[fromRaft?1:0].style.entries[0].rail=2;Is(!Stairs.Of(plan)[0].flight.Railed(plan.parts[0].style),"rails taken off "+at);
         }
-        Is(!Stairs.Of(Pair(0,14,Way.Auto))[0].flight.truss&&Stairs.Of(Pair(0,14,Way.Ramp))[0].flight.truss&&Stairs.Of(Pair(0,14,Way.Auto,503))[0].flight.truss,"side by side");
-        Is(!Stairs.Of(Pair(1,3,Way.Auto))[0].flight.truss,"no room on a narrow pontoon");
+        Is(Stairs.Of(Pair(0,14,Way.Auto))[0].flight.truss&&!Stairs.Of(Pair(0,14,Way.Steps))[0].flight.truss&&Stairs.Of(Pair(0,14,Way.Ramp))[0].flight.truss&&Stairs.Of(Pair(0,14,Way.Auto,503))[0].flight.truss,"side by side");
+        foreach(float gap in new[]{0f,1f})foreach(var way in new[]{Way.Auto,Way.Ramp}){
+            Is(Stairs.Of(Pair(gap,3,way),null,out var tight).Count==0&&!string.IsNullOrEmpty(tight[0].reason),"steps where a gangway has no room "+gap+" "+way);
+            Is(Stairs.Of(Pair(gap,3,Way.Steps)).Count==1,"steps the player asked for "+gap);
+        }
+        foreach(float width in new[]{1f,1.5f,2f,3f,6f,10f}){
+            var way=Pair(0,20,Way.Auto);way.parts[0].style.entries[0].width=width;var f=Stairs.Of(way)[0].flight;string at="hinges "+width+" ";
+            var places=FlightShape.Hinges(f.width);Is(Near(f.width,width)&&places.Count==(width<4?2:width<8?4:6),at+places.Count);
+            float leaf=FlightShape.Hinge(f.width);Is(leaf>.3f&&(width<2||Near(leaf,.64f)),at+"leaf "+leaf);
+            for(int i=1;i<places.Count;i++)Is(places[i]-places[i-1]>leaf+.05f&&(width<4||Math.Abs(places[i]-places[i-1]-2)<.5f),at+"apart "+(places[i]-places[i-1]));
+            foreach(float side in places)Is(Math.Abs(side)+leaf*.5f+.05f<=width*.5f,at+"past the edge");
+            float upper=f.run;foreach(bool deck in new[]{false,true}){
+                var parts=new List<Block>();if(deck)FlightShape.Anchor(f,way.parts[0].style,parts.Add);else FlightShape.Build(f,way.parts[0].style,parts.Add);
+                float near=float.MaxValue,far=float.MinValue;int plates=0;
+                foreach(var b in parts){
+                    float low=float.MaxValue,high=float.MinValue;foreach(var p in b.top){float d=Vector2.Dot(new Vector2(p.x,p.z)-f.foot,f.inward);low=Math.Min(low,d);high=Math.Max(high,d);}
+                    near=Math.Min(near,low);far=Math.Max(far,high);
+                    if(b.kind==Timber.Board)Is(high<=upper-Flight.HingeGap+.001f,at+"a board in the gap "+high);
+                    if(high-low>.6f&&high-low<.75f&&(deck?low:high)>upper-.2f&&b.depth<.021f)plates++;
+                }
+                Is(plates==places.Count,at+"plates "+deck+" "+plates);
+                Is(deck?near>=f.Axle-.001f&&far>upper+.55f:far<=f.Axle+.04f,at+"one half reaches over "+near+" "+far);
+            }
+        }
         var dryPair=Pair(4,14,Way.Auto);dryPair.parts[1].floats=false;dryPair.parts[1].style.level=-1.65f;Is(!Stairs.Of(dryPair)[0].flight.truss,"a gangway between two piers");
         {
             // To a quay that is higher than the pontoon, and to a beach.
@@ -322,7 +361,7 @@ static class PontoonRest
             Flight Now(Way way,out Aim aim){door.way=(int)way+1;var made=Stairs.Of(plan,null,out var aims);Is(made.Count==1&&aims[0].reason==null,at+way+" "+aims[0].reason);aim=aims[0];return made[0].flight;}
             foreach(var way in new[]{Way.Ramp,Way.Steps,Way.Ramp,Way.Auto,Way.Ramp}){
                 var f=Now(way,out var aim);
-                Is(f.truss==(way==Way.Ramp),at+way+(f.truss?" is a gangway":" is no gangway"));
+                Is(f.truss==(way!=Way.Steps),at+way+(f.truss?" is a gangway":" is no gangway"));
                 // A gangway lies on the pontoon as a whole, there is nothing to move.
                 if(f.truss)Is(!aim.movable&&!aim.displaced&&f.Lower==1,at+"a gangway moved");
                 else Is(aim.movable&&(shift<1||!aim.displaced),at+"steps stay where they were put");
@@ -345,10 +384,17 @@ static class PontoonRest
             }
             panel.Follow("");Is(panel.Shown.Count==0,"places without a chosen contour");
         }
-        // It rocks so little that nobody standing on it is left in the air, and a big one less than a small one.
+        // Its edge never dips under the water, and a big one rocks less than a small one.
         foreach(float reach in new[]{2f,10f,40f,150f})for(float t=0;t<60;t+=.13f){
-            Rocking.At(new Vector2(700,-300),reach,t,out float up,out float x,out float z);
-            Is(Math.Abs(up)+(Math.Abs(x)+Math.Abs(z))*reach<=.05f*Math.Max(Rocking.Share(reach),.31f)+.001f,"rocks too much");
+            foreach(float over in new[]{.15f,.35f,1f}){
+            Rocking.At(new Vector2(700,-300),reach,over,Rocking.Heave,t,out float up,out float x,out float z);
+            Is(Math.Abs(up)+(Math.Abs(x)+Math.Abs(z))*reach<=Math.Min(over*.61f,.2f*Rocking.Share(reach)),"rocks too much");
+            // The height of the player: never under the water, still at zero, more with more.
+            Rocking.At(new Vector2(700,-300),reach,over,.3f,t,out float high,out float highX,out float highZ);
+            Is(Math.Abs(high)+(Math.Abs(highX)+Math.Abs(highZ))*reach<=over*.91f&&Math.Abs(high)<=.3f*Rocking.Share(reach)+.0001f,"the highest rocking goes under the water");
+            Is(Math.Abs(high)>=Math.Abs(up)-.0001f,"a greater height moves it less");
+            Rocking.At(new Vector2(700,-300),reach,over,.06f,t,out float low,out _,out _);Is(Math.Abs(low)<=Math.Abs(up)+.0001f,"a smaller height moves it more");
+            Rocking.At(new Vector2(700,-300),reach,over,0,t,out low,out highX,out highZ);Is(low==0&&highX==0&&highZ==0,"moves at zero");}
         }
         var clock=System.Diagnostics.Stopwatch.StartNew();
         var large=Raft(WalkPath.Outline(new List<Vector2>{new(0,0),new(250,0)},8));large.axis=new List<Vector2>{new(0,0),new(250,0)};large.pathWidth=8;large.style.loungers=7;large.style.loungerLayout=1;

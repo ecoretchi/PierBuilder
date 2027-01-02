@@ -10,6 +10,8 @@ namespace PierBuilder
         internal int partA,partB;
         internal Flight flight;
         internal int Upper=>flight.UpperIsB?partB:partA;
+        // The part its lower end lies on, -1 on a path or on the land.
+        internal int Foot=>flight.UpperIsB?partA:partB;
         // The part whose wood the flight is made of.
         internal int Owner=>Upper<0||flight.shore!=null?partA:Upper;
     }
@@ -26,7 +28,43 @@ namespace PierBuilder
                 if(link.flight!=null&&link.flight.cut!=null&&!link.flight.outside&&link.Upper==part)holes.Add(link.flight.cut);
             return holes;
         }
-        // A strip of the lower deck beside the steps that is narrower than this goes together with the floor under them.
+        // Metres of the deck left beside a flight at this depth, up to Strip.
+        internal static float Left(Flight f,List<Vector2> ring,int sign,float depth){
+            const int steps=30;
+            for(int i=1;i<=steps;i++)if(!Picking.Contains(ring,f.At(sign*(f.width*.5f+Strip*i/steps),depth)))return Strip*(i-1)/steps;
+            return Strip;
+        }
+        // Depths between which the deck beside a climb cut into it is narrower than Strip. Nobody walks there, and its rail would stand
+        // right beside the handrail of the climb, so that piece goes with its rail. Both are zero when nothing goes.
+        internal static Vector2 Narrow(Flight f,List<Vector2> ring,int sign){
+            if(f==null||f.cut==null||f.outside||f.truss||ring==null||ring.Count<3)return Vector2.zero;
+            float start=f.Start,length=f.run-start,from=-1,to=-1;bool any=false;
+            if(length<.4f)return Vector2.zero;
+            int steps=Math.Max(2,(int)Math.Ceiling(length/.1f));float one=length/steps;
+            for(int i=0;i<steps;i++){
+                float left=Left(f,ring,sign,start+one*(i+.5f));
+                if(left>=Strip){if(from>=0)break;continue;}
+                any|=left>.03f;
+                if(from<0)from=start+one*i;
+                to=start+one*(i+1);
+            }
+            return any&&to-from>=.4f?new Vector2(from,to):Vector2.zero;
+        }
+        // Those pieces as holes in the upper deck. Past its edge there is nothing, so they may reach over it.
+        internal static List<List<Vector2>> Ledges(List<Link> links,int part,List<Vector2> ring){
+            var holes=new List<List<Vector2>>();
+            if(links!=null)foreach(var link in links){
+                if(link.flight==null||link.Upper!=part)continue;
+                foreach(int sign in new[]{-1,1}){
+                    var f=link.flight;var d=Narrow(f,ring,sign);
+                    if(d.y<=d.x)continue;
+                    float near=sign*f.width*.5f,far=sign*(f.width*.5f+Strip+.5f);
+                    holes.Add(new List<Vector2>{f.At(near,d.x),f.At(far,d.x),f.At(far,d.y),f.At(near,d.y)});
+                }
+            }
+            return holes;
+        }
+        // A strip of a deck beside the steps that is narrower than this goes together with the floor in their place.
         internal const float Strip=.6f;
         // Holes in the lower of two decks that touch, under the steps or the ramp that stand on it: nobody walks there, and the boards
         // would show through the steps. A gangway lies on its deck, and one that leaves the pier has no deck to cut.
@@ -63,7 +101,7 @@ namespace PierBuilder
             var cuts=Openings(rings,part,border,links);
             var holes=Holes(links,part);
             var points=rings[part];
-            var under=Under(links,part,points);
+            var under=Under(links,part,points);var ledges=Ledges(links,part,points);
             if(holes.Count+under.Count==0||cuts.Length==0||points.Count!=cuts.Length)return cuts;
             float turn=0;
             for(int i=1;i<points.Count-1;i++){
@@ -85,6 +123,7 @@ namespace PierBuilder
                     if(high-low>.02f)spans.Add(new Vector2(Math.Max(0,low-Beside),Math.Min(length,high+Beside))*scale);
                 }
                 foreach(var hole in under)Without(hole);
+                foreach(var hole in ledges)Without(hole);
                 foreach(var link in links){
                     if(link.flight==null||link.flight.cut==null||link.flight.outside||link.Upper!=part)continue;
                     if((link.flight.UpperIsB?link.flight.contact.edgeB:link.flight.contact.edgeA)==i)continue;

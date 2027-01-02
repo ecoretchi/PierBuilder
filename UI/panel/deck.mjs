@@ -31,7 +31,7 @@ export function boardsPart(p){
 const boardShorts=[[0,.1],[.05,.2],[.1,.5],[.3,1],[.5,2]];
 // The length of the boards in a row: sliders of their own section, or keys beside the tone of the wood.
 export function lengthPart(p){
- const {s,setHint,cycle,compactSteps,stepBars,fold,compact}=p;
+ const {s,setHint,cycle,compactSteps,stepBars,section,compact}=p;
  const range=(key,title,glyph,list,from,to,scale,unit)=>{
    const near=(a,b)=>Math.abs(a-b)<1e-4,same=list.findIndex(pair=>near(pair[0],from)&&near(pair[1],to));
    // A range set by the sliders goes on to the first longer one.
@@ -50,7 +50,7 @@ export function lengthPart(p){
    h(PierSlider,{key,field:key,rest,value:s[key],min,max,step,scale,unit}));
  const boardMix=h("button",{title:"Чередовать длину досок",className:"pb5-button pb-boardturn"+(s.boardMix?" pb5-active":""),onClick:()=>send("boardMix"),
    onMouseEnter:()=>setHint("Макс. и мин. доска по очереди, стыки соседних рядов не совпадают"),onMouseLeave:()=>setHint("")},icon("boardMix",18));
- const lengths=compact?null:fold(5,"Длина досок",div("pb-boardturns",boardMix),"",
+ const lengths=compact?null:section(5,"Длина досок","boardLength",div("pb-boardturns",boardMix),"",
    slider("boardLength","Макс. длина доски","boardLength",2,12,.5,1,"м",6),
    slider("boardEnds","Щель у торцов","boardEnds",0,.05,.005,100,"см",.01),
    setting(caption("boardShort","Погрешность длины"),h(RangeSlider,{key:"boardShorts",field:"boardShorts",from:s.boardShortFrom,to:s.boardShortTo,rest:[.1,.5],max:10,step:.05,
@@ -60,7 +60,7 @@ export function lengthPart(p){
  return {boardKeys,boardMix,lengths};
 }
 export function deckSection(p){
- const {s,liftStep,overWater,setHint,meters,liftStepKey,shownOf,floats,t,cycle,compactSteps,fold,boardTurn,compact,number,picked,boardCube,boards,setBoardPick,
+ const {s,liftStep,overWater,setHint,meters,liftStepKey,shownOf,floats,t,cycle,compactSteps,section,boardTurn,compact,number,picked,boardCube,boards,setBoardPick,
   palette,flag,mute,textureBlock,textureTurn,boardKeys,boardMix}=p;
  // The compact height is one box with an arrow up and an arrow down. They move by the lift step, but the height keeps only tenths.
  const levelNow=Math.round((s.level||0)*100)/100,levelStep=liftStep/100;
@@ -88,9 +88,9 @@ export function deckSection(p){
  // Only a walkway has boards that turn with it.
  const turnTitle="Доски по поворотам",turnTip={onMouseEnter:()=>setHint("Доски поворачивают вместе с дорожкой. Выключено — все лежат в одну сторону"),onMouseLeave:()=>setHint("")};
  const turnPart=t.walkway&&typeof t.turnBoards==="boolean"&&h("button",{className:"pb5-button pb-boardturn"+(t.turnBoards?" pb5-active":""),title:turnTitle,onClick:()=>send("turnBoards"),...turnTip},icon("turnBoards",18));
- // The tone of the wood stands to the right of the boards. An open palette needs that room, so the tone moves to the row below it.
+ // The tone of the wood stands to the right of the boards. An open palette has the row to itself, only the shade of its board stands beside it.
  const woodTone=()=>cycle("tone","Тон древесины","tone",s.tone,compactSteps.tone,1,"%");
- const deckPart=fold(0,"Настил и контур",div("pb-boardturns",turnPart,compact&&boardMix,boardTurn),"",
+ const deckPart=section(0,"Настил и контур","deck",div("pb-boardturns",turnPart,compact&&boardMix,boardTurn),"",
      !compact&&(overWater!==null?h("div",{onMouseEnter:()=>setHint(waterHint),onMouseLeave:()=>setHint("")},
        setting(caption("level","Над водой"),h(PierSlider,{key:"overWater",field:"overWater",rest:.35,value:overWater,min:waterLow,max:waterHigh,step:.05,scale:100,unit:"см"})))
        :floats?line(caption("level","Высота контура"),text("по уровню воды")):levelRow()),
@@ -102,16 +102,16 @@ export function deckSection(p){
      number("gap","Зазор между досками",.01,.10,.01,100,"см"),number("thickness","Толщина",.04,.4,.01,100,"см"),
      setting(caption("tone","Тон древесины"),
        h(PierSlider,{key:"tone",field:"tone",value:s.tone,min:-70,max:50,step:1,scale:1,unit:"%"}))],
-     div("pb-boardrow"+(compact&&picked<0?" pb-tonerow":""),
-       boardCube(0,s.color,picked===0),
-       boards>1&&boardCube(1,s.color2,picked===1),
-       boards>2&&boardCube(2,s.color3,picked===2),
+     div("pb-boardrow"+(compact?" pb-tonerow"+(picked<0?"":" pb-picking"):""),
+       ...(picked<0?[boardCube(0,s.color,false),
+       boards>1&&boardCube(1,s.color2,false),
+       boards>2&&boardCube(2,s.color3,false),
        boards<3&&h("button",{title:"Добавить цвет",className:"pb-boardcube pb-boardadd",onClick:()=>{send("addBoard");setBoardPick(boards)},
          onMouseEnter:()=>setHint("Добавить цвет"),onMouseLeave:()=>setHint("")},"+"),
        boards>1&&h("button",{title:"Убрать цвет",className:"pb-boardcube pb-boardadd",onClick:()=>{send("dropBoard");setBoardPick(-1)},
          onMouseEnter:()=>setHint("Убрать цвет"),onMouseLeave:()=>setHint("")},"−"),
-       palette,...(compact&&picked<0?[woodTone(),...boardKeys()]:[])),
-     picked<0?null:compact?div("pb-compactrow pb-widerow pb-boardkeys",cycle(picked===2?"shade3":picked===1?"shade2":"shade","Тон доски "+(picked+1),"tone",picked===2?s.shade3:picked===1?s.shade2:s.shade,compactSteps.shade,1,"%"),woodTone(),...boardKeys()):setting(caption("tone","Тон доски "+(picked+1)),
+       ...(compact?[woodTone(),...boardKeys()]:[])]:[palette,compact&&cycle(picked===2?"shade3":picked===1?"shade2":"shade","Тон доски "+(picked+1),"tone",picked===2?s.shade3:picked===1?s.shade2:s.shade,compactSteps.shade,1,"%")])),
+     picked<0||compact?null:setting(caption("tone","Тон доски "+(picked+1)),
        h(PierSlider,{key:picked===2?"shade3":picked===1?"shade2":"shade",field:picked===2?"shade3":picked===1?"shade2":"shade",value:picked===2?s.shade3:picked===1?s.shade2:s.shade,min:0,max:200,step:1,scale:1,unit:"%"})),
      div("pb-frame pb-shaderow",flag("variation","Оттенки досок"),mute(!s.variation,flag("randomShades","Случайный порядок"))),
      textureBlock("deck",s.textureSlot??0,textureTurn));

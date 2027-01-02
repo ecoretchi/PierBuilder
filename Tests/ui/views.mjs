@@ -1,6 +1,6 @@
 // The compact and the detailed view.
 import assert from "node:assert/strict";
-import {game,slots,check,buttons,content,find,zoneControl} from "./rig.mjs";
+import {game,slots,check,buttons,tabsOf,content,find,zoneControl} from "./rig.mjs";
 
 game.state={ready:true,active:true,editing:true,style:{park:true,rim:.8,width:.85,gap:.04,thickness:.18,tone:-30,walkWidth:5,tileSize:50,posts:true,braces:true,spacing:5,diameter:.34,braceHeight:2.4,rail:true,railFence:"custom",railHeight:1.05,railStep:2,openEntry:true,entryWidth:4,seating:1,randomSeats:true,seatSpacing:5,skipChance:25}};
 const hooks=[];let hook=0;
@@ -24,18 +24,18 @@ assert.ok(zoneControl(render(),"width"),"detailed view starts with the deck sect
 const textureCard=name=>buttons(render()).find(b=>String(b.props.className||"").includes("pb-texturepic")&&b.props.title===name);
 assert.ok(textureCard("Сосна"),"the deck section starts open with its texture cards");
 assert.ok(!zoneControl(render(),"spacing"),"the supports section starts closed");
-const folds=()=>buttons(render().children[1].children[2].children.filter(Boolean)[1]).filter(b=>String(b.props?.className||"").includes("pb-fold"));
-assert.deepEqual(folds().map(b=>b.props.title),["Настил и контур","Длина досок","Опоры и подкосы","Перила и скамейки"],"detailed view folds the deck sections");
+const tabs=()=>tabsOf(render().children[1].children[2].children.filter(Boolean)[1]);
+assert.deepEqual(tabs().map(b=>b.props.title),["Настил и контур","Длина досок","Опоры и подкосы","Перила и скамейки"],"the detailed view has a tab for each section");
 assert.ok(!buttons(render()).some(b=>b.props.title==="Средняя перекладина"),"Перила и скамейки starts closed");
-folds().find(b=>b.props.title==="Перила и скамейки").props.onClick();
+tabs().find(b=>b.props.title==="Перила и скамейки").props.onClick();
 assert.ok(buttons(render()).some(b=>b.props.title==="Средняя перекладина"),"opening Перила и скамейки shows the rails");
 assert.ok(!textureCard("Сосна"),"opening Перила и скамейки closes the deck section");
-folds().find(b=>b.props.title==="Настил и контур").props.onClick();
+tabs().find(b=>b.props.title==="Настил и контур").props.onClick();
 assert.ok(!zoneControl(render(),"textureGrain"),"generator sliders stay in the texture window");
 buttons(render()).find(b=>b.props.title==="Развернуть текстуру на 90°").props.onClick();
 assert.equal(game.events.at(-1),"textureTurn");
 assert.ok(textureCard("Сосна"),"the texture turn button leaves the deck section open");
-folds().find(b=>b.props.title==="Опоры и подкосы").props.onClick();
+tabs().find(b=>b.props.title==="Опоры и подкосы").props.onClick();
 assert.ok(zoneControl(render(),"spacing"),"opening supports shows the pile controls");
 assert.ok(textureCard("Сосна"),"opening supports shows the support texture cards");
 assert.ok(buttons(render()).some(b=>b.props.title==="Развернуть текстуру опор на 90°"),"supports have their own texture turn");
@@ -49,16 +49,11 @@ game.state.textureEdit=-1;
 buttons(render()).find(b=>b.props.title==="Развернуть текстуру опор на 90°").props.onClick();
 assert.equal(game.events.at(-1),"postTextureTurn");
 game.state.style.textureSlot=4;game.state.style.postTextureSlot=8;
-folds().find(b=>b.props.title==="Настил и контур").props.onClick();
+tabs().find(b=>b.props.title==="Настил и контур").props.onClick();
 assert.ok(String(textureCard("Сосна").props.className).includes("pb5-active"),"choosing a support texture leaves the deck texture");
 assert.ok(!String(textureCard("Ясень").props.className).includes("pb5-active"),"the deck row keeps its own card");
 assert.ok(zoneControl(render(),"width"),"opening the deck closes the supports section");
 assert.ok(!zoneControl(render(),"spacing"));
-folds().find(b=>b.props.title==="Настил и контур").props.onClick();
-assert.ok(!zoneControl(render(),"width"),"clicking the open header closes that section");
-assert.ok(!textureCard("Сосна")&&!zoneControl(render(),"spacing"));
-folds().find(b=>b.props.title==="Настил и контур").props.onClick();
-assert.ok(zoneControl(render(),"width"),"the deck section opens again");
 const arrow=title=>buttons(render()).find(b=>b.props.title===title).props;
 const levelRow=()=>find(render(),n=>n.props?.className==="pb-levelrow");
 game.state.liftStep=5;game.state.style.level=-.62;
@@ -100,7 +95,7 @@ assert.equal(twin().length,3,"the furniture has the third column, with or withou
 for(const part of ["Настил и контур","Сваи","Подкосы","Перила"])assert.ok(content(twin()[1]).includes(part),part+" stays in the second column");
 assert.ok(!content(twin()[1]).includes("Опоры и подкосы"),"the compact supports need no heading: their switches name them");
 {const tone=buttons(twin()[1]).find(b=>String(b.props.title||"").startsWith("Тон древесины"));assert.ok(tone.props.title.includes("%")&&!content(tone).includes("%"),"the compact tone shows a bare number, the hint keeps the percent");}
-assert.ok(!content(twin()[1]).includes("Скамейки")&&content(twin()[2]).includes("Скамейки")&&content(twin()[2]).includes("Случайный спавн"),"the furniture moved to the third column");
+assert.ok(!content(twin()[1]).includes("Скамейки")&&content(twin()[2]).includes("Скамейки")&&JSON.stringify(twin()[2]).includes("Случайный спавн"),"the furniture moved to the third column");
 assert.ok(!find(render(),n=>String(n.props?.className||"").includes("pb-statrain")),"the archived compact park train stays off");
 assert.equal(zoneControl(render(),"tileSize").props.value,50);
 assert.ok(textureCard("Сосна"),"compact view keeps the deck texture cards");
@@ -150,13 +145,15 @@ assert.ok(!JSON.stringify(render()).includes("\"pb-railname\""),"compact view do
 assert.ok(!JSON.stringify(render()).includes("Парковые перила"),"compact view leaves the selected prefab name off the panel");
 assert.ok(!buttons(render()).some(b=>b.props.title==="Цвет перил: Кедр"),"compact view hides the rail palette until the icon is pressed");
 buttons(render()).find(b=>b.props.title==="Цвет перил").props.onClick();
-assert.ok(buttons(render()).some(b=>b.props.title==="Цвет перил: Кедр"),"pressing the compact rail color icon shows the palette below");
-buttons(render()).find(b=>b.props.title==="Цвет перил").props.onClick();
+assert.ok(buttons(render()).some(b=>b.props.title==="Цвет перил: Кедр"),"pressing the compact rail color icon shows the palette");
+assert.ok(!buttons(render()).some(b=>b.props.title==="Цвет перил"||String(b.props.className).includes("pb-switchrow")&&JSON.stringify(b).includes("\"Перила\"")),"alone in its row");
+buttons(render()).find(b=>b.props.title==="Готово").props.onClick();
+assert.ok(buttons(render()).some(b=>b.props.title==="Цвет перил"),"and then the row is back");
 game.state.style.railFence="custom";
 assert.ok(!JSON.stringify(render()).includes("Перила и скамейки"),"compact view does not use the detailed Перила и скамейки heading");
 assert.ok(!zoneControl(render(),"textureGrain"),"compact view keeps generator sliders in the texture window");
-assert.equal(twin().slice(1).flatMap(buttons).filter(b=>String(b.props?.className||"").includes("pb-fold")).length,0,"the compact second and third columns have no accordion");
-assert.ok(content(twin()[0]).includes("Preview")&&buttons(twin()[0]).some(b=>b.props.title==="Preview"),"the first column folds in the compact view too");
+assert.equal(twin().slice(1).flatMap(tabsOf).length,0,"the compact second and third columns have no tabs");
+assert.ok(buttons(twin()[0]).some(b=>b.props.title==="Preview"),"the first column has tabs in the compact view too");
 assert.ok(!JSON.stringify(twin().slice(1)).includes("pb-railmap"),"the compact rail preview left the second column");
 assert.ok(!JSON.stringify(render()).includes("\"pb-heading pb-texturehead\",\"Текстура\""),"compact view has no separate texture title");
 assert.equal(buttons(render()).filter(b=>b.props.title==="Добавить текстуру").length,2,"compact view keeps deck and support texture rows");

@@ -1,6 +1,7 @@
 // What a layer throws around and into itself: a shadow, an outer glow and an inner glow.
 // view.js takes CSS and SVG filters from here, render.js paints the same on a canvas. A plate works with its frame, everything else with its shape.
 import {hex,strokeLook,pictured,edgeOut} from "./look.js";
+import {turnOf,spin} from "./turn.js";
 
 export const fxOf={
   shadow:()=>({on:true,color:"#000000",alpha:.55,x:0,y:18,blur:36}),
@@ -34,7 +35,9 @@ function filter(id,pad,box,body){
   return `<filter id="${id}" x="${-pad/box.w}" y="${-pad/box.h}" width="${1+2*pad/box.w}" height="${1+2*pad/box.h}" color-interpolation-filters="sRGB">${body}</filter>`;
 }
 export function aroundCss(entry,scale,box,defs){
-  const {shadow,outer}=entry;
+  const {outer}=entry,turn=turnOf(entry);
+  // The filter turns together with its layer, but the shadow falls the same way for all.
+  const shadow=turn&&entry.shadow?{...entry.shadow,...spin(entry.shadow.x,entry.shadow.y,-turn)}:entry.shadow;
   if(!has(entry,"outer")){
     if(!has(entry,"shadow"))return "";
     return `drop-shadow(${shadow.x*scale}px ${shadow.y*scale}px ${shadow.blur/2*scale}px ${tint(shadow)})`;
@@ -83,7 +86,8 @@ function castAlone(ctx,look,draw){
   ctx.save();
   ctx.shadowColor=look.color;ctx.shadowBlur=look.blur;
   ctx.shadowOffsetX=look.x+away;ctx.shadowOffsetY=look.y;
-  ctx.translate(-away,0);
+  // Along the canvas, even when what is drawn is turned: the offset of a shadow does not turn.
+  ctx.setTransform(new DOMMatrix([1,0,0,1,-away,0]).multiply(ctx.getTransform()));
   draw();
   ctx.restore();
 }
@@ -116,8 +120,8 @@ export async function paintTint(ctx,entry,box,draw){
 export async function paintInside(ctx,entry,box,alpha,draw){
   ctx.save();
   const inner=has(entry,"inner");
-  // Faded dots must not let their own contour through, so they are faded together with it.
-  if(!inner&&!(entry.kind==="dots"&&alpha<1&&strokeLook(entry).stroke>0)){
+  // Faded dots and letters must not let their own contour through, so they are faded together with it.
+  if(!inner&&!(!pictured(entry)&&alpha<1&&strokeLook(entry).stroke>0)){
     ctx.globalAlpha=alpha;
     await draw(ctx);
   }else{

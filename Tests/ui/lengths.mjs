@@ -1,12 +1,12 @@
 // The length of the boards: sliders of their own section, and keys beside the tone of the wood in the compact view.
 import assert from "node:assert/strict";
-import {buttons,find,game,listen,openFold,slots,still} from "./rig.mjs";
+import {buttons,find,game,listen,openTab,slots,still} from "./rig.mjs";
 import {RangeSlider,rangePlace,rangeValue} from "../../UI/panel/slider.mjs";
 const render=()=>slots.Game(),view=()=>buttons(render()).find(b=>b.props.className?.includes("pb-view"));
 game.state={ready:true,active:true,editing:true,style:{boardLength:4,boardEnds:.005,boardShortFrom:.05,boardShortTo:.2,boardChance:30}};
 const slider=field=>find(render(),n=>n.props?.field===field)?.props;
 if(view().props.title!=="Компактно")view().props.onClick();
-openFold("Длина досок");
+openTab("Длина досок");
 for(const [field,value,min,max,step] of [["boardLength",4,2,12,.5],["boardEnds",.005,0,.05,.005],["boardChance",30,0,100,5]]){
  const now=slider(field);assert.ok(now,"a slider for "+field);assert.deepEqual([now.value,now.min,now.max,now.step],[value,min,max,step],field);
 }

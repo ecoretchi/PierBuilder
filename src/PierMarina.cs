@@ -32,10 +32,11 @@ namespace PierBuilder
     {
         const string Me="pier";
         PierBoatCatalog boatCatalog;
-        EntityQuery boats;
+        EntityQuery boats,boatCopies;
         void InitBoats(){
             boatCatalog=World.GetOrCreateSystemManaged<PierBoatCatalog>();
             boats=GetEntityQuery(ComponentType.ReadOnly<PierBoat>(),ComponentType.Exclude<Deleted>(),ComponentType.Exclude<Game.Tools.Temp>());
+            boatCopies=GetEntityQuery(ComponentType.ReadOnly<Game.Tools.Temp>(),ComponentType.ReadWrite<Game.Rendering.InterpolatedTransform>(),ComponentType.Exclude<Deleted>());
         }
 
         // The water is read once a frame, however many places ask for it.
@@ -114,12 +115,27 @@ namespace PierBuilder
         void HandBoats(Entity from,Entity to){
             foreach(var e in BoatsOf(from)){var mark=EntityManager.GetComponentData<PierBoat>(e);mark.pier=to;EntityManager.SetComponentData(e,mark);}
         }
-        void ShowBoats(Entity area,bool visible){
-            foreach(var e in BoatsOf(area)){
-                if(visible!=EntityManager.HasComponent<Hidden>(e))continue;
-                if(visible)EntityManager.RemoveComponent<Hidden>(e);else EntityManager.AddComponent<Hidden>(e);
-                EntityManager.AddComponent<Updated>(e);
-            }
+        void ShowBoat(Entity e,bool visible){
+            if(visible!=EntityManager.HasComponent<Hidden>(e))return;
+            if(visible)EntityManager.RemoveComponent<Hidden>(e);else EntityManager.AddComponent<Hidden>(e);
+            EntityManager.AddComponent<Updated>(e);
+        }
+        void ShowBoats(Entity area){seenLayout=null;foreach(var e in BoatsOf(area))ShowBoat(e,true);}
+        // While a pier is edited only the boats of the chosen contour are hidden, and those that Apply would move or take away.
+        // Looked at again when another contour is chosen or the places have been laid out anew.
+        Berths seenLayout;
+        string seenChosen;
+        void SeeBoats(){
+            if(editing==null||boats.IsEmptyIgnoreFilter||!surfaces.TryGetValue(editing.Id,out var area))return;
+            if(shapes.Count==0){foreach(var e in BoatsOf(area))ShowBoat(e,false);seenLayout=null;return;}
+            var panel=MarinaNow();if(panel==null)return;
+            string chosen=activeContour>=0&&activeContour<shapes.Count?shapes[activeContour].id:"";
+            var layout=panel.Layout;
+            if(layout==seenLayout&&chosen==seenChosen)return;
+            seenLayout=layout;seenChosen=chosen;
+            var there=BoatsOf(area);
+            var seen=BoatPlan.Make(BoatIntent.Apply,Me,there.ConvertAll(Held),marinaScene,layout).Seen(chosen);
+            foreach(var e in there)ShowBoat(e,seen.Contains(unchecked((long)SiteSnap.Id(e))));
         }
 
         // Brings the boats of a built pier in line with its settings. The pier itself stands whatever comes of it.

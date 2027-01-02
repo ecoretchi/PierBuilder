@@ -1,7 +1,7 @@
 // Buttons above the canvas: panel, zoom, grid, align, layers, help and new elements.
 import {W,H,state,view,card,setSelection,dropSelection} from "./state.js";
 import {text,pair,rect,dots,light,logo} from "./items.js";
-import {setZoom,paintGrid,draw} from "./view.js";
+import {setZoom,zoomAt,paintGrid,draw} from "./view.js";
 
 function chosen(){
   return card().items.filter(entry=>state.sels.includes(entry.id));
@@ -106,7 +106,7 @@ document.querySelector(".stagewrap").addEventListener("wheel",event=>{
   if(!event.ctrlKey)return;
   event.preventDefault();
   // The wheel goes no further than the slider, only the button does.
-  setZoom(event.deltaY<0?Math.max(view.zoom,Math.min(200,view.zoom+10)):view.zoom-10);
+  zoomAt(event.deltaY<0?Math.max(view.zoom,Math.min(200,view.zoom+10)):view.zoom-10,event.clientX,event.clientY);
 },{passive:false});
 // New elements are laid out for a card. On another canvas they go to its middle.
 function middle(entry){

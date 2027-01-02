@@ -10,6 +10,7 @@ if(args.Length>0&&args[0]=="lengths"){BoardRunCheck.Run();return;}
 if(args.Length>0&&args[0]=="parts"){PartSeatCheck.Run();return;}
 if(args.Length>0&&args[0]=="wood"){PlankCutCheck.Run();return;}
 if(args.Length>0&&args[0]=="words"){WordsCheck.Run();return;}
+if(args.Length>0&&args[0]=="rails"){SideRailCheck.Run();return;}
 if(args.Length>0&&args[0]=="bend"){PathBendCheck.Run();return;}
 WordsCheck.Run();
 BoatWaterlineCheck.Run();
@@ -537,6 +538,15 @@ Console.WriteLine("PASS bench model selection, cycling and stool exclusion");
         Sits(zone13.walks.Count==1,name13+" the walk falls apart "+zone13.walks.Count);
         foreach(var q13 in line13)if(q13!=line13[0]&&q13!=line13[line13.Count-1])Sits(zone13.walks[0].Count>0&&Picking.Contains(zone13.walks[0],q13),name13+" the axis leaves the walk at "+q13);
         runs13++;
+    }
+    // Swapped, the seats stand on the other side, as many of them. Where both sides have room nothing changes.
+    foreach(var line13 in lines13)foreach(float wide13 in new[]{4.2f,4.5f,5f}){
+        (int left13,int right13,ZoneLayout zone13) Side13(bool swap13)=>Seat13(new Plan{height=2,parts=new List<Part>{new Part{points=WalkPath.Outline(line13,wide13),axis=line13,pathWidth=wide13,
+            style=new Style{rim=0,seating=1,seatSpacing=4,openEntry=false,entries=new List<Opening>(),seatSwap=swap13}}}},line13,"swap "+wide13+" "+swap13);
+        var usual13=Side13(false);var other13=Side13(true);
+        if(wide13<4.6f)Sits((usual13.left13==0)!=(other13.left13==0)&&(other13.left13>3&&other13.right13==0||other13.right13>3&&other13.left13==0),"swapped "+usual13+" "+other13);
+        else Sits(usual13.left13==other13.left13&&usual13.right13==other13.right13,"a wide one stays");
+        Sits(other13.zone13.walks.Count==1,"the walk of a swapped one falls apart");
     }
     // An exit on the side with furniture moves it to the other one.
     var straight13=new List<Vector2>{new(0,0),new(40,0)};var ring13=WalkPath.Outline(straight13,4.4f);
@@ -4101,6 +4111,16 @@ MarinaScene Cove(Func<Vector2,float?> bed){
     // After loading: only what is lost is put back, never more, and nothing is moved or removed.
     Fill14();panel14.Touch();var full14=panel14.Layout;var held14=new List<HeldBoat>();long next14=1;
     foreach(var s in BoatPlan.Make(BoatIntent.Apply,"pier",held14,site14,full14).steps)held14.Add(new HeldBoat{id=next14++,owner="pier",branch=s.branch,berth=s.berth,model=s.model.key,alive=true,origin=s.origin,forward=s.forward,height=s.height});
+    {
+        // While the pier is edited only the boats of the chosen contour are hidden, and those that are about to change.
+        var still14=BoatPlan.Make(BoatIntent.Apply,"pier",held14,site14,full14);
+        foreach(string pick14 in new[]{"",held14[0].branch}){
+            var seen14=still14.Seen(pick14);
+            foreach(var h in held14)Is(seen14.Contains(h.id)==(h.branch!=pick14),"boats seen beside "+pick14);
+        }
+        var gone14=new List<HeldBoat>(held14);var odd14=gone14[0];odd14.origin+=new Vector2(1,0);gone14[0]=odd14;
+        Is(!BoatPlan.Make(BoatIntent.Apply,"pier",gone14,site14,full14).Seen("").Contains(odd14.id),"a boat that is to be moved is hidden");
+    }
     Is(held14.Count==full14.Visible&&MarinaSite.Missing(BoatPlan.Make(BoatIntent.Apply,"pier",held14,site14,full14),held14.Count,full14.Visible).Count==0,"nothing is lost");
     held14.RemoveRange(0,3);Is(MarinaSite.Missing(BoatPlan.Make(BoatIntent.Apply,"pier",held14,site14,full14),held14.Count,full14.Visible) is {Count:3} lost14&&lost14.TrueForAll(s=>s.act==BoatAct.Create),"three are lost");
     // A big pier with many models has to be laid out while the player waits for nothing.
@@ -4204,4 +4224,4 @@ MarinaScene Cove(Func<Vector2,float?> bed){
     drafts.Put(3,seven);drafts.Clear();Is(!drafts.Has(3)&&drafts.Last==KeptDrafts.New,"another city");
     Console.WriteLine("PASS kept drafts");
 }
-PontoonRest.Run();TurnBoardsCheck.Run();RightClickCheck.Run();WholeSideCheck.Run();PassageWidthCheck.Run();
+PontoonRest.Run();TurnBoardsCheck.Run();RightClickCheck.Run();WholeSideCheck.Run();PassageWidthCheck.Run();SideRailCheck.Run();

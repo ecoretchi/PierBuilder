@@ -9,6 +9,7 @@ import {fileURLToPath} from "node:url";
 import {shoot,sweep,uiStamp,gameFonts} from "./shoot.mjs";
 import {readVersion,readLogo,saveLogo,noteCards,buildCover,readCover,saveCover} from "./cover.mjs";
 import {describe,progress,runListing} from "./listing.mjs";
+import {account,openGame} from "./account.mjs";
 import {keepPicture} from "./pasted.mjs";
 const root=fileURLToPath(new URL("../../",import.meta.url)),port=Number(process.argv[2])||8770;
 const store=path.join(root,"docs","store"),layout=path.join(store,"cards.json"),editor="/tools/store-editor/index.html";
@@ -99,6 +100,11 @@ http.createServer(async(req,res)=>{
   if(url.pathname==="/api/listing"&&req.method==="POST"){
    const body=JSON.parse((await read(req)).toString("utf8"));
    return send(res,200,JSON.stringify(await runListing(body)));
+  }
+  if(url.pathname==="/api/account"&&req.method==="GET")return send(res,200,JSON.stringify(await account()));
+  if(url.pathname==="/api/account"&&req.method==="POST"){
+   await openGame();
+   return send(res,200,JSON.stringify({ok:true}));
   }
   if(url.pathname==="/api/export"&&req.method==="POST"){
    const body=JSON.parse((await read(req)).toString("utf8"));

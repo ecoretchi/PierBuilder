@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace PierBuilder
 {
-    internal enum Timber { Board, Beam, Rail, Steel }
+    internal enum Timber { Board, Beam, Rail, Steel, Side, Rubber }
 
     // A timber with a flat or sloped top and vertical sides. The top is wound for Structure.Solid: width first, then length.
     internal struct Block
@@ -35,8 +35,9 @@ namespace PierBuilder
             f=flight;s=style;block=to;half=f.width*.5f;board=Math.Min(s.thickness,.08f);
             ccw=f.along.x*f.inward.y-f.along.y*f.inward.x>0;
         }
-        // Steps, pads or a ramp with their sides and the strip over the gap. guard tells whether the deck beside the cut can carry a rail.
-        internal static void Build(Flight flight,Style style,Action<Block> to,Func<List<Vector2>,bool> guard=null){
+        // Steps, pads or a ramp with their sides and the strip over the gap. guard tells whether the deck beside the cut can carry a rail,
+        // ring is that deck: what is too narrow beside the cut is gone, see Passage.Narrow.
+        internal static void Build(Flight flight,Style style,Action<Block> to,Func<List<Vector2>,bool> guard=null,List<Vector2> ring=null){
             if(flight.bare)return;
             style=flight.Look(style);
             var shape=new FlightShape(flight,style,to);
@@ -44,7 +45,7 @@ namespace PierBuilder
             if(flight.cut==null)return;
             shape.Floor();
             shape.Corner();
-            if(flight.truss){shape.Girders();return;}
+            if(flight.truss){shape.Girders();shape.Leaves(false);return;}
             shape.Sides();
             // A sliver between a deck and the corner of a path has no room for a rail or a post.
             if(!style.rail||flight.outside&&flight.run<Sliver)return;
@@ -59,10 +60,28 @@ namespace PierBuilder
                 // The rail along the upper edge already ends in a post here. Closer than two rails to the side of the deck
                 // the deck's own rail is the guard.
                 float from=flight.Start+RailInset*2,near=sign*shape.half,far=sign*(shape.half+RailInset*4);
-                if(flight.outside||flight.run-from<.4f)continue;
-                if(guard==null||guard(shape.Area(Math.Min(near,far),Math.Max(near,far),flight.Start,flight.run)))
-                    shape.Fence(sign*(shape.half+RailInset),from,flight.run,null,_=>flight.high,0);
+                if(flight.outside)continue;
+                void Guard(float start,float d0,float d1){
+                    if(d1-d0<.4f)return;
+                    if(guard==null||guard(shape.Area(Math.Min(near,far),Math.Max(near,far),start,d1)))
+                        shape.Fence(sign*(shape.half+RailInset),d0,d1,null,_=>flight.high,0);
+                }
+                var gone=Passage.Narrow(flight,ring,sign);
+                if(gone.y<=gone.x){Guard(flight.Start,from,flight.run);continue;}
+                Guard(flight.Start,from,gone.x);Guard(gone.y,gone.y,flight.run);
+                // The deck ends across where the strip begins again.
+                if(gone.x>flight.Start+.01f)shape.Across(sign,Passage.Left(flight,ring,sign,gone.x-RailInset),gone.x-RailInset);
+                shape.Across(sign,Passage.Left(flight,ring,sign,gone.y+RailInset),gone.y+RailInset);
             }
+        }
+        // A short rail from the handrail to the rail of the side, over the end of the deck. Both of those end in posts.
+        void Across(int sign,float wide,float depth){
+            if(wide<RailInset*2)return;
+            float a=sign*(half-RailInset),b=sign*(half+wide-RailInset);
+            void Rail(float size,float height,float thick)=>
+                Box(Math.Min(a,b),Math.Max(a,b),depth-size*.5f,depth+size*.5f,f.high+height+thick,f.high+height+thick,thick,Timber.Rail,true);
+            Rail(RailWidth,s.railHeight,RailDepth);
+            if(s.railBar)Rail(.065f,s.railMid,.07f);
         }
         float Rise()=>f.pieces.Count==0||f.kind==FlightKind.Ramp?0:f.pieces[0].low-f.low;
         List<Vector2> Area(float s0,float s1,float d0,float d1)=>new List<Vector2>{f.At(s0,d0),f.At(s1,d0),f.At(s1,d1),f.At(s0,d1)};
@@ -99,13 +118,13 @@ namespace PierBuilder
             foreach(var p in f.pieces){
                 bool tread=!p.pad&&f.kind!=FlightKind.Ramp;
                 if(p.low>below+.001f)Front(p.near,p.low-board,below);
-                float deep=p.far-p.near;
+                float deep=p.far-p.near,all=deep;if(f.truss)deep-=Flight.HingeGap;
                 // Boards share the length evenly, no narrow one is left at the end.
                 int count=tread?1:Math.Max(1,(int)Math.Round((deep+s.gap)/(s.width+s.gap)));
                 float width=(deep-s.gap*(count-1))/count;
                 for(int i=0;i<count;i++){
                     float a=i*(width+s.gap),b=i==count-1?deep:a+width;
-                    Box(-inner,inner,p.near+a,p.near+b,Mathf.Lerp(p.low,p.high,a/deep),Mathf.Lerp(p.low,p.high,b/deep),board,Timber.Board,true,row++);
+                    Box(-inner,inner,p.near+a,p.near+b,Mathf.Lerp(p.low,p.high,a/all),Mathf.Lerp(p.low,p.high,b/all),board,Timber.Board,true,row++);
                 }
                 below=p.high;
             }
@@ -139,35 +158,75 @@ namespace PierBuilder
                 }
             }
         }
+        // The rubber over the joint at the foot of a gangway, one half on each side of it, so that both halves go with what they lie on.
+        internal static void Lap(Flight flight,Style style,Action<Block> to,bool deck)=>new FlightShape(flight,flight.Look(style),to).Apron(deck);
+        void Apron(bool deck){
+            const float thick=.02f,edge=.03f,reach=.2f,sunk=.03f;
+            float side=half-.075f,slope=(f.high-f.low)/f.run;
+            // Both ends run out thin, nobody stumbles over them.
+            if(deck){
+                Box(-side,side,-reach,edge-reach,f.low+.003f,f.low+thick,sunk,Timber.Rubber,true);
+                Box(-side,side,edge-reach,.01f,f.low+thick,f.low+thick,sunk,Timber.Rubber,true);
+                return;
+            }
+            float end=Math.Min(reach,f.run*.3f);
+            float Top(float d,float over)=>f.low+slope*d+over;
+            Box(-side,side,0,end-edge,Top(0,thick),Top(end-edge,thick),sunk,Timber.Rubber,true);
+            Box(-side,side,end-edge,end,Top(end-edge,thick),Top(end,.003f),sunk,Timber.Rubber,true);
+        }
         // Two steel girders carry a gangway. With rails they are as high as a rail, without them only their lower half is left.
         void Girders(){
             const float bar=.07f,high=1.05f,low=.06f;
-            float slope=(f.high-f.low)/f.run;
+            float slope=(f.high-f.low)/f.run,end=f.run-Flight.HingeGap;
             float Floor(float d)=>f.low+slope*d;
             foreach(int sign in new[]{-1,1}){
                 float side=sign*(half-bar*.5f);
                 void Bar(float size,float d0,float d1,float y0,float y1,float depth)=>
-                    Box(side-size*.5f,side+size*.5f,d0,d1,Floor(d0)+y0,Floor(d1)+y1,depth,Timber.Steel,false);
-                Bar(bar,0,f.run,low,low,.2f);
+                    Box(side-size*.5f,side+size*.5f,d0,d1,Floor(d0)+y0,Floor(d1)+y1,depth,Timber.Side,false);
+                Bar(bar,0,end,low,low,.2f);
                 if(!s.rail)continue;
-                Bar(bar,0,f.run,high,high,bar);
-                int bays=Math.Max(1,(int)Math.Round(f.run/1.1f));float bay=f.run/bays;
+                Bar(bar,0,end,high,high,bar);
+                int bays=Math.Max(1,(int)Math.Round(end/1.1f));float bay=end/bays;
                 for(int i=0;i<=bays;i++){
-                    float at=Mathf.Clamp(i*bay,bar*.5f,f.run-bar*.5f);
-                    Box(side-.025f,side+.025f,at-.025f,at+.025f,Floor(at)+high-bar,Floor(at)+high-bar,high-bar-low,Timber.Steel,false);
+                    float at=Mathf.Clamp(i*bay,bar*.5f,end-bar*.5f);
+                    Box(side-.025f,side+.025f,at-.025f,at+.025f,Floor(at)+high-bar,Floor(at)+high-bar,high-bar-low,Timber.Side,false);
                     if(i<bays)Bar(.04f,i*bay,(i+1)*bay,i%2==0?low+.02f:high-.02f,i%2==0?high-.02f:low+.02f,.05f);
                 }
             }
-            // Under the floor between them, the hinge at the top and the wheels at the foot.
-            int across=Math.Max(1,(int)Math.Round(f.run/1.5f));
+            // Under the floor between them, a beam at the top. The foot lies under the rubber.
+            int across=Math.Max(1,(int)Math.Round(end/1.5f));
             for(int i=0;i<=across;i++){
-                float at=Mathf.Clamp(f.run*i/across,.04f,f.run-.04f);
+                float at=Mathf.Clamp(end*i/across,.04f,end-.04f);
                 Box(-half+bar,half-bar,at-.03f,at+.03f,Floor(at)-board-.005f,Floor(at)-board-.005f,.08f,Timber.Steel,true);
             }
-            Box(-half,half,f.run-.06f,f.run+.06f,f.high-.01f,f.high-.01f,.12f,Timber.Steel,true);
-            foreach(int sign in new[]{-1,1}){
-                float side=sign*(half-.18f);
-                Box(side-.04f,side+.04f,.02f,.16f,f.low+.1f,f.low+.1f,.1f,Timber.Steel,false);
+            Box(-half+bar,half-bar,end-.1f,end,Floor(end-.1f)-board-.005f,Floor(end)-board-.005f,.12f,Timber.Steel,true);
+        }
+        // Width of one hinge. On a narrow gangway two of them still have to fit side by side.
+        internal static float Hinge(float width)=>Math.Min(.64f,(width-.3f)*.5f);
+        // Places of the hinges over the width of a gangway: about two metres from one to the next, never less than two of them.
+        internal static List<float> Hinges(float width){
+            float far=(width-Hinge(width))*.5f-.1f;
+            int gaps=Math.Max(1,(int)Math.Round(far*2/2f));var places=new List<float>();
+            for(int i=0;i<=gaps;i++)places.Add(-far+far*2*i/gaps);
+            return places;
+        }
+        // The plates of the hinges that are bolted to the upper deck or to the shore. They stay when the gangway turns.
+        internal static void Anchor(Flight flight,Style style,Action<Block> to)=>new FlightShape(flight,flight.Look(style),to).Leaves(true);
+        // One half of every hinge: a plate with four bolts as far as the axle. The axle goes with the gangway.
+        void Leaves(bool deck){
+            const float thick=.02f,bolt=.025f;
+            float slope=(f.high-f.low)/f.run,axle=f.Axle,begin=f.run-Flight.HingeGap,wide=Hinge(f.width);
+            // The shortest gangways are hardly longer than a plate.
+            float length=deck?.6f:Math.Min(.6f,begin*.8f);
+            float Floor(float d)=>deck?f.high:f.low+slope*d;
+            float near=deck?axle:begin-length,far=deck?f.run+length:axle;
+            foreach(float side in Hinges(f.width)){
+                Box(side-wide*.5f,side+wide*.5f,near,far,Floor(near)+thick,Floor(far)+thick,thick,Timber.Steel,false);
+                foreach(float share in new[]{.25f,.75f})foreach(int sign in new[]{-1,0,1}){
+                    float at=deck?f.run+length*share:begin-length*share,to=side+sign*wide*.36f;
+                    Box(to-bolt,to+bolt,at-bolt,at+bolt,Floor(at-bolt)+thick+bolt,Floor(at+bolt)+thick+bolt,bolt,Timber.Steel,false);
+                }
+                if(!deck)Box(side-wide*.5f-.02f,side+wide*.5f+.02f,axle-.035f,axle+.035f,f.high+.035f,f.high+.035f,.07f,Timber.Steel,true);
             }
         }
         // Top of a post under the flight, sunk a little into the beams above it.

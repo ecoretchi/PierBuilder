@@ -8,10 +8,10 @@ import {draw} from "./view.js";
 const presets=[
   {title:"Подробная панель",face:"panel-detailed",hooks:{}},
   {title:"Компактная панель",face:"panel-compact",hooks:{compact:true}},
-  {title:"Входы",face:"entrances",hooks:{},part:{css:".pb-column",n:0}},
+  {title:"Входы",face:"entrances",hooks:{sampleTab:{detailed:"Входы",compact:""}},part:{css:".pb-column",n:0}},
   {title:"Текстура",face:"texture",hooks:{},edit:state=>{state.textureEdit=4;state.textureSide="deck"}},
   {title:"Парк",face:"park",hooks:{},part:{css:".pb-costs",n:0}},
-  {title:"Марина",face:"marina",hooks:{deckFold:3},part:{css:".pb-column",n:1}},
+  {title:"Марина",face:"marina",hooks:{deckFold:3},part:{css:".pb-settings",n:0}},
   {title:"Карточка парка",card:"park",hooks:{}},
   {title:"Карточка пирса",card:"pier",hooks:{}}
 ];

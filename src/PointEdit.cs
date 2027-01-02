@@ -17,7 +17,8 @@ namespace PierBuilder
         float holdSince;
         // The hand shakes while the button goes down, movement counts only after this.
         const float ShakeTime=.1f;
-        string EditHint=>!PointsOn?Hints.Fixed:LineOf(activeContour)!=null?Hints.Bend:Hints.Edit;
+        // Nothing is wrong and nothing has to be done while the points are off, so the line stays away.
+        string EditHint=>!PointsOn?"":LineOf(activeContour)!=null?Hints.Bend:Hints.Edit;
         // A walkway as it was when its point was taken. Null: the point moves alone.
         List<Vector2> holdLine,holdOutline;
         // The contour as it was when its point was taken, for the right button.
@@ -62,6 +63,7 @@ namespace PierBuilder
             }
             // Said before the choice: a new drawing would put the hint over it.
             if(index<0&&AtEnd(ring,slot)){Status="У торца дорожки точку добавляет клик с Alt, но дорожка станет обычным контуром";return;}
+            if(ring!=activeContour)contourPick++;
             // Also for the chosen one: its look may have been changed since.
             SelectContour(ring);
             if(index<0){

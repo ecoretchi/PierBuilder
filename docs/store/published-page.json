@@ -1,11 +1,11 @@
 {
-  "at": "2027-01-01T17:22:53.788Z",
-  "version": "0.9.11",
+  "at": "2027-01-02T01:04:55.210Z",
+  "version": "0.9.12",
   "title": "Pier Builder",
   "short": "Build custom wooden piers, boardwalks, floating pontoons and marinas with configurable decking, supports, railings and pedestrian areas.",
   "long": "Pier Builder is a free-form waterfront construction tool for Cities: Skylines II. Draw a pier of any shape, set it on piles or float it on the water, and moor boats along it.\n\n**Features**\n- Draw piers of any shape and connect them with boardwalks and bridges.\n- Build floating pontoons with mooring posts, guide piles and gangways to the shore.\n- Turn a pier or a pontoon into a marina: choose the boats, their position and how full it is.\n- Customize decking, wood textures, supports, railings, benches, sun loungers and parasols.\n- Add entrances with stairs, ramps or vertical ladders, each with its own settings.\n- Create walking areas and optionally make the pier a park.\n- Edit existing piers and save your own presets.\n\nOpen the tool using the decking icon or Ctrl + Alt + P.\n\n**Recommended boats for your marina**\n\nPier Builder finds the boats from these asset packs by itself. They are optional, but they add the small and medium boats that suit a marina best:\n- Boating Package by ItsCon: https://mods.paradoxplaza.com/mods/132092/Any\n- Marina Networks and Low Tri Boats by joergeske: https://mods.paradoxplaza.com/mods/138456/Any\n\nWithout them you can still use the boats that come with the game, but most of those are large.\n\n**Please note**\n\nThis is a pre-release version. Floating pontoons are new, and some pedestrian connections and park behavior still need testing in the game. Back up your city before use.\n\n**Support development**\n\nIf you enjoy the mod and would like to support its continued development, you can buy me a coffee on Ko-fi: https://ko-fi.com/mcgeenerman\n\nThank you for your support!",
   "gameVersion": "1.7.0f1",
-  "changelog": "- Click an entrance on the pier, its stairs or its ramp, to select it together with its section. Outlines now show only under the cursor and around what is selected.\n- Change the width of a finished walkway or pontoon walkway, or turn it into a plain section and edit every point by itself.\n- Moving a point of a finished walkway bends the whole walkway and keeps its width and boards.\n- Set the ramp angle for each entrance, from 5° to 25°. A ramp that does not fit gets steeper by itself, and ramps to the ground can be up to 30 m long.\n- Set the length of the boards, the gaps at their ends and how much the lengths vary, or alternate long and short boards.\n- Two new wood textures for decks and supports, taken from the fishing piers of the game.\n- Props on a pier no longer jump aside when you rotate them, and the bulldozer removes the prop instead of the whole pier.\n- Parts of kiosks, such as chairs and counters, stand on the deck and no longer sink through it.\n- Guide piles of pontoons have rounded tops.",
+  "changelog": "- The settings are now in tabs with icons, one set for piers and one for pontoons. Selecting a section or an entrance on the pier opens its tab.\n- The marina tab shows all boat models side by side, and the furniture tab opens the layout of the sun loungers right away.\n- Gangways to pontoons hang on steel hinges, have a rubber strip at the foot and move with the pontoon. The automatic choice at a pontoon is now always a gangway.\n- Choose the colors of mooring posts, guide piles and gangway railings: eight woods and six paints.\n- Set how high pontoons ride the waves, and how fast and how far boats rock, on the PierBuilder page of the game's options. Zero stops them.\n- Right click now takes back one step at a time: the last point, then the walkway or the new section, then the selection. Right click on a selected entrance removes it.\n- Drag an entrance along its edge with the left mouse button.\n- Each section, walkway and pontoon has its own passage width. The setting on the left is for the sections you draw next.\n- On a narrow walkway one button moves the benches to the other side.\n- Stairs and ramps to a neighboring section keep their full width, also when its edge has leftover points.\n- Stairs and ramps cut into a walkway no longer leave a thin strip of deck and a second railing beside them.\n- While you edit a pier, only the boats of the selected section are hidden. Boats no longer sink when you point at them.\n- Guide piles pass through openings in the pontoon deck, with a visible gap around each pile.\n- Piers under the game's windows and buttons are no longer highlighted or opened by a click.",
   "tags": [
     "Code Mod"
   ],
@@ -19,15 +19,17 @@
       "url": "https://ko-fi.com/mcgeenerman"
     }
   ],
-  "icon": "260bfab2ac7fbec7",
+  "icon": "8af65657ff2238ff",
   "shots": [
-    "e0ca636be7b12e05",
-    "1a7fe77bf275694e",
+    "db6bdb58de4ff25d",
+    "33bdced6fcfd0850",
+    "c715c6f290c67162",
     "43a882d21ad96610",
-    "3b2601dcdc9f0d43",
-    "2b20201b89253d35",
-    "0f907827ac9e8d87",
-    "afe7a819c9e80cfe",
-    "d39b9466b501498f"
+    "502ac88fb99f6818",
+    "a4799ed0bfe55f65",
+    "17cb07a0cbde7dd0",
+    "29fa821c116ab721",
+    "48d13a80a4922912",
+    "08dc8b9333beeb39"
   ]
 }

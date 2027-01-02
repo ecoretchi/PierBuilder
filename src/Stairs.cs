@@ -300,11 +300,11 @@ namespace PierBuilder
                     var wish=Wish(plan,aim);int angle=Angle(plan,aim);if(wish==Way.Auto)wish=Facing(next,k,aim.center,out angle);
                     if(wish==Way.Ramp&&Math.Abs(contact.delta)<=Flight.FlatRise+.0001f)wish=Way.Auto;
                     var places=Places(own,next,k,aim,width);
-                    // Down to a pontoon a gangway takes the place of a ramp, all of it on the lower deck. A place chosen by the player waits for steps.
-                    bool hung=(own.floats||next.floats)&&Math.Abs(contact.delta)>Flight.FlatRise+.0001f&&(wish==Way.Ramp||wish==Way.Auto&&Math.Abs(contact.delta)>Flight.StairRise+.0001f);
+                    // A pontoon gets a gangway and nothing else, all of it on the lower deck, unless the player chose steps. A place chosen by the player waits for those.
+                    bool hung=(own.floats||next.floats)&&Math.Abs(contact.delta)>Flight.FlatRise+.0001f&&wish!=Way.Steps;
                     var ways=new List<(Way way,bool truss,float slope)>();
                     if(hung)ways.Add((Way.Ramp,true,Slope));
-                    if(wish!=Way.Ramp)ways.Add((wish,false,Slope));
+                    else if(wish!=Way.Ramp)ways.Add((wish,false,Slope));
                     else{
                         foreach(float slope in Incline.Tries(angle))ways.Add((Way.Ramp,false,slope));
                         ways.Add((Way.Steps,false,Slope));
@@ -374,7 +374,7 @@ namespace PierBuilder
                 return shut;
             }
             var wish=Wish(plan,aim);
-            if(plan.parts[aim.part].floats&&wish!=Way.Steps&&Span(plan,aim,edge,site,others,lane,free,far,level,Close,out flight)==null)return null;
+            if(plan.parts[aim.part].floats&&wish!=Way.Steps)return Span(plan,aim,edge,site,others,lane,free,far,level,Close,out flight);
             // Each angle is tried before the path and inside the pier.
             string why=null;
             foreach(var shapes in Groups(rise,wish,Angle(plan,aim))){
@@ -639,7 +639,7 @@ namespace PierBuilder
         // Down to the land, when all of the floor in front of the stairs is dry.
         static void Down(Plan plan,Aim aim,int edge,Site site,List<Flight> others){
             bool floats=plan.parts[aim.part].floats&&site?.ground!=null&&site.dry!=null&&Room(plan,aim),steps=floats&&Wish(plan,aim)==Way.Steps;
-            if(floats&&!steps&&Ashore(plan,aim,edge,site,others)==null)return;
+            if(floats&&!steps){string no=Ashore(plan,aim,edge,site,others);if(no!=null)aim.reason=aim.reason??no;return;}
             string why=Descend(plan,aim,edge,site,others);
             if(why!=null&&steps&&Ashore(plan,aim,edge,site,others)==null)return;
             if(why!=null)aim.reason=aim.reason??why;

@@ -93,6 +93,10 @@ namespace PierBuilder
         internal bool truss;
         // Metres of run per metre of rise a gangway has at least.
         internal const int Steep=3;
+        // Its boards end this far from the upper deck, and hinges reach over the gap. People walk on as if it were floor.
+        internal const float HingeGap=.15f;
+        // Where the axle of the hinges lies.
+        internal float Axle=>run-HingeGap*.5f;
         // The corner between the end of the floor and such a path, at the height of the outer end.
         internal List<Vector2> wedge;
         // Ends of the opening in the far contour of a bridge over a gap, null for every other flight. slack: how much further

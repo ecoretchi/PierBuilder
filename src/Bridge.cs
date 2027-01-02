@@ -98,7 +98,9 @@ namespace PierBuilder
                         trial.Land(back?edge:bank.edge,back?new List<Vector2>{aim.At(-half,0),aim.At(half,0)}:shore,back?0:most-free,back);
                         if(!back&&most-free>=.03f)trial.wedge=new List<Vector2>{aim.At(-half,free),aim.At(half,free),left>right?shore[0]:shore[1]};
                         if(Meets(trial,others)==null){flight=trial;return null;}
-                    }
+                        why=why??"Проход пересекается с соседним";
+                    }else why=why??"Трап не помещается на понтоне";
+                    continue;
                 }
                 // Over the gap, else inside the own contour, else inside the other one when the two sides are parallel.
                 foreach(var shapes in groups)for(int place=0;place<3;place++)foreach(float steepness in shapes){

@@ -10,9 +10,9 @@ const tell=title=>named(title).props.onMouseEnter(),hush=title=>named(title).pro
 assert.ok(!said().includes("pb-door"),"no entrances section until the game sends them");
 game.state.doors=[{kind:"stairs",note:null,rise:1.2,width:4,way:0,on:false},{kind:"ramp",note:null,rise:2.44,width:3,way:2,on:false},{kind:"none",note:"Под выходом вода",rise:0,width:4,way:0,on:false},{kind:"stairs",note:"Пандус не помещается",rise:3,width:2,way:2,on:false}];
 assert.ok(!said().includes("pb-doorset"),"settings stay closed until an entrance is picked");
-const fold=all().find(b=>b.props.title==="Входы"&&String(b.props.className).includes("pb-fold"));
-assert.ok(fold.props.className.includes("pb-foldopen")&&!said().includes("pb-stylewrap"),"the templates start folded once there are entrances");
-fold.props.onMouseEnter();assert.ok(said().includes("Входы выбранного контура. Клик — настройки"),"the heading explains the section");fold.props.onMouseLeave();
+const tab=all().find(b=>b.props.title==="Входы"&&String(b.props.className).includes("pb-tab"));
+tab.props.onClick();assert.ok(!said().includes("pb-stylewrap"),"the presets are another tab");
+tab.props.onMouseEnter();assert.ok(said().includes("Входы выбранного контура. Клик — настройки"),"the heading explains the section");tab.props.onMouseLeave();
 named("Вход 2").props.onClick();assert.equal(game.events.at(-1),"door:1");
 game.state.doors[1].on=true;
 assert.ok(said().includes("Пандус · перепад 2,4 м")&&named("Вход 2: пандус").props.className.includes("pb5-active")&&!named("Вход 2: авто").props.className.includes("pb5-active"));
@@ -41,7 +41,7 @@ game.state.doors[1].angle=14;assert.ok(said().includes("doorAngle:1")&&said().in
 game.state.doors[1].way=0;assert.ok(!said().includes("doorAngle"),"only for a ramp that was asked for");
 Object.assign(game.state.doors[1],{way:2,angle:0});assert.ok(!said().includes("doorAngle"),"a gangway has no angle");delete game.state.doors[1].angle;
 const tick=()=>named("Выбирать несколько входов");assert.ok(!tick().props.className.includes("pb-ticked"),"one entrance at a time by default");
-let stopped=false;tick().props.onClick({stopPropagation(){stopped=true}});assert.equal(game.events.at(-1),"doorsMany");assert.ok(stopped,"the tick does not fold the section");
+let stopped=false;tick().props.onClick({stopPropagation(){stopped=true}});assert.equal(game.events.at(-1),"doorsMany");assert.ok(stopped,"the tick is alone in its click");
 game.state.doorsMany=true;assert.ok(tick().props.className.includes("pb-ticked"));delete game.state.doorsMany;
 game.state.doors[3].on=true;
 assert.ok(said().includes("Входы 2, 4")&&named("Входы 2, 4: пандус").props.className.includes("pb5-active")&&said().includes("ширина разная"),"what the chosen entrances share is lit");
@@ -49,13 +49,13 @@ named("Входы 2, 4: авто").props.onClick();assert.equal(game.events.at(-
 game.state.doors[3].way=0;assert.ok([0,1,2,3].every(k=>!named("Входы 2, 4: "+["авто","ступени","пандус","лестница"][k]).props.className.includes("pb5-active")),"different ways light nothing");
 game.state.doors[3].way=2;game.state.doors[3].on=false;
 named("Удалить вход 3").props.onClick();assert.equal(game.events.at(-1),"removeDoor:2");
-game.state.doors[1].on=false;game.state.doors[2].on=true;assert.ok(said().includes("Перехода нет")&&!said().includes("под выходом вода"),"the settings give no reasons");tell("Вход 3");assert.ok(said().includes("Перехода нет · под выходом вода"),"the hint over the panel says why nothing is built");hush("Вход 3");
+game.state.doors[1].on=false;game.state.doors[2].on=true;assert.ok(said().includes("Перехода нет")&&said().includes("pb-caution")&&said().includes("Под выходом вода"),"the reason stands on orange");tell("Вход 3");assert.ok(said().includes("Перехода нет · под выходом вода"),"the hint over the panel says why nothing is built");hush("Вход 3");
 game.state.doors[2].on=false;game.state.doors[3].on=true;assert.ok(said().includes("Ступени · перепад 3 м")&&!said().includes("пандус не помещается"));tell("Вход 4");assert.ok(said().includes("Ступени · перепад 3 м · пандус не помещается"));hush("Вход 4");
 game.state.doors[3].on=false;game.state.doors[2]={kind:"ladder",note:"Жители по ней не ходят",rise:1.9,width:4,way:0,on:true};
 assert.ok(said().includes("Вертикальная лестница · перепад 1,9 м")&&!said().includes("жители по ней не ходят"));tell("Вход 3");assert.ok(said().includes("Вертикальная лестница · перепад 1,9 м · жители по ней не ходят"));hush("Вход 3");
 for(const name of ["doorStairs","doorRamp","doorLadder"])assert.ok(said().includes("/"+name+".svg"),"the picture shows what is built: "+name);
 for(const name of ["doorStairs","doorRamp","doorLadder","doorFlat","doorNone"])assert.match(readFileSync(new URL("../../images/pierbuilder/"+name+".svg",import.meta.url),"utf8"),/viewBox="0 0 96 96"/,"square, the game stretches the rest");
 named("Новый вход").props.onClick();assert.equal(game.events.at(-1),"addDoor");
-assert.equal(all().filter(b=>b.props.className==="pb-contourtrash").length,2,"contours keep their own trash buttons");
-game.state.doors=[];assert.ok(named("Новый вход")&&!said().includes("pb-doorset"),"a contour without entrances still offers the plus");
+named("Понтоны и контуры").props.onClick();assert.equal(all().filter(b=>b.props.className==="pb-contourtrash").length,2,"contours keep their own trash buttons");
+tab.props.onClick();game.state.doors=[];assert.ok(named("Новый вход")&&!said().includes("pb-doorset"),"a contour without entrances still offers the plus");
 console.log("PASS entrances: one and several, ways, rails, shifts");

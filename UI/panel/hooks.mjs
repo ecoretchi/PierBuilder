@@ -22,6 +22,7 @@ export function usePanel(t){
  const railBox=R.useRef(null);
  const [railRoom,setRailRoom]=R.useState(278);
  const [compact,setCompact]=R.useState(false);
+ // The open tab of the second column in the detailed view, by the number of its section.
  const [deckFold,setDeckFold]=R.useState(0);
  const [textureTip,setTextureTip]=R.useState("");
  const [textureTipSide,setTextureTipSide]=R.useState("");
@@ -30,17 +31,27 @@ export function usePanel(t){
  const [railTintOpen,setRailTintOpen]=R.useState(false);
  const railTintBox=R.useRef(null);
  const railTintKey=R.useRef(null);
- // Closed sections of the first column. They open and close on their own, unlike those of the second.
- // The compact view keeps its own: the templates and the preview start closed there, and the preview is never open together with another section.
- const [sampleShut,setSampleShut]=R.useState(["compact:Пресеты","compact:Preview"]);
- // Opening one section folds those that give way to it: the entrances and the templates never stand open together.
- const openSample=title=>setSampleShut(shut=>{
-  const view=compact?"compact:":"",rest=title==="Preview"?["Понтоны и контуры","Входы","Пресеты"]:[...(title==="Входы"?["Пресеты"]:title==="Пресеты"?["Входы"]:[]),...(compact?["Preview"]:[])];
-  // The entrances stand under the contours, so these open with them.
-  const own=title==="Входы"?[title,"Понтоны и контуры"]:[title];
-  return [...new Set([...shut.filter(item=>!own.some(name=>item===view+name)),...rest.map(item=>view+item)])];
- });
- // An entrance picked on the pier itself shows its settings, even from under the open templates.
+ // Which colour of the pontoon is being chosen, by the name of its value. A click anywhere else ends it.
+ const [coatOpen,setCoatOpen]=R.useState("");
+ const coatBox=R.useRef(null);
+ R.useEffect(()=>{
+   if(!coatOpen)return;
+   const hide=e=>{const box=coatBox.current;if(!box||!box.contains||!box.contains(e.target))setCoatOpen("")};
+   window.addEventListener("mousedown",hide);
+   return ()=>window.removeEventListener("mousedown",hide);
+ },[coatOpen]);
+ // The open tab of the first column, empty for its first one. Each view keeps its own.
+ const [sampleTab,setSampleTab]=R.useState({detailed:"",compact:""});
+ const openSample=title=>setSampleTab(tabs=>({...tabs,[compact?"compact":"detailed"]:title}));
+ // A contour picked on the pier itself shows the contours. The game counts the picks, and the first number only says where the count stands.
+ const contourPick=R.useRef(null);
+ R.useEffect(()=>{
+  const now=t.contourPick,was=contourPick.current;
+  if(!Number.isFinite(now))return;
+  contourPick.current=now;
+  if(was!==null&&now!==was)openSample("Понтоны и контуры");
+ },[t.contourPick]);
+ // An entrance picked there shows its settings in the same way.
  const pickedDoors=(t.doors||[]).map((item,i)=>item.on?i:"").join(" ").trim();
  R.useEffect(()=>{if(pickedDoors)openSample("Входы")},[pickedDoors]);
  R.useEffect(()=>()=>{if(railDrag.current)railDrag.current()},[]);
@@ -66,6 +77,6 @@ export function usePanel(t){
  },[railTintOpen]);
  return {hint,setHint,tip,setTip,boardPick,setBoardPick,nameDraft,setNameDraft,renaming,setRenaming,textureFocus,nameFocus,railFilter,setRailFilter,railScroll,
   setRailScroll,railOpen,setRailOpen,loungeOpen,setLoungeOpen,boatSize,setBoatSize,railDrag,railBox,railRoom,compact,setCompact,deckFold,setDeckFold,
-  textureTip,setTextureTip,textureTipSide,setTextureTipSide,textureMapTint,setTextureMapTint,railTintOpen,setRailTintOpen,railTintBox,railTintKey,
-  sampleShut,setSampleShut,openSample};
+  textureTip,setTextureTip,textureTipSide,setTextureTipSide,textureMapTint,setTextureMapTint,railTintOpen,setRailTintOpen,railTintBox,railTintKey,coatOpen,setCoatOpen,coatBox,
+  sampleTab,openSample};
 }

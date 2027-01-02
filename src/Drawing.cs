@@ -68,7 +68,7 @@ namespace PierBuilder
         protected override JobHandle OnUpdate(JobHandle deps){
             var k=Keyboard.current;var mouse=Mouse.current;
             if(!Ready||!Active||k==null||mouse==null||!Init())return deps;
-            overBerth=null;ClearHover();
+            overBerth=null;ClearHover();SeeBoats();
             if(confirming){
                 if(removeNow||k.escapeKey.wasPressedThisFrame||mouse.rightButton.wasPressedThisFrame)ResolveRemoval(removeNow);
                 return deps;

@@ -4,7 +4,7 @@ import {h,say,dec} from "./words.mjs";
 import {railLook} from "./railmap.mjs";
 import {tileSteps,PierSlider} from "./slider.mjs";
 export function kitPart(p){
- const {s,setHint,compact,t,deckFold,setDeckFold}=p;
+ const {s,setHint,compact,t}=p;
  const mute=(off,...items)=>div(off?"pb-muted":"pb-enabled",...items);
  const flag=(key,title,before)=>h("button",{className:"pb-setting pb-switchrow",onClick:()=>{before?.();send(key)}},
      caption(key==="park"?"tree":key==="twoBoards"?"wood":key,title),div("pb-switch"+(s[key]?" pb-on":""),div("pb-ball")));
@@ -67,20 +67,21 @@ export function kitPart(p){
  const liftStepKey=()=>h("button",{className:"pb5-button pb-liftstep",title:liftTitle,onClick:()=>send("liftStep"),
    onMouseEnter:()=>setHint("Шаг подъёма · нажмите для смены"),onMouseLeave:()=>setHint("")},
    ...stepBars(liftStep,[5,10,25,50,100,200]),div("pb-increment",meters(liftStep)));
- const foldTips={"Входы":"Входы выбранного контура. Клик — настройки входа, «+» — новый вход"};
- const foldHead=(title,open,toggle,headClass,aside)=>h("div",{className:"pb-foldhead"+(headClass?" "+headClass:""),onClick:toggle},
-   h("button",{className:"pb-fold"+(open?" pb-foldopen":""),title:title,
-     onMouseEnter:()=>setHint(foldTips[title]||title),onMouseLeave:()=>setHint(""),
-     onClick:e=>{e?.stopPropagation?.();toggle()}},
-     h("span",{className:"pb-foldmark"}),title),
-   aside);
- const fold=(index,title,aside,headClass,...body)=>{
-   const heading=div("pb-heading"+(headClass?" "+headClass:""),title);
-   if(compact)return [title&&(aside?line(heading,aside):heading),...body];
-   const open=deckFold===index;
-   const toggle=()=>setDeckFold(open?-1:index);
-   return [foldHead(title,open,toggle,headClass,aside?h("div",{className:"pb-foldaside",onClick:e=>e?.stopPropagation?.()},aside):null),
-     open?div("pb-foldbody",...body):null];
+ const tabTips={"Входы":"Входы выбранного контура. Клик — настройки входа, «+» — новый вход"};
+ // The sections of a column as tabs: every one is a picture, the open one also has its name and its own keys.
+ // A tab that is gone, as the piles are at a pontoon, gives way to the first one and comes back with its contour.
+ const tabbed=(sections,chosen,choose)=>{
+   const list=sections.filter(Boolean),open=list.find(item=>item.id===chosen)||list[0];
+   return {open,strip:div("pb-tabs",...list.map(item=>h("div",{key:item.id,className:"pb-tabplate"+(item===open?" pb-tabopen":"")},
+     h("button",{title:item.title,className:"pb-tab"+(item===open?" pb-tabon":""),onClick:()=>{if(item!==open)choose(item.id)},
+       onMouseEnter:()=>setHint(tabTips[item.title]||item.title),onMouseLeave:()=>setHint("")},icon(item.glyph+(item===open?"-accent":""),18),item===open&&h("span",null,item.title)),
+     item===open&&item.aside&&div("pb-tabaside",item.aside))))};
  };
- return {mute,flag,shownOf,compactSteps,cycle,number,money,detail,meters,liftStep,stepBars,liftStepKey,foldHead,fold};
+ // A section of the second column: a tab in the detailed view, a heading with its settings in the compact one.
+ const section=(id,title,glyph,aside,headClass,...body)=>{
+   if(!compact)return {id,title,glyph,aside,body};
+   const heading=div("pb-heading"+(headClass?" "+headClass:""),title);
+   return [title&&(aside?line(heading,aside):heading),...body];
+ };
+ return {mute,flag,shownOf,compactSteps,cycle,number,money,detail,meters,liftStep,stepBars,liftStepKey,tabbed,section};
 }

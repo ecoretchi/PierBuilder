@@ -4,6 +4,7 @@ import {stage} from "./dom.js";
 import {openLayer} from "./uilive.js";
 import {draw} from "./view.js";
 import {snapGrid,rememberSize,resizeEntry} from "./resize.js";
+import {boundsOf} from "./turn.js";
 
 let drag=null,band=null;
 function stagePoint(event){
@@ -29,8 +30,8 @@ function paintBand(){
 function hitsBand(box){
   return card().items.filter(entry=>{
     if(entry.hidden||entry.locked)return false;
-    const left=entry.x*view.scale,top=entry.y*view.scale,right=left+entry.w*view.scale,bottom=top+entry.h*view.scale;
-    return left<box.r&&right>box.l&&top<box.b&&bottom>box.t;
+    const {l,t,r,b}=boundsOf(entry),scale=view.scale;
+    return l*scale<box.r&&r*scale>box.l&&t*scale<box.b&&b*scale>box.t;
   }).map(entry=>entry.id);
 }
 const around=document.querySelector(".stagewrap");

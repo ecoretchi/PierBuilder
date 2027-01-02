@@ -3,7 +3,7 @@ const state={
   pontoons:true,pierFurniture:true,
   ready:true,active:true,editing:true,editNodes:false,drawing:false,placing:false,count:8,area:463.3,height:4,piles:18,benches:4,seats:6,
   grid:true,lengthStep:1,pathMode:false,walkway:true,turnBoards:true,pathWidth:2.4,walkWidth:5,lineWidth:3,liftCm:0,liftStep:50,
-  status:"Контур закреплён. Можно менять параметры пирса",
+  status:"",
   // An example of a park bill, seen once "Парк" is on. The settings do not change it.
   price:20970,due:5920,deckCost:17632,railCost:3098,furnitureCost:240,upkeep:3700,
   attraction:1,leisure:1,wellbeing:1,coverage:250,capacity:100,
@@ -22,7 +22,7 @@ const state={
     {name:"Пресет 5",color:6,color2:1,color3:2,twoBoards:true,threeBoards:true}
   ],
   style:{
-    overWater:.35,moorPosts:true,guidePiles:true,pileHeight:2,moorStep:5,moorHeight:.6,loungers:1,loungerLayout:0,loungerStep:2.5,loungerRows:3,loungerTurn:0,loungerNoise:0,loungerShift:0,loungerGap:0,loungerEdge:false,parasols:true,parasolKinds:1,posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
+    overWater:.35,moorPosts:true,guidePiles:true,pileHeight:2,moorColor:-1,pileColor:-1,gangColor:-1,moorStep:5,moorHeight:.6,loungers:1,loungerLayout:0,loungerStep:2.5,loungerRows:3,loungerTurn:0,loungerNoise:0,loungerShift:0,loungerGap:0,loungerEdge:false,parasols:true,parasolKinds:1,posts:true,braces:true,tone:-30,shade:100,shade2:100,shade3:100,width:.85,rim:.8,gap:.04,thickness:.18,diameter:.34,spacing:5,
     color:1,color2:1,color3:1,twoBoards:false,threeBoards:false,variation:true,randomShades:false,boardLength:4,boardEnds:.005,boardShortFrom:.05,boardShortTo:.2,boardChance:30,boardMix:false,boardTurn:false,textureTurn:false,textureGrain:4,textureKnots:5,textureKnotSize:3,textureNoise:3,textureWave:3,textureSharp:3,texturePhoto:0,textureScale:1,textureColor:true,rail:true,railCross:false,railParts:true,railBar:true,railBaluster:false,railV:false,railFence:"custom",
     railHeight:1.05,railMid:.504,railStep:2,railPostStep:2.2,openEntry:true,entryWidth:4,climb:0,seating:1,randomSeats:true,seatSpacing:5,
     skipChance:25,park:false,walkWidth:5,tileSize:50,braceHeight:2.4,attraction:1,leisure:0,wellbeing:0,coverage:0,capacity:0,
@@ -125,7 +125,7 @@ window["cs2/api"]={
     else if(command==="turnBoards")state.turnBoards=!state.turnBoards;
     else if(command==="guidePiles")style.guidePiles=!style.guidePiles;
     else if(command==="moorPosts")style.moorPosts=!style.moorPosts;
-    else if((parts[0]==="moorStep"||parts[0]==="moorHeight"||parts[0]==="pileHeight")&&Number.isFinite(num))style[parts[0]]=num;
+    else if((parts[0]==="moorStep"||parts[0]==="moorHeight"||parts[0]==="moorColor"||parts[0]==="pileColor"||parts[0]==="gangColor"||parts[0]==="pileHeight")&&Number.isFinite(num))style[parts[0]]=num;
     else if(parts[0]==="overWater"&&Number.isFinite(num))style.overWater=num;
     else if(command==="addBoard"){if(!style.twoBoards){style.twoBoards=true;style.color2=style.color;style.color3=style.color;}else if(!style.threeBoards){style.threeBoards=true;style.color3=style.color2;}}
     else if(command==="dropBoard"){if(style.threeBoards){style.threeBoards=false;style.color3=style.color2;}else if(style.twoBoards){style.twoBoards=false;style.color2=style.color;style.color3=style.color;}}
@@ -211,6 +211,7 @@ window["cs2/api"]={
     else if(command==="rail")style.rail=!style.rail;
     else if(command==="posts")style.posts=!style.posts;
     else if(command==="braces")style.braces=!style.braces;
+    else if(command==="seatSwap")style.seatSwap=!style.seatSwap;
     else if(command==="randomSeats")style.randomSeats=!style.randomSeats;
     else if(command==="park")style.park=!style.park;
     else if(command==="path"){state.placing=false;state.pathMode=!state.pathMode;if(state.pathMode)state.drawing=true;}
@@ -264,7 +265,7 @@ window["cs2/api"]={
   }
 };
 window["cs2/ui"]={FloatingButton:"button"};
-const mod=await import("/UI/PierBuilder.mjs?v=card73");
+const mod=await import("/UI/PierBuilder.mjs?v=card75");
 const slots={};
 mod.default({append:(name,component)=>{slots[name]=component;}});
 const root=ReactDOM.createRoot(document.getElementById("root"));

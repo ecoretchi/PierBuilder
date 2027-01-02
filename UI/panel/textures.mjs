@@ -61,7 +61,7 @@ export function texturesPart(p){
  const textureTab=side=>!!editCard&&(t.textureSide==="post"?!!s.posts&&side==="post":side==="deck");
  const textureBlock=(side,slot,turn)=>
    // While its settings are open the row is a tab of that window: one outline goes around both.
-   h("div",{className:"pb-textureblock"+(textureTab(side)?" pb-texturetab":"")},textureTab(side)&&div("pb-textureedge"),textureRow(side,slot,turn),
+   h("div",{className:"pb-textureblock"+(textureTab(side)?" pb-texturetab":"")},textureTab(side)&&div("pb-textureedge",div("pb-edgegap")),textureRow(side,slot,turn),
      textureTip&&textureTipSide===side&&h("div",{className:"pb-texturetip"+(textureTip.gen?" pb-texturetipgen":""),style:{left:(textureTip.left||0)+"rem"}},h("img",{src:textureTip.src,alt:"",className:textureTip.color?"pb-texturecolor":""})));
  const editPosts=t.textureSide==="post";
  const textureMap=editCard&&woodMap(editCard,textureMapTint?textureTint(editPosts?"post":"deck"):null);

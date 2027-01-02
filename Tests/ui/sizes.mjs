@@ -30,9 +30,7 @@ assert.ok(css.includes(".pb-railmap { position:relative; width:118rem;")&&css.in
 assert.ok(css.includes("linear-gradient(180deg,#9aafc0,#6a8296)"),"the rail preview background is a blue-gray gradient");
 assert.ok(css.includes(".pb-railtintbtn { flex:0 0 auto; justify-content:center; width:28rem; height:28rem;")&&css.includes(".pb-woodquad > div { width:10rem; height:10rem; }"),"compact rail color is one icon as large as the rail buttons");
 assert.ok(!css.includes(".pb-railwin pb-texturewin"),"generator window is no longer a floating rail overlay");
-assert.ok(css.includes(".pb-foldhead { display:flex;")&&css.includes("width:100%; min-height:28rem; cursor:pointer;"),"accordion header is clickable across its full width");
-assert.ok(css.includes(".pb-foldhead:hover { background-color:#1a2530; }"),"accordion header darkens slightly on hover");
-assert.ok(css.includes(".pb-fold { display:flex;")&&css.includes("flex:1 1 auto;"),"accordion title fills the header beside the turn button");
+assert.ok(/\.pb-tabs \{ position:absolute;[^}]*top:-30rem;/.test(css)&&!/\.pb-tabs \{[^}]*background/.test(css)&&/> \.pb-rise \{ margin-top:-30rem;/.test(css),"the tabs stand on a step with nothing behind them, the columns without tabs reach over it");
 assert.ok(!css.includes(":not(")&&!/#[0-9a-f]+ [\d.]+(rem|%)? [\d.]+(rem|%)/.test(css),"the game knows neither :not() nor a gradient color with two positions");
 assert.ok(css.includes(".pb-textureline > .pb-boardturn { flex:0 0 auto;")&&/\.pb-texturerow \{[^}]*flex:1 1 0;/.test(css),"texture turn stays on the right of the texture row");
 assert.ok(css.includes(".pb-costs { width:312rem;"),"park card fits the zone hint and aligned sliders");

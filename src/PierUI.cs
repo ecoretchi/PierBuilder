@@ -62,6 +62,8 @@ namespace PierBuilder
             public RailChoice[] railTypes;
             public int deleteContour;
             public ContourMark[] contours;
+            // Grows with every contour chosen on the pier itself.
+            public int contourPick;
             // The panel offers the choice between piles and a pontoon. addingKind is that of the contour being drawn.
             public bool pontoons=true;public string addingKind;
             public bool adding,doorsMany;public DoorMark[] doors;
@@ -268,7 +270,7 @@ namespace PierBuilder
                 selected=selected?.Id??0,count=selected?.Plan.Nodes()??NodeTotal,
                 area=selected?.Area??quote.area,height=clearLow,heightTop=clearHigh,
                 status=Line,alarm=Hints.Alarm(Line),surface=SurfaceStatus(),style=selected?.Style??style,railTypes=RailChoices(),styles=woodStyles.ToArray(),woodNames=woodNames,makingStyle=makingStyle,styleSlot=woodSlot,readyWood=readyWood,namingKind=namingKind,namingIndex=namingIndex,
-                deleteContour=removingContour+1,contours=marks,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding||pathMode&&drawFloat,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,walkWidth=walkWidth,lineWidth=LineWidth(),lineLost=LineLost(),walkway=Walkway,turnBoards=Turning,
+                deleteContour=removingContour+1,contours=marks,contourPick=contourPick,addingKind=selected==null&&Starting?drawFloat?"pontoon":"piles":null,adding=Adding||pathMode&&drawFloat,doors=Doors(),doorsMany=doorPick.Many,pathMode=pathMode,pathWidth=pathWidth,walkWidth=walkWidth,lineWidth=LineWidth(),lineLost=LineLost(),walkway=Walkway,turnBoards=Turning,
                 textures=TextureCardsForUi(),textureEdit=textureEdit,textureSide=textureSide,
                 marina=selected==null?MarinaNow()?.State():null
             });
@@ -510,6 +512,7 @@ namespace PierBuilder
                 case "entryWidth":NextDoors(look=>look.entryWidth=Style.FitDoor(v));break;
                 case "climb":NextDoors(look=>look.climb=Mathf.Clamp(Mathf.RoundToInt(v),0,3));break;
                 case "seating":if(v==1||v==2||v==4||v==8)style.seating^=(int)v;break;
+                case "seatSwap":style.seatSwap=!style.seatSwap;break;
                 case "randomSeats":
                     style.randomSeats=!style.randomSeats;
                     if(style.randomSeats)style.furnitureSeed=System.Environment.TickCount;
@@ -533,6 +536,9 @@ namespace PierBuilder
                 case "parasols":if(v==1||v==2||v==4){style.Ensure();style.parasolKinds^=(int)v;style.parasols=style.parasolKinds!=0;}break;
                 case "moorStep":style.moorStep=Afloat.FitStep(v);break;
                 case "moorHeight":style.moorHeight=Afloat.FitHeight(v);break;
+                case "moorColor":style.moorColor=Style.FitCoat((int)v);break;
+                case "pileColor":style.pileColor=Style.FitCoat((int)v);break;
+                case "gangColor":style.gangColor=Style.FitCoat((int)v);break;
                 case "pileHeight":style.pileHeight=Afloat.FitPile(v);break;
                 case "loungers":if(v==1||v==2||v==4)style.loungers^=(int)v;break;
                 case "loungerLayout":style.loungerLayout=v>=1?2:0;style.Ensure();break;

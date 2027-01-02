@@ -28,7 +28,7 @@ Every `.jpg` directly in `docs/store/` becomes a screenshot, sorted by file name
    .\tools\Publish.ps1 -Publish
    ```
 
-4. Sign in using the publisher's interactive Paradox login if requested. Do not put account credentials in the script, project, or command line.
+4. The publisher uses the Paradox login saved by the game. “You were not logged in before” means there is none: start the game, sign in to Paradox in its main menu, close the game and send again. The window of Paradox Mods in the editor shows whether there is a login and has a button that starts the game. Do not put account credentials in the script, project, or command line.
 5. Copy the assigned numeric mod ID into `<ModId Value="" />` in the repository's `Properties/PublishConfiguration.xml`. Keep that ID for all future releases.
 6. Open [Paradox Mods](https://mods.paradoxplaza.com/), review the listing and change visibility from Hidden to Public when ready. Skyve will discover the public listing through its Paradox Mods integration; there is no separate Skyve upload.
 

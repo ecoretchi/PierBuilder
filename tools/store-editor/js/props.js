@@ -16,6 +16,7 @@ import {nameOf,ownName,typeOf} from "./layers.js";
 import {know,saveInside} from "./images.js";
 import {snapGrid,fitActual,rememberSize,cancelSize} from "./resize.js";
 import {openPicker,setBackground} from "./picker.js";
+import {canTurn,turnOf,wrapTurn} from "./turn.js";
 
 const fonts=["Segoe UI","Calibri","Arial","Tahoma","Verdana","Trebuchet MS","Georgia","Times New Roman","Cambria","Consolas","Impact"];
 // The settings of a tool that is off are shown as they will be once it is on.
@@ -62,6 +63,8 @@ const blurPart=entry=>{
       ${hasFill(entry)?'<div class="note">Видно, пока прозрачность цвета меньше 100%.</div>':""}
       ${fadePart(entry)}`});
 };
+const alphaName=entry=>`Прозрачность ${Math.round((entry.alpha??1)*100)}%`;
+const alphaField=entry=>`<label data-caption="alpha">${alphaName(entry)}</label><input data-item="alpha" type="range" min="0" max="100" value="${Math.round((entry.alpha??1)*100)}">`;
 const edgy=entry=>!entry.light;
 function strokeFields(look,shared){
   const prefix=shared?"data-stroke":"data-item";
@@ -118,7 +121,8 @@ function fillProps(){
       <div class="row"><div><label>Размер</label><input data-item="size" type="number" min="10" max="160" value="${entry.size}"></div>
       <div><label>Насыщенность</label><input data-item="weight" type="number" min="400" max="900" step="100" value="${entry.weight}"></div></div>
       ${alignPart([entry])}
-      <label>Цвет</label><button class="palette" data-pick="color" title="Палитра" style="background:${entry.color}"></button>`)}
+      <label>Цвет</label><button class="palette" data-pick="color" title="Палитра" style="background:${entry.color}"></button>
+      ${alphaField(entry)}`)}
       ${place(entry)}
       ${edgePart(entry)}
       ${effectPart(entry)}`;
@@ -135,7 +139,8 @@ function fillProps(){
       <label data-caption="gap">Между ${entry.gap??8}</label><input data-item="gap" type="range" min="0" max="48" value="${entry.gap??8}">
       ${alignPart([entry])}
       <div class="row"><div><label>Цвет</label><button class="palette" data-pick="color" title="Палитра" style="background:${entry.color}"></button></div>
-      <div><label>Строка</label><button class="palette" data-pick="lineColor" title="Палитра" style="background:${entry.lineColor||"#d5ecf7"}"></button></div></div>`)}
+      <div><label>Строка</label><button class="palette" data-pick="lineColor" title="Палитра" style="background:${entry.lineColor||"#d5ecf7"}"></button></div></div>
+      ${alphaField(entry)}`)}
       ${place(entry)}
       ${edgePart(entry)}
       ${effectPart(entry)}`;
@@ -196,9 +201,12 @@ function fillProps(){
     ${edgePart(entry)}
       ${effectPart(entry)}`;
 }
+// The slider for the eye, the number for an exact angle. Both hold the same.
+const turnFields=entry=>`<label title="По часовой стрелке, вокруг середины текста">Поворот, °</label>
+    <div class="row turnrow"><input data-item="turn" type="range" min="-180" max="180" value="${turnOf(entry)}" aria-label="Поворот"><input data-item="turn" type="number" step="1" value="${turnOf(entry)}" aria-label="Поворот в градусах"></div>`;
 function place(entry){
   return groupPart("place","Положение и размер",`<div class="row"><div><label>X</label><input data-item="x" type="number" value="${Math.round(entry.x)}"></div><div><label>Y</label><input data-item="y" type="number" value="${Math.round(entry.y)}"></div></div>
-    <div class="row"><div><label>Ширина</label><input data-item="w" type="number" value="${Math.round(entry.w)}"></div><div><label>Высота</label><input data-item="h" type="number" value="${Math.round(entry.h)}"></div></div>`);
+    <div class="row"><div><label>Ширина</label><input data-item="w" type="number" value="${Math.round(entry.w)}"></div><div><label>Высота</label><input data-item="h" type="number" value="${Math.round(entry.h)}"></div></div>${canTurn(entry)?turnFields(entry):""}`);
 }
 // Width and height typed by hand. Proportions come from the moment the field was entered, not from each digit.
 const least={w:1,h:1};
@@ -224,6 +232,7 @@ document.getElementById("props").addEventListener("keydown",event=>{
 document.getElementById("props").onchange=event=>{
   if("layername" in event.target.dataset&&item()){event.target.value=nameOf(item());return}
   const field=event.target,key=field.dataset.item;
+  if(key==="turn"&&item()){field.value=turnOf(item());return}
   if(!typed||!least[key]||typed.entry!==item())return;
   const start=key==="w"?typed.entry.x:typed.entry.y;
   let value=Number(field.value)||typed.entry[key];
@@ -328,6 +337,12 @@ document.getElementById("props").oninput=event=>{
     return;
   }
   if(least[key]){if(typed?.entry===entry)typeSize(field);return}
+  if(key==="turn"){
+    entry.turn=wrapTurn(field.value);
+    for(const one of document.querySelectorAll('#props [data-item="turn"]'))if(one!==field)one.value=entry.turn;
+    draw(true);
+    return;
+  }
   entry[key]=field.type==="range"&&(key==="strokeAlpha"||key==="alpha")?Number(field.value)/100:field.type==="number"||field.type==="range"?Number(field.value):field.value;
   if((entry.kind==="text"||entry.kind==="pair")&&(key==="size"||key==="text"||key==="line"||key==="lineSize"||key==="gap"))entry.h=Math.max(entry.h,textHeight(entry));
   if(key==="text")document.querySelector("#props [data-layername]").value=nameOf(entry);
@@ -343,6 +358,7 @@ function sliderCaption(entry){
     set("stroke","Толщина контура "+look.stroke);
     set("strokeAlpha","Прозрачность контура "+Math.round(look.strokeAlpha*100)+"%");
   }
+  if(entry.kind==="text"||entry.kind==="pair")set("alpha",alphaName(entry));
   if(entry.kind==="dots"){
     set("size","Размер точек "+entry.size);
     set("gap","Расстояние между точками "+entry.gap);

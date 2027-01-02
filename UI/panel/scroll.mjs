@@ -13,34 +13,19 @@ export function keepFit(fit){
  window.addEventListener("resize",fit);
  return ()=>{window.removeEventListener("resize",fit);if(frame&&window.cancelAnimationFrame)window.cancelAnimationFrame(frame)};
 }
-// A whole accordion under one scroll: the headings move away together with the sections. The CSS cuts it from the first frame.
-// "open" lists the open sections. One that has just been opened is brought into sight.
-export function FoldScroll({open,children}){
- const view=R.useRef(null),inner=R.useRef(null),drag=R.useRef(null),was=R.useRef(null),aim=R.useRef(""),at=R.useRef(0);
+// What an open tab shows, under a scroll of its own. The CSS cuts it from the first frame. Another tab is another key, so it begins at its top.
+export function TabScroll({children}){
+ const view=R.useRef(null),inner=R.useRef(null),drag=R.useRef(null);
  const [size,setSize]=R.useState({full:0,room:0});
  const [offset,setOffset]=R.useState(0);
  R.useEffect(()=>()=>{if(drag.current)drag.current()},[]);
- R.useEffect(()=>{
-  const now=open.split("|");
-  if(was.current)aim.current=now.find(title=>title&&!was.current.includes(title))||"";
-  was.current=now;
- },[open]);
- R.useEffect(()=>keepFit(settled=>{
+ R.useEffect(()=>keepFit(()=>{
   const scale=remOf(view.current),node=inner.current;
   if(!(scale>0)||!node)return;
-  const box=node.getBoundingClientRect(),full=box.height/scale,room=view.current.getBoundingClientRect().height/scale;
-  if(!(room>0))return;
-  if(Math.abs(full-size.full)>.5||Math.abs(room-size.room)>.5)setSize({full,room});
-  if(settled!==true||!aim.current)return;
-  const heads=[...node.children].filter(item=>String(item.className).includes("pb-foldhead"));
-  const i=heads.findIndex(item=>item.querySelector(".pb-fold")?.title===say(aim.current)),place=item=>(item.getBoundingClientRect().top-box.top)/scale;
-  aim.current="";
-  if(i<0)return;
-  const from=place(heads[i]),to=heads[i+1]?place(heads[i+1]):full;
-  if(from<at.current||to>at.current+room)setOffset(Math.max(0,Math.min(from,to-room)));
+  const full=node.getBoundingClientRect().height/scale,room=view.current.getBoundingClientRect().height/scale;
+  if(room>0&&(Math.abs(full-size.full)>.5||Math.abs(room-size.room)>.5))setSize({full,room});
  }));
  const cut=size.full>size.room+1,most=cut?size.full-size.room:0,top=Math.min(most,Math.max(0,offset));
- at.current=top;
  const thumb=cut?Math.max(18,100*size.room/size.full):100;
  const wheel=e=>{
   if(!cut)return;

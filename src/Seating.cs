@@ -68,8 +68,8 @@ namespace PierBuilder
                     }
                     if(width>=Pair-Tiny)return true;
                     if(width<Single-Tiny)return false;
-                    // One of the two sides keeps its furniture: the one without an exit, else the first.
-                    return closed[facing]!=closed[i]?closed[facing]:i<facing;
+                    // One of the two sides keeps its furniture: the one without an exit, else the first or, swapped, the second.
+                    return closed[facing]!=closed[i]?closed[facing]:i<facing!=style.seatSwap;
                 }
             }
             return tight?result:null;

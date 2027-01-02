@@ -7,8 +7,9 @@ namespace PierBuilder
     internal sealed partial class Structure : IDisposable
     {
         // Six colors of the boards, the wood of the supports, and the rails and furniture of a preview.
-        // After them come what a pontoon has besides wood: its floats, the rubber and the metal.
-        const int Span=7,Ghost=Span,Hull=Span+1,Rubber=Span+2,Metal=Span+3,Paints=Span+4;
+        // After them come what a pontoon has besides wood: its floats, the rubber and the metal,
+        // and its posts, its guide piles and the sides of its gangways when they have a colour of their own.
+        const int Span=7,Ghost=Span,Hull=Span+1,Rubber=Span+2,Metal=Span+3,Post=Span+4,Pile=Span+5,Side=Span+6,Paints=Span+7;
         // Each contour is a mesh of its own, so changing one leaves the others alone.
         sealed class Contour
         {
@@ -19,7 +20,22 @@ namespace PierBuilder
             internal string key;
             internal int benches,seats,piles,loungers;
             // Of a pontoon: what stands still while it rocks, and how it does that.
-            internal Mesh fixedMesh;internal bool floats;internal Vector3 middle;internal float reach;
+            internal Mesh fixedMesh;internal bool floats;internal Vector3 middle;internal float reach,over;
+            internal readonly List<Gangway> gangways=new List<Gangway>();
+            internal void Show(bool on){
+                root.SetActive(on);if(still!=null)still.SetActive(on);
+                foreach(var way in gangways)way.root.SetActive(on&&way.used);
+            }
+        }
+        // A gangway hangs on its hinges and its foot lies on a pontoon, so it moves on its own.
+        // upper and lower are the contours at its ends, -1 is the shore.
+        sealed class Gangway
+        {
+            internal GameObject root;
+            internal readonly Mesh mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
+            // The colour belongs to the pontoon, and the contour that draws the gangway may be another one.
+            internal Material side;
+            internal bool used;internal int upper,lower;internal Vector3 axle,foot;
         }
         readonly GameObject root;
         readonly List<Contour> contours=new List<Contour>();
@@ -50,17 +66,20 @@ namespace PierBuilder
             UnityEngine.Object.DontDestroyOnLoad(root);
             seeds=mats;this.preview=preview;
         }
+        static readonly Color Steel=new Color(.46f,.48f,.50f);
         Contour Take(int index){
             while(contours.Count<=index){
                 var next=new Contour{root=new GameObject("PierBuilderContour")};
                 next.root.transform.SetParent(root.transform,false);
                 next.root.AddComponent<MeshFilter>().sharedMesh=next.mesh;
                 for(int i=0;i<=Span;i++)next.palette[i]=new Material(seeds[Math.Min(i==Ghost?5:i==Span-1?4:i%4,seeds.Length-1)]);
+                next.palette[Post]=new Material(seeds[Math.Min(4,seeds.Length-1)]);
                 for(int i=Hull;i<Paints;i++){
+                    if(i==Post)continue;
                     var mat=next.palette[i]=new Material(seeds[0]);
                     if(i==Hull)PreviewMaterial.Plain(mat,new Color(.20f,.24f,.28f),.45f,0);
                     else if(i==Rubber)PreviewMaterial.Plain(mat,new Color(.045f,.045f,.05f),.25f,0);
-                    else PreviewMaterial.Plain(mat,new Color(.46f,.48f,.50f),.6f,.85f);
+                    else PreviewMaterial.Plain(mat,Steel,.6f,.85f);
                 }
                 next.root.AddComponent<MeshRenderer>().sharedMaterials=next.palette;
                 contours.Add(next);
@@ -96,7 +115,13 @@ namespace PierBuilder
             bool linked=Ways.Of(links).Exists(ladder=>ladder.part==index);
             if(links!=null)foreach(var link in links)linked|=link.partA==index||link.partB==index;
             if(linked)text.Append(Stairs.Text(links));
+            // A gangway has the colour of its pontoon, which may be another contour.
+            if(links!=null)foreach(var link in links)if(link.flight!=null&&link.flight.truss&&link.Owner==index)text.Append('c').Append(SideOf(plan,link));
             return text.ToString();
+        }
+        static int SideOf(Plan plan,Link link){
+            int part=plan.parts[link.Owner].floats?link.Owner:link.Owner==link.partA?link.partB:link.partA;
+            return part>=0&&plan.parts[part].floats?plan.parts[part].style.gangColor:-1;
         }
         static List<List<Vector2>> Beside(Plan plan,int index){
             var near=new List<List<Vector2>>();var own=plan.parts[index].points;
@@ -130,9 +155,9 @@ namespace PierBuilder
                     view.benches=Benches-benches;view.seats=Seats-seats;view.piles=Piles-piles;view.loungers=Loungers-loungers;
                     view.key=key;
                 }else{Benches+=view.benches;Seats+=view.seats;Piles+=view.piles;Loungers+=view.loungers;}
-                view.root.SetActive(true);if(view.still!=null)view.still.SetActive(true);
+                view.Show(true);
             }
-            for(int i=plan.parts.Count;i<contours.Count;i++){contours[i].root.SetActive(false);if(contours[i].still!=null)contours[i].still.SetActive(false);}
+            for(int i=plan.parts.Count;i<contours.Count;i++)contours[i].Show(false);
         }
         void Draw(Contour view,Plan plan,int partIndex,List<List<Vector2>> rings,Func<Vector2,float> ground,Func<int,Vector2,Vector2,bool> native,bool proceduralRails,List<Link> links){
                 pen.Clear();
@@ -160,10 +185,16 @@ namespace PierBuilder
                     if(i==Span-1)postGrain.tiles=WoodTexture.Apply(palette[tint+i],!preview,style.postTextureGrain,style.postTextureKnots,style.postTextureNoise,style.postTextureWave,style.postTexturePhoto,style.postTextureSharp,style.postTextureKnotSize,!style.postTextureColor,style.postTextureTurn);
                     else deckGrain.tiles=WoodTexture.Apply(palette[tint+i],!preview,style.textureGrain,style.textureKnots,style.textureNoise,style.textureWave,style.texturePhoto,style.textureSharp,style.textureKnotSize,!style.textureColor,style.textureTurn);
                 }
+                if(style.moorColor>=0){
+                    // Painted wood: the grain of the supports under a colour of its own.
+                    foreach(var key in new[]{"_BaseColor","_Color","_UnlitColor"})if(palette[Post].HasProperty(key))palette[Post].SetColor(key,Style.Coat(style.moorColor));
+                    WoodTexture.Apply(palette[Post],!preview,style.postTextureGrain,style.postTextureKnots,style.postTextureNoise,style.postTextureWave,style.postTexturePhoto,style.postTextureSharp,style.postTextureKnotSize,false,style.postTextureTurn);
+                }
+                if(style.pileColor>=0)PreviewMaterial.Plain(palette[Pile],Style.Coat(style.pileColor),.5f,.1f);
                 grain=deckGrain;var guides=new List<Vector2>();
                 // A contour that has only been started has no points yet.
                 var corner=part.points.Count>0?At(part.points[0],h):default;
-                var open=Passage.Holes(links,partIndex);var under=Passage.Under(links,partIndex,part.points);open.AddRange(under);
+                var open=Passage.Holes(links,partIndex);var under=Passage.Under(links,partIndex,part.points);open.AddRange(under);open.AddRange(Passage.Ledges(links,partIndex,part.points));
                 var boardCuts=open;
                 // Guide piles go through holes in the boards. Passage cuts stay on their own list: a stair post must not vanish into a pile hole.
                 if(part.floats&&style.Error(part.points)==null){
@@ -202,16 +233,25 @@ namespace PierBuilder
                     float y=h-.003f*(board.row%2);
                     pen.Solid(Array.ConvertAll(board.shape,q=>At(q,y)),corner,board.along,BoardGrain.Seed(partIndex,board.seed,board.number),deckGrain,style.thickness,tint+style.BoardSlot(board.row,board.number),4);
                 }
+                void Put(Block item){
+                    int plain=item.kind==Timber.Steel?Metal:item.kind==Timber.Side?Side:item.kind==Timber.Rubber?Rubber:-1;
+                    if(plain>=0){pen.Solid(item.top,item.top[0],BoardGrain.Length(item.top),0,deckGrain,item.depth,plain,plain);return;}
+                    bool beam=item.kind==Timber.Beam;
+                    grain=beam?postGrain:deckGrain;
+                    Solid(item.top,item.depth,beam?brace:item.kind==Timber.Rail?tint+1:tint+style.BoardSlot(item.row));
+                }
+                // Gangways of this contour, and those whose hinges are bolted to the shore.
+                var hung=new List<Link>();var ashore=new List<Flight>();
                 if(links!=null&&style.Error(part.points)==null)foreach(var link in links){
                     var flight=link.flight;
+                    if(flight!=null&&flight.truss&&link.Upper==partIndex)FlightShape.Anchor(flight,style,Put);
+                    if(flight!=null&&flight.truss&&link.Foot==partIndex)FlightShape.Lap(flight,style,Put,true);
                     if(flight==null||link.Owner!=partIndex)continue;
-                    void Put(Block item){
-                        if(item.kind==Timber.Steel){pen.Solid(item.top,item.top[0],BoardGrain.Length(item.top),0,deckGrain,item.depth,Metal,Metal);return;}
-                        bool beam=item.kind==Timber.Beam;
-                        grain=beam?postGrain:deckGrain;
-                        Solid(item.top,item.depth,beam?brace:item.kind==Timber.Rail?tint+1:tint+style.BoardSlot(item.row));
+                    if(flight.truss){
+                        hung.Add(link);if(link.Upper<0)ashore.Add(flight);
+                        continue;
                     }
-                    FlightShape.Build(flight,style,Put,area=>Join.Covers(part.points,area)&&!Passage.Meets(area.ToArray(),Passage.Others(links,flight)));
+                    FlightShape.Build(flight,style,Put,area=>Join.Covers(part.points,area)&&!Passage.Meets(area.ToArray(),Passage.Others(links,flight)),flight.outside?null:part.points);
                     FlightShape.Support(flight,frame,part.points,open,standing,(q,top)=>{
                         // Stairs on another deck stand on its boards and do not go through them.
                         bool onDeck=flight.over>0?Vector2.Dot(q-flight.foot,flight.inward)<flight.over:
@@ -248,7 +288,7 @@ namespace PierBuilder
                         guides=Afloat.Guides(border,style,others,zones,places);
                         foreach(var q in guides)CollarFrame(q,h);
                         foreach(var q in Afloat.Posts(border,style,others,zones,guides,places)){
-                            Cylinder(q,h+style.moorHeight,Afloat.PostRadius,style.moorHeight+style.thickness*.5f,10,brace);
+                            Cylinder(q,h+style.moorHeight,Afloat.PostRadius,style.moorHeight+style.thickness*.5f,10,style.moorColor>=0?Post:brace);
                             Fitting(Collar(q,Afloat.PostRadius+.02f,style.moorHeight+.04f),h,Metal);
                         }
                         // Loungers come after the benches, whose numbers in a save stay the same.
@@ -270,10 +310,14 @@ namespace PierBuilder
                 view.floats=part.floats;
                 if(part.floats&&part.points.Count>0){
                     Bounds(part.points,out var low,out var high);
-                    view.middle=At((low+high)*.5f,h);view.reach=(high-low).magnitude*.5f;
+                    view.middle=At((low+high)*.5f,h);view.reach=(high-low).magnitude*.5f;view.over=style.overWater;
                 }
                 view.root.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);
-                Guide(view,guides,h+style.pileHeight,ground);
+                Guide(view,guides,h+style.pileHeight,style.pileColor>=0?Pile:Metal,ground,ashore.Count==0?(Action)null:()=>{foreach(var flight in ashore)FlightShape.Anchor(flight,style,Put);});
+                Hang(view,hung,link=>SideOf(plan,link),link=>{
+                    FlightShape.Build(link.flight,style,Put);
+                    if(link.Foot>=0)FlightShape.Lap(link.flight,style,Put,false);
+                });
         }
         static Afloat.Box Collar(Vector2 q,float half,float top)=>new Afloat.Box{a=q-Vector2.right*half,b=q+Vector2.right*half,width=half*2,top=top,depth=.05f};
         // A square ring around the hole. The solid plate used to sit on the pile and hide the gap.
@@ -284,9 +328,29 @@ namespace PierBuilder
             Fitting(new Afloat.Box{a=q-Vector2.right*mid-Vector2.up*inner,b=q-Vector2.right*mid+Vector2.up*inner,width=band,top=.05f,depth=.05f},deck,Metal);
             Fitting(new Afloat.Box{a=q+Vector2.right*mid-Vector2.up*inner,b=q+Vector2.right*mid+Vector2.up*inner,width=band,top=.05f,depth=.05f},deck,Metal);
         }
-        // The piles stand on the bed and do not rock, so they are a mesh of their own.
-        void Guide(Contour view,List<Vector2> guides,float top,Func<Vector2,float> ground){
-            if(guides.Count==0){if(view.fixedMesh!=null)view.fixedMesh.Clear();return;}
+        // Each gangway is a mesh of its own, drawn where it lies at rest.
+        void Hang(Contour view,List<Link> links,Func<Link,int> color,Action<Link> build){
+            foreach(var way in view.gangways)way.used=false;
+            for(int i=0;i<links.Count;i++){
+                if(i==view.gangways.Count){
+                    var next=new Gangway{root=new GameObject("PierBuilderGangway")};next.root.transform.SetParent(root.transform,false);
+                    next.root.AddComponent<MeshFilter>().sharedMesh=next.mesh;
+                    var mats=(Material[])view.palette.Clone();mats[Side]=next.side=new Material(view.palette[Metal]);
+                    next.root.AddComponent<MeshRenderer>().sharedMaterials=mats;
+                    view.gangways.Add(next);
+                }
+                var way=view.gangways[i];var flight=links[i].flight;
+                way.used=true;way.upper=links[i].Upper;way.lower=links[i].Foot;
+                int paint=color(links[i]);
+                if(paint>=0)PreviewMaterial.Plain(way.side,Style.Coat(paint),.5f,.1f);else PreviewMaterial.Plain(way.side,Steel,.6f,.85f);
+                way.axle=At(flight.At(0,flight.Axle),flight.high);way.foot=At(flight.foot,flight.low);
+                way.root.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);
+                pen.Clear();build(links[i]);Pour(way.mesh);
+            }
+        }
+        // The piles stand on the bed and do not rock, so they are a mesh of their own. more is what else stands still.
+        void Guide(Contour view,List<Vector2> guides,float top,int color,Func<Vector2,float> ground,Action more){
+            if(guides.Count==0&&more==null){if(view.fixedMesh!=null)view.fixedMesh.Clear();return;}
             if(view.fixedMesh==null){
                 view.fixedMesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
                 view.still=new GameObject("PierBuilderGuides");view.still.transform.SetParent(root.transform,false);
@@ -296,9 +360,10 @@ namespace PierBuilder
             pen.Clear();
             foreach(var q in guides){
                 Piles++;
-                pen.Cylinder(At(q,top),Afloat.PileRadius,Math.Max(1,top-ground(q)+.6f),14,Metal,0,postGrain);
-                pen.Dome(At(q,top),Afloat.PileRadius,14,5,Metal);
+                pen.Cylinder(At(q,top),Afloat.PileRadius,Math.Max(1,top-ground(q)+.6f),14,color,0,postGrain);
+                pen.Dome(At(q,top),Afloat.PileRadius,14,5,color);
             }
+            more?.Invoke();
             Pour(view.fixedMesh);
         }
         // Models of the game when it is built, plain shapes in a preview.
@@ -324,9 +389,17 @@ namespace PierBuilder
             if(preview)return;
             foreach(var view in contours){
                 if(!view.floats)continue;
-                Rocking.At(new Vector2(view.middle.x,view.middle.z),view.reach,time,out float up,out float x,out float z);
+                Rocking.At(new Vector2(view.middle.x,view.middle.z),view.reach,view.over,PierSettings.Heave,time,out float up,out float x,out float z);
                 var turn=Quaternion.Euler(x*Mathf.Rad2Deg,0,z*Mathf.Rad2Deg);
                 view.root.transform.SetPositionAndRotation(view.middle+Vector3.up*up-turn*view.middle,turn);
+            }
+            // A gangway turns on its hinges after the contours at its ends.
+            Vector3 Moved(int part,Vector3 at)=>part>=0&&part<contours.Count&&contours[part].floats?contours[part].root.transform.TransformPoint(at):at;
+            foreach(var view in contours)foreach(var way in view.gangways){
+                if(!way.used)continue;
+                var axle=Moved(way.upper,way.axle);
+                var turn=Quaternion.FromToRotation(way.foot-way.axle,Moved(way.lower,way.foot)-axle);
+                way.root.transform.SetPositionAndRotation(axle-turn*way.axle,turn);
             }
         }
         static void Pour(Mesh mesh){
@@ -341,6 +414,7 @@ namespace PierBuilder
                 foreach(var m in view.palette)if(m)UnityEngine.Object.Destroy(m);
                 UnityEngine.Object.Destroy(view.mesh);
                 if(view.fixedMesh!=null)UnityEngine.Object.Destroy(view.fixedMesh);
+                foreach(var way in view.gangways){UnityEngine.Object.Destroy(way.mesh);UnityEngine.Object.Destroy(way.side);}
             }
             contours.Clear();
             UnityEngine.Object.Destroy(root);

@@ -72,12 +72,12 @@ export function check(node){
  node.children.forEach(check)
 }
 export const buttons=n=>!n?.children?[]:[...(n.tag==="button"?[n]:[]),...n.children.flatMap(buttons)];
-export const openFold=title=>{
- const fold=buttons(slots.Game()).find(b=>b.props.title===title);
- if(fold&&!String(fold.props.className||"").includes("pb-foldopen"))fold.props.onClick();
-};
-export const openMisc=()=>openFold("Перила и скамейки");
-export const openDeck=()=>openFold("Настил и контур");
+// The tabs of a drawn tree or of one column of it, and the names of those that are open.
+export const tabsOf=node=>buttons(node).filter(b=>String(b.props.className||"").split(" ").includes("pb-tab"));
+export const openTabs=node=>tabsOf(node).filter(b=>b.props.className.includes("pb-tabon")).map(b=>b.props.title);
+export const openTab=title=>tabsOf(slots.Game()).find(b=>b.props.title===title)?.props.onClick();
+export const openMisc=()=>openTab("Перила и скамейки");
+export const openDeck=()=>openTab("Настил и контур");
 export function click(label){const b=buttons(slots.Game()).find(x=>x.children.includes(label)||x.children.some(c=>c?.children?.includes(label)));assert.ok(b,label);b.props.onClick()}
 export const textureCard=(node,name)=>buttons(node).find(b=>String(b.props.className||"").includes("pb-texturepic")&&b.props.title===name);
 export const content=n=>typeof n==="number"?String(n):typeof n==="string"?n:n?.children?.map(content).join(" ")||"";

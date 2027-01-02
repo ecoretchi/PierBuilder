@@ -189,7 +189,11 @@ label.check .ico{flex:none}
 #listingRelease textarea{display:block;resize:vertical;margin-top:3px}
 #listingRelease input{display:block;width:140px;margin-top:3px}
 #listingRelease[hidden]{display:none}
-#listingNote.bad{color:#f0a04a}
+#listingNote.bad,#listingAccount.bad{color:#f0a04a}
+#listingAccount{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+#listingAccount[hidden],#accountKey[hidden]{display:none}
+#listingAccount span{flex:1}
+#accountKey{flex:none}
 .listingbox button:disabled{opacity:.4;cursor:default}
 #listingLog{flex:1;min-height:110px;overflow:auto;background:#08121b;border-radius:6px;padding:8px;font:12px/1.4 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 #listingLog[hidden]{display:none}
@@ -260,6 +264,9 @@ input[type=color]{width:42px;height:28px;padding:0;border:1px solid #35556c;back
 input[type=range]{width:100%}
 .row{display:flex;gap:6px}
 .row>*{flex:1}
+.turnrow{align-items:center}
+.turnrow input{min-width:0}
+.turnrow input[type=number]{flex:0 0 72px}
 .thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .thumbs button{width:72px;height:48px;padding:0;background-size:cover;background-position:center;border-radius:6px}
 .note{color:#9bb0bf;font-size:12px;margin-top:8px}

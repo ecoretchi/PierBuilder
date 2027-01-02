@@ -6,7 +6,25 @@ import {pair} from "./items.js";
 import {draw} from "./view.js";
 import {remember} from "./layers.js";
 
+// What the last published version does not have yet. It stands first and is open from the start. After the version is out, move these to their groups below.
+const fresh=["Новое",[
+    ["Закладки в панели","Every setting in its tab","Clear icons, one open tab, and a set of its own for piers and pontoons.","Понятные значки, открыта одна закладка, у пирса и понтона свой набор."],
+    ["Все суда сразу","All your boats at a glance","Open the marina and pick from every model side by side.","Откройте марину и выбирайте: все модели рядом."],
+    ["План шезлонгов","Plan your sun loungers","Open the furniture tab and see the layout change as you set it.","Откройте «Мебель»: план расстановки меняется вместе с настройками."],
+    ["Компактная панель","Small panel, all the settings","Switches and sizes share a line, so more of the city stays in view.","Переключатели и размеры в одной строке, города видно больше."],
+    ["Трап на петлях","A gangway on hinges","It moves with the pontoon as the water rises, falls and rocks.","Трап движется вместе с понтоном, когда вода поднимается, опускается и качает."],
+    ["Цвета понтона","Paint your pontoon","Pick colours for mooring posts, guide piles and gangway railings.","Выберите цвет швартовых стоек, направляющих свай и перил трапа."],
+    ["Качание судов","Boats that rock on the waves","Set how fast and how far they move, for all piers at once.","Скорость и размах качания, сразу для всех пирсов."],
+    ["Качание понтонов","Calm or choppy water","Set how high your pontoons ride the waves, or keep them still.","Задайте высоту качания понтонов или остановите их."],
+    ["Скамейки на другой стороне","Choose the side for benches","On a narrow walkway one click moves them across.","На узкой дорожке один клик переносит их на другую сторону."],
+    ["Пандус в дорожке","Ramps that fit the walkway","No leftover strip of deck and no second railing beside the cut.","Рядом с вырезом нет лишней полоски настила и вторых перил."],
+    ["Вход двигается мышью","Slide an entrance into place","Drag it along the edge, stairs and all.","Потяните вход вдоль края вместе со ступенями."],
+    ["Почему нет перехода","See why stairs do not fit","The panel tells you the reason right at the entrance.","Панель называет причину прямо у входа."],
+    ["Своя ширина прохода","A passage for every deck","Each section, walkway and pontoon keeps its own width.","У каждого контура, дорожки и понтона своя ширина прохода."],
+    ["Отмена правой кнопкой","Step back with a right click","The last point first, then the walkway, then the selection.","Сначала последняя точка, затем дорожка, затем выбор."]
+]];
 const topics=[
+  fresh,
   ["Строительство",[
     ["Пирс любой формы","Draw a pier of any shape","Place the points, close the outline and the deck is there.","Поставьте точки, замкните контур, и настил готов."],
     ["Дорожка","Walkways in a few clicks","Draw a line and set its width, from 1 to 14 metres.","Проведите линию и задайте ширину от 1 до 14 метров."],
@@ -61,9 +79,11 @@ const box=document.getElementById("topics");
 document.getElementById("topicCount").textContent=flat.length;
 let number=0;
 // The groups share a name, so the browser keeps only one of them open.
-box.innerHTML=topics.map(([group,list],at)=>`<details class="topicgroup" name="topics" id="topics${at}"${at?"":" open"}><summary>${group} <span class="count">${list.length}</span></summary>`+list.map(([name,title,line,about])=>`<button data-topic="${number++}" title="На карточке: ${safe(title)}. ${safe(line)}"><strong>${safe(name)}</strong><span>${safe(about)}</span></button>`).join("")+"</details>").join("");
+box.innerHTML=topics.map(([group,list],at)=>`<details class="topicgroup" name="topics" id="topics${at?at-1:"New"}"${at===1?" open":""}><summary>${group} <span class="count">${list.length}</span></summary>`+list.map(([name,title,line,about])=>`<button data-topic="${number++}" title="На карточке: ${safe(title)}. ${safe(line)}"><strong>${safe(name)}</strong><span>${safe(about)}</span></button>`).join("")+"</details>").join("");
 const groups=[...box.querySelectorAll("details")];
 groups.forEach(remember);
+// Whatever was open the last time, the new ones are in sight at once.
+groups[0].open=true;
 // The group closed above moves the opened one up, maybe out of sight.
 box.addEventListener("click",event=>{
   const head=event.target.closest("summary");

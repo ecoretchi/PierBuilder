@@ -7,6 +7,13 @@ openMisc();
 click("Входы");assert.equal(game.events.at(-1),"entrance");
 for(const title of ["Деревянная скамейка · GardenBench03","Табуреты"])assert.ok(buttons(slots.Game()).find(b=>b.props.title===title).props.className.includes("pb5-active"));
 assert.match(content(slots.Game()),/Случайный спавн/);
+{
+ const swap=()=>buttons(slots.Game()).find(b=>b.props.title==="Скамейки на другую сторону, если помещаются только с одной");
+ assert.ok(!swap().props.className.includes("pb5-active"));swap().props.onClick();assert.equal(game.events.at(-1),"seatSwap");
+ game.state.style.seatSwap=true;assert.ok(swap().props.className.includes("pb5-active"));
+ game.state.style.seating=0;const n=game.events.length;swap().props.onClick();assert.equal(game.events.length,n,"nothing to swap without seats");
+ game.state.style.seating=3;delete game.state.style.seatSwap;
+}
 game.state.style.randomSeats=true;game.state.style.skipChance=40;
 assert.match(content(slots.Game()),/Шанс пропуска/);
 assert.equal(find(slots.Game(),n=>n.props?.field==="skipChance")?.props?.step,5,"skip chance moves by 5 percent");
@@ -29,7 +36,7 @@ const columns=slots.Game().children[1].children[2].children.filter(Boolean);
 assert.equal(columns.length,3,"the third column stays for the pier totals");
 assert.ok(content(columns[2]).includes("Сваи")&&content(columns[2]).includes("Высота настила"),"the totals column lists height and piles");
 assert.match(content(columns[1]),/Высота подкосов/);
-assert.match(content(columns[1]),/Перила и скамейки/);
+assert.ok(buttons(columns[1]).some(b=>b.props.title==="Перила и скамейки"));
 assert.ok(!buttons(columns[1]).some(b=>b.props.title==="Табуреты"),"closed Перила и скамейки hides the benches");
 openMisc();
 assert.match(content(slots.Game().children[1].children[2].children.filter(Boolean)[1]),/Случайный спавн/,"the benches are in the second column");

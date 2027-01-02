@@ -1,7 +1,7 @@
 // The marina: boats, berths, sides and sizes.
 import assert from "node:assert/strict";
 import {marinaOf} from "../../UI/panel/marinadata.mjs";
-import {game,slots,resetPanel,rewind,check,buttons,openFold} from "./rig.mjs";
+import {game,slots,resetPanel,rewind,check,buttons,openTab} from "./rig.mjs";
 import {samples,flat,seek,show,press} from "./marinakit.mjs";
 
 // An ordinary pier knows nothing about marinas, whatever stands in the field.
@@ -13,7 +13,7 @@ for(const broken of [null,0,"x",[],{},{selected:null},{selected:1}]){
 assert.ok(!bare.includes("Марина")&&!bareCompact.includes("marina"));
 // Half a state does not take the panel down.
 for(const half of [{selected:"a"},{selected:"a",on:true},{selected:"a",on:true,boats:[null,{},{key:"k"}],sizes:"?",notes:[{id:"new",count:1},null],blocked:[{id:"new",count:2}],interval:"3",fill:null,side:"up"}])
- for(const compact of [false,true])assert.ok(flat(show(half,compact)).includes("Суда у пирса"));
+ for(const compact of [false,true])assert.ok(buttons(show(half,compact)).some(b=>b.props.title==="Суда у пирса"));
 let seen=0;
 for(const [name,m] of Object.entries(samples))for(const compact of [false,true]){
  const tree=show(m,compact),words=flat(tree),to="marina:@"+m.selected+":";check(tree);seen++;
@@ -67,8 +67,14 @@ for(const [name,m] of Object.entries(samples))for(const compact of [false,true])
  });
  // Every note of the model has its text here, and every closed place its reason.
  assert.equal(seek(tree,n=>String(n.props?.className||"")==="pb-note pb-warning").length,m.notes.length,name+" notes");
- const totals=seek(tree,n=>String(n.props?.className||"").includes(compact?"pb-more":"pb-summary"));
- assert.equal(seek(totals[0],n=>n.props?.className==="pb-berth").length,compact?0:3,name+" counts stand with the totals");
+ const totals=seek(tree,n=>String(n.props?.className||"").includes(compact?"pb-more":m.boats.length?"pb-folds":"pb-summary"));
+ assert.equal(seek(totals[0],n=>n.props?.className==="pb-berth").length,compact?0:3,name+" counts stand under the settings, or with the totals when there are no boats to show");
+ if(!compact){
+  const fleet=seek(tree,n=>String(n.props?.className||"").includes("pb-fleet"));
+  assert.equal(fleet.length,m.boats.length?1:0,name+" the boats have the third column");
+  assert.equal(seek(tree,n=>String(n.props?.className||"").includes("pb-summary")).length,m.boats.length?0:1,name+" in place of the totals");
+  if(m.boats.length)assert.equal(buttons(fleet[0]).filter(b=>String(b.props.className).startsWith("pb-boat")).length,m.boats.length);
+ }
  if(m.blocked.length)assert.equal(words.includes("Закрыто мест "+m.blocked.reduce((sum,b)=>sum+b.count,0)+" из "+m.places),!compact,name+" closed places");
  if(compact){
   assert.match(press(tree,"Заполненность")[0],/^marina:@[ab]:fill:\d+$/);assert.match(press(tree,"Интервал")[0],/^marina:@[ab]:interval:\d+$/);
@@ -115,11 +121,17 @@ pic.props.onError();rewind();assert.ok(card.tag(card.props).props.src.endsWith("
 const columnsOf=compact=>seek(show(samples["marina"],compact),n=>String(n.props?.className||"").startsWith("pb-column"));
 assert.match(flat(columnsOf(true)[2]),/Марина.*75 %.*3 м/s);
 assert.ok(!flat(columnsOf(true)[1]).includes("Марина"));
+assert.ok(seek(show(samples["marina"],true),n=>(n.children||[]).some(c=>c?.props?.className==="pb-heading"&&flat(c).includes("Марина"))&&(n.children||[]).some(c=>c?.props?.className==="pb-headswitch"&&flat(c).includes("Суда у пирса"))).length,"the compact heading and its switch share a line");
 const bodies=columnsOf(false);
 assert.match(flat(bodies.find(n=>n.props.className.includes("pb-deck"))),/Марина.*Случайный выбор судов/s);
-const totalsOnly=flat(bodies.find(n=>n.props.className.includes("pb-summary")));
+assert.ok(bodies.at(-1).props.className.includes("pb-fleet"));
+// The boats stand over any window. The other tabs have their totals back.
+openTab("Настил и контур");openTab("Марина");game.state.textureEdit=2;game.state.textureSide="deck";
+assert.ok(JSON.stringify(slots.Game()).includes("pb-fleet")&&!JSON.stringify(slots.Game()).includes("pb-texturewin"));
+delete game.state.textureEdit;delete game.state.textureSide;openTab("Настил и контур");
+const totalsOnly=flat(seek(slots.Game(),n=>String(n.props?.className||"").startsWith("pb-column")).find(n=>n.props.className.includes("pb-summary")));
 assert.ok(totalsOnly.includes("Места у пирса")&&!totalsOnly.includes("Суда у пирса")&&!totalsOnly.includes("Случайный выбор судов"));
 // The accordion opens one part, the marina included.
-show(samples["marina"],false);openFold("Настил и контур");assert.ok(!flat(slots.Game()).includes("Торцом"));
+show(samples["marina"],false);openTab("Настил и контур");assert.ok(!flat(slots.Game()).includes("Торцом"));
 resetPanel();
 console.log("PASS marina settings: "+seen+" views of the shared states, both panels, empty states, ordinary piers untouched");

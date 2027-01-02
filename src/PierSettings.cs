@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace PierBuilder
 {
-    // The mod's page in the game's options: how boats rock, the last refusal and the log file.
+    // The mod's page in the game's options: how boats and pontoons rock, the last refusal and the log file.
     // The game keeps the values in ModsSettings/PierBuilder, one for all cities.
     [FileLocation("ModsSettings/PierBuilder/PierBuilder")]
     public sealed class PierSettings : ModSetting
@@ -21,12 +21,15 @@ namespace PierBuilder
         static PierSettings current;
         internal static int Speed=>current?.BoatSpeed??Rocking.UsualSpeed;
         internal static int Amount=>current?.BoatAmount??Rocking.UsualAmount;
+        internal static float Heave=>(current?.PontoonHeave??Rocking.UsualHeave)*.01f;
         public PierSettings(IMod mod):base(mod){SetDefaults();}
-        public override void SetDefaults(){BoatSpeed=Rocking.UsualSpeed;BoatAmount=Rocking.UsualAmount;}
+        public override void SetDefaults(){BoatSpeed=Rocking.UsualSpeed;BoatAmount=Rocking.UsualAmount;PontoonHeave=Rocking.UsualHeave;}
         [SettingsUISlider(min=0,max=100,step=5,unit=Unit.kPercentage)]
         public int BoatSpeed{get;set;}
         [SettingsUISlider(min=0,max=100,step=5,unit=Unit.kPercentage)]
         public int BoatAmount{get;set;}
+        [SettingsUISlider(min=0,max=Rocking.MostHeave,step=1,unit=Unit.kInteger)]
+        public int PontoonHeave{get;set;}
         [Exclude]
         public string LastRefusal=>Words.Of(Last.Length==0?"Отказов не было":Last);
         [SettingsUIButton]
@@ -40,6 +43,8 @@ namespace PierBuilder
                 [GetOptionDescLocaleID(nameof(BoatSpeed))]="Как быстро качаются суда у всех пирсов. При 0 % они стоят неподвижно.",
                 [GetOptionLabelLocaleID(nameof(BoatAmount))]="Амплитуда качания судов",
                 [GetOptionDescLocaleID(nameof(BoatAmount))]="Как сильно качаются суда у всех пирсов. При 0 % они стоят неподвижно.",
+                [GetOptionLabelLocaleID(nameof(PontoonHeave))]="Высота качания понтонов, см",
+                [GetOptionDescLocaleID(nameof(PontoonHeave))]="На сколько сантиметров понтоны поднимаются и опускаются на волнах. При 0 они стоят неподвижно. Большие и низкие понтоны качаются слабее.",
                 [GetOptionLabelLocaleID(nameof(LastRefusal))]="Последний отказ",
                 [GetOptionDescLocaleID(nameof(LastRefusal))]="Почему пирс или парк не создался в последний раз после запуска игры.",
                 [GetOptionLabelLocaleID(nameof(OpenLog))]="Открыть журнал",

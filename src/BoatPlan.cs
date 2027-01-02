@@ -44,6 +44,14 @@ namespace PierBuilder
         internal readonly List<BoatStep> waiting=new List<BoatStep>();
         internal int Changes{get{int n=0;foreach(var s in steps)if(s.act!=BoatAct.Keep)n++;return n;}}
 
+        // Built boats to be seen while the pier is edited: those that Apply would leave as they are. The chosen contour shows
+        // the places of its boats instead.
+        internal HashSet<long> Seen(string chosen){
+            var seen=new HashSet<long>();
+            foreach(var s in steps)if(s.act==BoatAct.Keep&&s.id!=0&&s.branch!=chosen)seen.Add(s.id);
+            return seen;
+        }
+
         internal static BoatPlan Make(BoatIntent intent,string owner,IReadOnlyList<HeldBoat> held,MarinaScene scene=null,Berths layout=null){
             var plan=new BoatPlan();
             if(intent==BoatIntent.Preview||intent==BoatIntent.Cancel)return plan;

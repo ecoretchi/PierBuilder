@@ -4,6 +4,7 @@ import {h,say,dec} from "./words.mjs";
 import {asset,div,send,icon,caption,setting} from "./parts.mjs";
 import {marinaNotes,berthBlocks,moorSides,boatSizes} from "./marinadata.mjs";
 import {PierSlider} from "./slider.mjs";
+import {TabScroll} from "./scroll.mjs";
 // A thumbnail that is absent or does not load gives way to the common boat glyph.
 function BoatPic({src,glyph="boat"}){
  const [failed,setFailed]=R.useState(false);
@@ -11,8 +12,9 @@ function BoatPic({src,glyph="boat"}){
  return h("img",{src:real?src:asset(glyph),alt:"",className:"pb-boatpic"+(real?"":" pb-boatglyph"),onError:()=>{if(real)setFailed(true)}});
 }
 export function marinaSection(p){
- const {marina,setHint,floats,compact,boatSize,setBoatSize,cycle,fold}=p;
- // What the marina comes to stands with the totals. The compact view has no totals and keeps only the warnings.
+ const {marina,setHint,floats,compact,boatSize,setBoatSize,cycle,section}=p;
+ // What the marina comes to stands with the totals, and under its own settings while the boats take their column.
+ // The compact view has no totals and keeps only the warnings.
  const marinaWarnings=()=>marina&&marina.on?marina.notes.map(item=>h("div",{key:item.id,className:"pb-note pb-warning"},marinaNotes[item.id](item.count))):[];
  const berths=()=>{
    const m=marina;
@@ -25,6 +27,8 @@ export function marinaSection(p){
      m.blocked.length>0&&div("pb-note","Закрыто мест "+m.blocked.reduce((sum,item)=>sum+item.count,0)+" из "+m.places+": "+m.blocked.map(item=>say(berthBlocks[item.id])+" — "+item.count).join(", ")+"."),
      ...marinaWarnings()];
  };
+ // In the detailed view the cards go to the third column.
+ let fleetCards=[],boatSwitch=null;
  const marinaBody=()=>{
    const m=marina;
    // Every command names the contour it was made for. The game drops it once another one is chosen.
@@ -35,7 +39,10 @@ export function marinaSection(p){
     ...(mini?{onMouseEnter:()=>setHint(title),onMouseLeave:()=>setHint("")}:{})},
      mini?icon(glyph,16):caption(glyph,title),div("pb-switch"+(on?" pb-on":""),div("pb-ball")));
    const metres=v=>Number.isFinite(v)?dec(Math.round(v*10)/10)+" м":"?";
-   const head=[turn("on","Суда у пирса",m.on,"boat")];
+   // The compact view has the switch, name and all, in the line of the heading.
+   const onSwitch=turn("on","Суда у пирса",m.on,"boat");
+   if(compact)boatSwitch=div("pb-headswitch",onSwitch);
+   const head=compact?[]:[onSwitch];
    if(!m.on)return [...head,div("pb-note",(floats?"Понтон":"Пирс")+" без судов. Выбор судов и настройки сохраняются.")];
    const sideHint="Лево и право — по ходу от начала пирса к концу";
    const sides=moorSides.map(([id,name,glyph])=>pick("side:"+id,name+" · "+sideHint,m.side===id,compact?null:id==="both"?"Обе":name,glyph));
@@ -67,14 +74,18 @@ export function marinaSection(p){
      :setting(caption(glyph,title),h(PierSlider,{key:m.selected+field,field:to+field,rest:field==="fill"?75:3,value,min:0,max,step,scale:1,unit}));
    const levels=[level("fill","Заполненность","berthFill",m.fill,100,5,[0,25,50,75,100],"%"),
      level("interval","Интервал","berthGap",m.interval,10,.5,[0,1,2,3,5,8,10],"м")];
+   fleetCards=cards;
    return [...head,
      div("pb-marinarow"+(compact?" pb-marinatight":""),...(m.around?[]:[...sides,h("div",{className:"pb-marinagap"})]),...lies,
      ...(compact?[h("div",{className:"pb-marinagap"}),...sizes]:[])),
    !compact&&div("pb-marinarow pb-boatsizes",...sizes),
-     cards.length>0&&div("pb-boats"+(compact?" pb-boatsmini":""),...cards),
+     compact&&cards.length>0&&div("pb-boats pb-boatsmini",...cards),
      ...(compact?[div("pb-compactrow pb-marinalevels",...levels,turn("random","Случайный выбор судов",m.random,"randomShades",true))]:levels),
-     !compact&&turn("random","Случайный выбор судов",m.random,"randomShades")];
+     !compact&&turn("random","Случайный выбор судов",m.random,"randomShades"),
+     ...(!compact&&cards.length>0?berths():[])];
  };
- const marinaPart=marina?fold(3,"Марина",null,"pb-supports",...marinaBody(),...(compact?marinaWarnings():[])):null;
- return {berths,marinaPart};
+ const marinaRows=marina?marinaBody():[];
+ const marinaPart=marina?section(3,"Марина","boat",boatSwitch,compact?"":"pb-supports",...marinaRows,...(compact?marinaWarnings():[])):null;
+ const fleet=compact||!fleetCards.length?null:div("pb-column pb-side pb-fleet",h(TabScroll,{key:marina.selected+boatSize},div("pb-boats",...fleetCards)));
+ return {berths,marinaPart,fleet};
 }

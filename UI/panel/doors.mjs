@@ -25,11 +25,13 @@ export function doorsPart(p){
    return div("pb-doorset",
      h("div",{className:"pb-doorline",...doorTip(many?who+" · настройка идёт на все выбранные":who+" · "+doorNote(item))},h("strong",null,who),div("pb-doornote",many?(sameWidth?"":"ширина разная"):item.missed?item.note:doorFact(item))),
      div("pb-doorline",...doorWays.map((name,way)=>h("button",{key:way,title:who+": "+name.toLowerCase(),className:"pb5-button pb-doorpick"+(sameWay&&item.way===way?" pb5-active":""),
-       onClick:()=>send("doorWay:"+i+":"+way),...doorTip(way===0?"Авто"+where+": до 1,8 м ступени, выше пандус":way===1?"Ступени"+where:way===2?"Пандус"+where+". Где он не помещается, станет круче, до 25°, а если и так тесно — ступени":"Вертикальная лестница"+where+", жители по ней не ходят")},icon(["auto","stairs","ramp","ladder"][way],25))),
+       onClick:()=>send("doorWay:"+i+":"+way),...doorTip(way===0?"Авто"+where+": до 1,8 м ступени, выше пандус, к понтону трап":way===1?"Ступени"+where:way===2?"Пандус"+where+". Где он не помещается, станет круче, до 25°, а если и так тесно — ступени":"Вертикальная лестница"+where+", жители по ней не ходят")},icon(["auto","stairs","ramp","ladder"][way],25))),
        // Nothing to put rails on, no tick.
        own.some(d=>d.railable)&&div("pb-doorspace"),
        own.some(d=>d.railable)&&h("button",{className:"pb-tick"+(railed?" pb-ticked":""),title:who+": перила",onClick:()=>send("doorRail:"+i+":"+(railed?0:1)),
          ...doorTip(railed?"Убрать перила с перехода"+where:"Поставить перила на ступени, пандус или мостик"+where)},div("pb-tickbox",railed&&icon("check",12)),"Перила")),
+     // Nothing leads out of it: the reason stands right here.
+     item.kind==="none"&&item.note&&div("pb-doorline pb-caution",item.note),
      div("pb-doorline pb-doorwidth",text("Ширина"),h(PierSlider,{key:"doorWidth"+i,field:"doorWidth:"+i,rest:4,value:item.width,min:1,max:12,step:.5,scale:1,unit:"м"})),
      // Only between two contours, where the climb can lie on either of them.
      movable>=0&&h("div",{className:"pb-doorline pb-doorwidth pb-doorshift",...doorTip("0 % — переход на своём контуре, 100 % — на соседнем")},text("Смещение"),

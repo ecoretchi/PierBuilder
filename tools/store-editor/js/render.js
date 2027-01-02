@@ -5,6 +5,7 @@ import {paintGlow} from "./glow.js";
 import {paintDots,ringOf} from "./dots.js";
 import {paintBlur} from "./blur.js";
 import {paintAround,paintInside,paintTint,paintPlateAround,paintPlateInside} from "./effects.js";
+import {turnOf,pivotOf} from "./turn.js";
 
 function paintGridDots(ctx,w,h){
   ctx.fillStyle="rgba(231,238,244,"+(view.gridAlpha/100)+")";
@@ -52,9 +53,16 @@ export function textBox(entry){
   const w=Math.max(1,...lines.map(line=>ctx.measureText(line).width));
   return {x:entry.x+(entry.w-w)*leanOf(entry),y:entry.y,w,h:lines.length*lineStep(entry)};
 }
-function paintText(ctx,entry){
+async function paintText(ctx,entry){
   const box=textBox(entry),reach=Math.max(entry.size,entry.lineSize||0)/2,wide={x:box.x-reach,y:box.y-reach,w:box.w+reach*2,h:box.h+reach*2};
-  return paintAround(ctx,entry,wide,own=>paintInside(own,entry,wide,1,sheet=>letters(sheet,entry)));
+  const turn=turnOf(entry);
+  ctx.save();
+  if(turn){
+    const middle=pivotOf(entry);
+    ctx.translate(middle.x,middle.y);ctx.rotate(turn*Math.PI/180);ctx.translate(-middle.x,-middle.y);
+  }
+  await paintAround(ctx,entry,wide,own=>paintInside(own,entry,wide,entry.alpha??1,sheet=>letters(sheet,entry)));
+  ctx.restore();
 }
 // Same place as in the browser: each line is centred in its own line height. x and y are where the base line begins.
 export function linesOf(entry){

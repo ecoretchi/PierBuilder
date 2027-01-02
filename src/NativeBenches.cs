@@ -46,7 +46,8 @@ namespace PierBuilder
                     EntityManager.AddComponent<Updated>(e);
                 }
             }
-            ShowRails(id,visible);ShowBoats(area,visible);
+            // While the pier is edited SeeBoats hides only some of the boats.
+            ShowRails(id,visible);if(visible)ShowBoats(area);
         }
         static string Model(int model){
             for(int i=0;i<3;i++){
